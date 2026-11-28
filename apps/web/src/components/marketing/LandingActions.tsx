@@ -34,13 +34,17 @@ export function AuthLink({
   );
 }
 
-/** Nav pair: a quiet sign-in link beside the amber button, as the design shows. */
+/**
+ * Nav pair: a quiet sign-in text link beside the header's outline button. The
+ * outline is deliberate — the hero below carries the page's one lime primary,
+ * and a second filled button on the top bar would compete with it.
+ */
 export function NavActions() {
   const { user, loading } = useAuth();
 
   if (!loading && user) {
     return (
-      <Link href={homeFor(user.role)} className={`${styles.btn} ${styles.btnAmber}`}>
+      <Link href={homeFor(user.role)} className={`${styles.btn} ${styles.btnHeader}`}>
         افتح لوحتي
       </Link>
     );
@@ -51,7 +55,7 @@ export function NavActions() {
       <Link href="/login" className={styles.navLink}>
         تسجيل دخول
       </Link>
-      <Link href="/login" className={`${styles.btn} ${styles.btnAmber}`}>
+      <Link href="/login" className={`${styles.btn} ${styles.btnHeader}`}>
         ابدأ مجانًا
       </Link>
     </>
