@@ -5,7 +5,7 @@ import { cn } from './cn';
 
 export function Spinner({ className }: { className?: string }) {
   return (
-    <svg className={cn('size-5 animate-spin text-blaze', className)} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <svg className={cn('size-5 animate-spin text-accent-pressed', className)} viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="3" opacity="0.2" />
       <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
     </svg>
@@ -68,14 +68,14 @@ export function Badge({
   tone = 'neutral',
 }: {
   children: ReactNode;
-  tone?: 'neutral' | 'blaze' | 'good' | 'warn' | 'steel';
+  tone?: 'neutral' | 'accent' | 'good' | 'warn' | 'info';
 }) {
   const tones = {
     neutral: 'bg-surface-3 text-muted border-line',
-    blaze: 'bg-blaze-ghost text-blaze border-blaze/30',
+    accent: 'bg-accent-tint text-accent-pressed border-border',
     good: 'bg-good-ghost text-good border-good/30',
     warn: 'bg-warn-ghost text-warn border-warn/30',
-    steel: 'bg-steel-ghost text-steel border-steel/30',
+    info: 'bg-info-ghost text-info border-info/30',
   } as const;
 
   return (

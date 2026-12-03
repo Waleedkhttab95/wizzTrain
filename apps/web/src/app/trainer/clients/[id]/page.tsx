@@ -62,7 +62,7 @@ export default function ClientProfilePage() {
                   onClick={() => setTab(option.id)}
                   className={cn(
                     'rounded-full px-5 py-2.5 text-[14.5px] font-semibold transition-colors duration-150',
-                    on ? 'bg-accent text-accent-ink' : 'text-text-muted hover:text-text',
+                    on ? 'bg-accent-pressed text-white' : 'text-text-muted hover:text-text',
                   )}
                 >
                   {option.label}

@@ -3,17 +3,17 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { cn } from './cn';
 
-type Variant = 'blaze' | 'solid' | 'ghost' | 'danger';
+type Variant = 'accent' | 'solid' | 'ghost' | 'danger';
 type Size = 'sm' | 'md' | 'lg';
 
 const VARIANTS: Record<Variant, string> = {
   // The single primary action on a screen. Used sparingly — that's what makes it read.
-  blaze:
-    'bg-blaze text-accent-ink font-bold hover:bg-blaze-soft active:translate-y-px disabled:bg-blaze-dim disabled:text-accent-ink/60',
+  accent:
+    'bg-accent text-accent-ink font-bold hover:bg-accent-hover active:translate-y-px disabled:bg-accent-disabled disabled:text-accent-ink/60',
   solid:
     'bg-surface-3 text-text hover:bg-line border border-line disabled:text-faint',
   ghost:
-    'bg-transparent text-muted hover:text-text hover:bg-surface-2 border border-transparent',
+    'bg-transparent text-muted hover:text-text hover:bg-surface-alt border border-transparent',
   danger:
     'bg-transparent text-bad border border-bad/30 hover:bg-bad-ghost hover:border-bad/60',
 };

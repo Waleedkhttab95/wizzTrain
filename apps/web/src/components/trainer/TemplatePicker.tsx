@@ -92,7 +92,7 @@ export function TemplatePicker({
             aria-pressed={mode === option.value}
             className={cn(
               'rounded-full px-5 py-2.5 text-[14px] font-semibold transition-colors',
-              mode === option.value ? 'bg-accent text-accent-ink' : 'text-text-muted hover:text-text',
+              mode === option.value ? 'bg-accent-pressed text-white' : 'text-text-muted hover:text-text',
             )}
           >
             {option.label}
@@ -112,7 +112,7 @@ export function TemplatePicker({
             </p>
             <Link
               href="/trainer/templates/new"
-              className="rounded-full bg-lime-strong px-5 py-2.5 text-[14px] font-bold text-lime-tint transition-colors hover:bg-lime-ink"
+              className="rounded-full bg-accent-pressed px-5 py-2.5 text-[14px] font-bold text-white transition-colors hover:bg-brand-ink"
             >
               إنشاء جدول
             </Link>
@@ -135,7 +135,7 @@ export function TemplatePicker({
                     className={cn(
                       'flex w-full flex-col gap-1.5 rounded-[14px] border p-4 text-start transition-colors',
                       on
-                        ? 'border-accent bg-accent-tint'
+                        ? 'border-accent-pressed bg-accent-tint'
                         : 'border-line-soft bg-surface hover:border-border',
                     )}
                   >

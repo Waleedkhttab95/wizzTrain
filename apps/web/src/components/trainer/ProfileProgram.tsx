@@ -6,7 +6,7 @@ import { palette } from '@/lib/palette';
 
 /**
  * The "البرنامج والتغذية" tab: a read-only summary of each, with the edit
- * action pointing at the dedicated builder screens. Empty states use the lime
+ * action pointing at the dedicated builder screens. Empty states use the good
  * card from the handoff — a client with no plan is a to-do, not an error.
  */
 export function ProfileProgram({ client }: { client: ClientProfile }) {
@@ -81,7 +81,7 @@ function NutritionCard({ client }: { client: ClientProfile }) {
   if (!plan) {
     return (
       <EmptyCard
-        tone="lime"
+        tone="good"
         icon={<ClockIcon />}
         title="ما فيه خطة تغذية بعد"
         body="المتدرب يشوف أهداف السعرات والماكروز أول ما تجهّز الخطة. دقيقتين وتخلص."
@@ -130,7 +130,7 @@ function NutritionCard({ client }: { client: ClientProfile }) {
 
       <Link
         href={`/trainer/nutrition?client=${client.id}`}
-        className="mt-1.5 flex h-[46px] w-fit items-center rounded-full bg-lime-strong px-[22px] font-[family-name:var(--font-display)] text-[16px] font-bold text-lime-tint transition-colors hover:bg-lime-ink"
+        className="mt-1.5 flex h-[46px] w-fit items-center rounded-full bg-accent-pressed px-[22px] font-[family-name:var(--font-display)] text-[16px] font-bold text-white transition-colors hover:bg-brand-ink"
       >
         تعديل الخطة
       </Link>
@@ -146,7 +146,7 @@ function EmptyCard({
   actionLabel,
   href,
 }: {
-  tone: 'lime' | 'accent';
+  tone: 'good' | 'accent';
   icon: React.ReactNode;
   title: string;
   body: string;
@@ -154,13 +154,13 @@ function EmptyCard({
   href: string;
 }) {
   const styles =
-    tone === 'lime'
+    tone === 'good'
       ? {
-          card: 'bg-lime-tint',
-          circle: 'bg-lime-tint-3',
-          title: 'text-lime-ink-strong',
-          body: 'text-lime-ink',
-          button: 'bg-lime-strong text-lime-tint hover:bg-lime-ink',
+          card: 'bg-surface-alt',
+          circle: 'bg-accent-tint-3',
+          title: 'text-text',
+          body: 'text-text-muted',
+          button: 'bg-accent-pressed text-white hover:bg-brand-ink',
         }
       : {
           card: 'bg-accent-tint',

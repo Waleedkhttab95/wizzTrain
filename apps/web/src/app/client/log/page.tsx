@@ -149,7 +149,7 @@ export default function LogWizardPage() {
             </p>
             <div className="mt-2 h-2 overflow-hidden rounded-full bg-surface-alt">
               <div
-                className="h-full rounded-full bg-accent transition-[width] duration-200"
+                className="h-full rounded-full bg-accent-pressed transition-[width] duration-200"
                 style={{ width: `${((step + 1) / total) * 100}%` }}
               />
             </div>
@@ -170,7 +170,7 @@ export default function LogWizardPage() {
                 aria-pressed={date === option.value}
                 className={cn(
                   'rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors',
-                  date === option.value ? 'bg-accent text-accent-ink' : 'text-text-muted',
+                  date === option.value ? 'bg-accent-pressed text-white' : 'text-text-muted',
                 )}
               >
                 {option.label}
@@ -201,7 +201,7 @@ export default function LogWizardPage() {
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="مثال: نمت متأخر، التمرين كان ثقيل شوي."
-              className="resize-y rounded-[14px] border border-border bg-input-bg px-4.5 py-3.5 text-right text-[15.5px] leading-relaxed transition-colors placeholder:text-placeholder focus:border-accent focus:outline-none"
+              className="resize-y rounded-[14px] border border-border bg-input-bg px-4.5 py-3.5 text-right text-[15.5px] leading-relaxed transition-colors placeholder:text-placeholder focus:border-accent-pressed focus:outline-none"
             />
             <div className="flex flex-wrap justify-center gap-2">
               {NOTE_CHIPS.map((chip) => (
@@ -266,7 +266,7 @@ export default function LogWizardPage() {
           <button
             onClick={advance}
             disabled={saving}
-            className="h-[60px] rounded-full bg-accent font-[family-name:var(--font-display)] text-[20px] font-bold text-accent-ink shadow-[0_2px_8px_rgba(0,0,20,.45)] transition-colors hover:bg-accent-hover active:bg-accent-pressed disabled:opacity-60"
+            className="h-[60px] rounded-full bg-accent font-[family-name:var(--font-display)] text-[20px] font-bold text-accent-ink shadow-[0_10px_24px_-12px_rgba(11,16,51,.45)] transition-colors hover:bg-accent-hover active:translate-y-px disabled:opacity-60"
           >
             {saving ? 'جارٍ الإرسال…' : step === total - 1 ? 'خلّصنا — أرسل لمدربي' : 'التالي'}
           </button>
@@ -317,8 +317,8 @@ function DoneScreen({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4.5 px-6 pt-5 pb-7.5 text-center">
-      <div className="grid size-23 place-items-center rounded-full bg-lime-tint">
-        <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke={palette.successStrong} strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <div className="grid size-23 place-items-center rounded-full bg-brand-navy">
+        <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke={palette.lime} strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M4 12.5 9 17.5 20 6.5" />
         </svg>
       </div>
@@ -341,7 +341,7 @@ function DoneScreen({
         {dots.map((filled, index) => (
           <span
             key={index}
-            className={cn('size-[26px] rounded-full', filled ? 'bg-lime' : 'bg-surface-alt')}
+            className={cn('size-[26px] rounded-full', filled ? 'bg-accent-pressed' : 'bg-surface-alt')}
           />
         ))}
       </div>

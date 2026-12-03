@@ -113,7 +113,7 @@ export function NutritionEditor({
         title="لا توجد خطة غذائية"
         body="حدّد السعرات والماكروز والوجبات — سيراها المتدرب فورًا."
         action={
-          <Button variant="blaze" onClick={startEditing}>
+          <Button variant="accent" onClick={startEditing}>
             إنشاء خطة غذائية
           </Button>
         }
@@ -136,7 +136,7 @@ export function NutritionEditor({
           />
           <div className="grid grid-cols-2 divide-x divide-x-reverse divide-y divide-line-soft sm:grid-cols-4 sm:divide-y-0">
             <div className="p-5">
-              <Stat label="CALORIES" value={num(plan.dailyCalories)} size="sm" tone="blaze" />
+              <Stat label="CALORIES" value={num(plan.dailyCalories)} size="sm" tone="accent" />
             </div>
             <div className="p-5">
               <Stat label="PROTEIN" value={num(plan.proteinG)} unit="جم" size="sm" />
@@ -332,7 +332,7 @@ export function NutritionEditor({
       </Card>
 
       <div className="flex gap-2">
-        <Button type="submit" variant="blaze" loading={saving} full>
+        <Button type="submit" variant="accent" loading={saving} full>
           {plan ? 'حفظ التعديلات' : 'إنشاء الخطة'}
         </Button>
         <Button type="button" variant="ghost" onClick={() => setEditing(false)}>

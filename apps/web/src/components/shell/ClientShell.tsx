@@ -58,21 +58,21 @@ export function ClientShell({ children }: { children: ReactNode }) {
       <div
         className={cn(
           'relative flex min-h-dvh w-full flex-col overflow-hidden bg-bg',
-          'max-w-[430px] shadow-[0_12px_32px_rgba(0,0,20,.6)]',
+          'max-w-[430px] shadow-[0_22px_44px_-24px_rgba(11,16,51,.3)]',
           // Desktop: drop the phone frame and let the column breathe.
           'lg:max-w-[1100px] lg:shadow-none',
         )}
       >
+        {/* The brand's quiet ground: a mist circle under a faded dot grid.
+            One accent means none of it can be spent on atmosphere. */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-[120px] size-[320px] rounded-full blur-[34px]"
-          style={{
-            insetInlineEnd: '-100px',
-            background:
-              'radial-gradient(38% 42% at 36% 32%, rgba(237,32,150,.34), transparent 70%),' +
-              'radial-gradient(42% 46% at 66% 40%, rgba(23,211,255,.26), transparent 72%),' +
-              'radial-gradient(58% 62% at 40% 70%, rgba(0,0,184,.5), transparent 74%)',
-          }}
+          className="brand-dots pointer-events-none absolute inset-0"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-[130px] size-[320px] rounded-full bg-surface-alt opacity-70"
+          style={{ insetInlineEnd: '-110px' }}
         />
 
         {/* Desktop top bar. Hidden on phones, where the bottom bar leads. */}
@@ -110,7 +110,7 @@ export function ClientShell({ children }: { children: ReactNode }) {
         {/* Phone bottom bar. The width cap matches the column above it. */}
         <nav
           aria-label="أقسام التطبيق"
-          className="fixed bottom-0 z-5 flex w-full max-w-[430px] gap-1.5 border-t border-line bg-surface px-3 pt-2.5 pb-3.5 shadow-[0_-6px_22px_rgba(0,0,20,.5)] lg:hidden"
+          className="fixed bottom-0 z-5 flex w-full max-w-[430px] gap-1.5 border-t border-line bg-surface px-3 pt-2.5 pb-3.5 shadow-[0_-6px_22px_-10px_rgba(11,16,51,.25)] lg:hidden"
         >
           {TABS.map((tab) => {
             const active = isActive(tab.href);

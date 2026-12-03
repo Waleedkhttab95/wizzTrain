@@ -48,7 +48,7 @@ export function AccountMenu({ className }: { className?: string }) {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="حسابي"
-        className="grid size-[46px] place-items-center rounded-full bg-lime text-[15px] font-bold text-bg transition-opacity hover:opacity-85 lg:size-10 lg:text-[14px]"
+        className="grid size-[46px] place-items-center rounded-full bg-brand-navy text-[15px] font-bold text-brand-lime transition-opacity hover:opacity-85 lg:size-10 lg:text-[14px]"
       >
         {initials(user?.name ?? '')}
       </button>
@@ -60,7 +60,7 @@ export function AccountMenu({ className }: { className?: string }) {
           // Anchored to the button's inline-end so the panel opens inward.
           // The button sits at the end of its row in both shapes, so
           // anchoring to the start would hang it off the edge of the screen.
-          className="absolute top-[calc(100%+8px)] z-20 flex w-56 flex-col overflow-hidden rounded-[14px] border border-line bg-surface shadow-[0_12px_32px_rgba(0,0,20,.6)]"
+          className="absolute top-[calc(100%+8px)] z-20 flex w-56 flex-col overflow-hidden rounded-[14px] border border-line bg-surface shadow-[0_22px_44px_-24px_rgba(11,16,51,.3)]"
           style={{ insetInlineEnd: 0 }}
         >
           <p className="truncate border-b border-line-soft px-4 py-3 text-[13px] text-text-muted">

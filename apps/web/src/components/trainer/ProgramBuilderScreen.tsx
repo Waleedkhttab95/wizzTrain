@@ -24,7 +24,7 @@ import { saveProgram } from './programSave';
 
 const ROW =
   'h-11 min-w-0 rounded-full border border-border bg-input-bg text-text ' +
-  'transition-colors placeholder:text-placeholder focus:border-accent focus:outline-none';
+  'transition-colors placeholder:text-placeholder focus:border-accent-pressed focus:outline-none';
 
 export function ProgramBuilderScreen({
   client,
@@ -259,7 +259,7 @@ export function ProgramBuilderScreen({
                 onClick={() =>
                   setDraft((c) => ({ ...c, days: c.days.filter((d) => d.key !== day.key) }))
                 }
-                className="rounded-full border border-accent/40 px-4 py-[9px] text-[13.5px] font-semibold text-accent-pressed transition-colors hover:bg-accent-tint"
+                className="rounded-full border border-border px-4 py-[9px] text-[13.5px] font-semibold text-accent-pressed transition-colors hover:bg-accent-tint"
               >
                 حذف اليوم
               </button>

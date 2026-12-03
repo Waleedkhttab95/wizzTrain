@@ -93,7 +93,7 @@ export default function ClientsPage() {
         </div>
         <Link
           href="/trainer/add"
-          className="flex h-[50px] items-center rounded-full bg-accent px-6 font-[family-name:var(--font-display)] text-[17px] font-bold text-accent-ink shadow-[0_2px_8px_rgba(0,0,20,.45)] transition-colors duration-150 hover:bg-accent-hover"
+          className="flex h-[50px] items-center rounded-full bg-accent px-6 font-[family-name:var(--font-display)] text-[17px] font-bold text-accent-ink shadow-[0_10px_24px_-12px_rgba(11,16,51,.45)] transition-colors duration-150 hover:bg-accent-hover"
         >
           + إضافة متدرب جديد
         </Link>
@@ -113,7 +113,7 @@ export default function ClientsPage() {
           ) : (
             <div className="grid gap-3.5 [grid-template-columns:repeat(auto-fit,minmax(180px,1fr))]">
               <StatTile label="متدربين نشطين" value={formatNumber(stats.total)} />
-              <StatTile label="سجّلوا اليوم" value={formatNumber(stats.loggedToday)} tone="lime" />
+              <StatTile label="سجّلوا اليوم" value={formatNumber(stats.loggedToday)} tone="good" />
               <StatTile
                 label="متأخرين بالتسجيل"
                 value={formatNumber(stats.behind)}
@@ -159,7 +159,7 @@ export default function ClientsPage() {
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder="ابحث باسم المتدرب…"
                   aria-label="ابحث باسم المتدرب"
-                  className="h-[46px] min-w-[220px] flex-1 rounded-full border border-border bg-input-bg px-5 text-[15px] transition-colors focus:border-accent focus:outline-none"
+                  className="h-[46px] min-w-[220px] flex-1 rounded-full border border-border bg-input-bg px-5 text-[15px] transition-colors focus:border-accent-pressed focus:outline-none"
                 />
 
                 <div
@@ -176,7 +176,7 @@ export default function ClientsPage() {
                         aria-pressed={on}
                         className={cn(
                           'rounded-full px-4 py-2.5 text-[13.5px] font-semibold transition-colors duration-150',
-                          on ? 'bg-accent text-accent-ink' : 'text-text-muted hover:text-text',
+                          on ? 'bg-accent-pressed text-white' : 'text-text-muted hover:text-text',
                         )}
                       >
                         {option.label}

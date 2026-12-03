@@ -69,7 +69,7 @@ export function ExerciseCard({
         <span
           className={cn(
             'stat-num grid size-9 shrink-0 place-items-center rounded-lg text-[15px]',
-            done ? 'bg-good-ghost text-good' : 'bg-surface-2 text-faint',
+            done ? 'bg-good-ghost text-good' : 'bg-surface-alt text-faint',
           )}
         >
           {done ? '✓' : index}
@@ -98,7 +98,7 @@ export function ExerciseCard({
           </div>
 
           {exercise.notes && (
-            <p className="mt-2 rounded-lg border-s-2 border-blaze/40 bg-surface-2 px-3 py-2 text-[13px] leading-relaxed text-muted">
+            <p className="mt-2 rounded-lg border-s-2 border-accent-pressed/35 bg-surface-alt px-3 py-2 text-[13px] leading-relaxed text-muted">
               {exercise.notes}
             </p>
           )}
@@ -128,7 +128,7 @@ export function ExerciseCard({
       </div>
 
       {open ? (
-        <form onSubmit={submit} className="flex flex-col gap-3 border-t border-line-soft bg-surface-2 px-4 py-4">
+        <form onSubmit={submit} className="flex flex-col gap-3 border-t border-line-soft bg-surface-alt px-4 py-4">
           <div className="grid grid-cols-2 gap-3">
             <Field
               label="الوزن"
@@ -152,7 +152,7 @@ export function ExerciseCard({
             />
           </div>
           <div className="flex gap-2">
-            <Button type="submit" variant="blaze" loading={saving} full>
+            <Button type="submit" variant="accent" loading={saving} full>
               حفظ
             </Button>
             <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
@@ -165,7 +165,7 @@ export function ExerciseCard({
           onClick={() => setOpen(true)}
           className={cn(
             'w-full border-t border-line-soft py-3 text-[13.5px] font-bold transition-colors',
-            done ? 'text-faint hover:text-muted' : 'text-blaze hover:bg-blaze-ghost',
+            done ? 'text-faint hover:text-muted' : 'text-accent-pressed hover:bg-accent-tint',
           )}
         >
           {done ? 'تسجيل مجموعة أخرى' : 'تسجيل التمرين'}

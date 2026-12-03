@@ -1,21 +1,52 @@
+import Image from 'next/image';
 import { cn } from '@/components/ui/cn';
 
-/** The orange disc mark plus the wordmark. Sizes track the handoff's 42px sidebar mark. */
-export function Brand({ size = 42, className }: { size?: number; className?: string }) {
+/**
+ * The Trainmee lock-up, from the brand files rather than drawn in CSS.
+ *
+ * The logo rules set two floors: the full lock-up is never shown below 140px
+ * wide, and the "ee" mark never below 24px. `size` is the mark's height, so
+ * anything that would put the wordmark under the floor gets the mark alone —
+ * which is what the mobile header and other tight spots want anyway.
+ *
+ * Both files are the light-background cuts: the app's shell is white and
+ * mist, and the dark-background version must never sit on a light surface.
+ */
+export function Brand({
+  size = 40,
+  className,
+  markOnly = false,
+}: {
+  size?: number;
+  className?: string;
+  markOnly?: boolean;
+}) {
+  /* 640 × 152 and 256 × 139 are the files' own dimensions. */
+  const logoWidth = Math.round((size * 640) / 152);
+
+  if (markOnly || logoWidth < 140) {
+    return (
+      <Image
+        src="/brand/icon-light.png"
+        alt="ترين مي"
+        width={256}
+        height={143}
+        className={cn('w-auto', className)}
+        style={{ height: Math.max(size, 24) }}
+        priority
+      />
+    );
+  }
+
   return (
-    <div className={cn('flex items-center gap-2.5', className)}>
-      <div
-        className="grid flex-none place-items-center rounded-full bg-accent font-[family-name:var(--font-display)] font-bold text-accent-ink"
-        style={{ width: size, height: size, fontSize: size * 0.48 }}
-      >
-        W
-      </div>
-      <span
-        className="font-[family-name:var(--font-display)] font-bold"
-        style={{ fontSize: size * 0.52, letterSpacing: '-.4px' }}
-      >
-        WizzTrain
-      </span>
-    </div>
+    <Image
+      src="/brand/logo-light.png"
+      alt="ترين مي"
+      width={640}
+      height={152}
+      className={cn('h-auto', className)}
+      style={{ width: logoWidth }}
+      priority
+    />
   );
 }

@@ -11,22 +11,25 @@ export function Meter({
   actual,
   target,
   unit,
-  tone = 'blaze',
+  tone = 'accent',
 }: {
   label: string;
   actual: number;
   target: number | null;
   unit?: string;
-  tone?: 'blaze' | 'steel' | 'good';
+  tone?: 'accent' | 'info' | 'good';
 }) {
   const hasTarget = target !== null && target > 0;
   const ratio = hasTarget ? actual / target : 0;
   const filled = Math.max(0, Math.min(ratio, 1));
   const over = hasTarget && ratio > 1.05;
 
+  /* The fill is never lime: on a mist track it scores about 1.1:1 and the
+     bar simply disappears. Progress on a light surface is drawn in navy,
+     exactly as the brand's own phone mock-up draws it. */
   const fills = {
-    blaze: 'bg-blaze',
-    steel: 'bg-steel',
+    accent: 'bg-accent-pressed',
+    info: 'bg-info',
     good: 'bg-good',
   } as const;
 
@@ -51,15 +54,18 @@ export function Meter({
       >
         {hasTarget && (
           <div
-            className={cn('h-full rounded-full transition-[width] duration-500', over ? 'bg-warn' : fills[tone])}
+            className={cn(
+              'h-full rounded-full transition-[width] duration-500',
+              over ? 'bg-warn' : fills[tone],
+            )}
             style={{ width: `${filled * 100}%` }}
           />
         )}
         {/* Quarter ticks, drawn over the fill so they read as gauge markings. */}
         <div className="pointer-events-none absolute inset-0 flex justify-evenly">
-          <span className="w-px bg-bg/60" />
-          <span className="w-px bg-bg/60" />
-          <span className="w-px bg-bg/60" />
+          <span className="w-px bg-surface/70" />
+          <span className="w-px bg-surface/70" />
+          <span className="w-px bg-surface/70" />
         </div>
       </div>
 

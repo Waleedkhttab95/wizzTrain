@@ -80,7 +80,7 @@ export function ResetClientPasswordDialog({
             {password}
           </p>
           <div className="flex justify-end">
-            <Button type="button" variant="blaze" onClick={onClose}>
+            <Button type="button" variant="accent" onClick={onClose}>
               سلّمتها
             </Button>
           </div>
@@ -114,7 +114,7 @@ export function ResetClientPasswordDialog({
             <Button type="button" variant="ghost" onClick={onClose} disabled={saving}>
               إلغاء
             </Button>
-            <Button type="submit" variant="blaze" loading={saving}>
+            <Button type="submit" variant="accent" loading={saving}>
               تعيين
             </Button>
           </div>

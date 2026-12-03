@@ -18,27 +18,27 @@ export const STATUS = {
     label: 'تسجيل متقطع',
     filter: 'متوسط',
     dot: palette.warn,
-    chipBg: '#fdf1dc',
-    chipInk: '#7a5208',
+    chipBg: palette.warnTint,
+    chipInk: palette.warn,
   },
   behind: {
     label: 'ما سجّل من فترة',
     filter: 'متأخر',
-    dot: palette.accent,
-    chipBg: palette.accentTint,
-    chipInk: palette.accentTintInk,
+    dot: palette.bad,
+    chipBg: palette.badTint,
+    chipInk: palette.bad,
   },
 } as const satisfies Record<AdherenceStatus, unknown>;
 
 /**
  * Avatar fills, assigned deterministically so a client keeps their colour.
  *
- * Deep tints of the four brand hues, carrying Ice Tint initials on top. The
- * full-strength brand colours are reserved for meaning — magenta for the
- * primary action, cyan for success, amber for warnings — so an avatar, which
- * means nothing, never wears one.
+ * Six deep steps along the navy–mist axis, carrying white initials. They are
+ * identity, not meaning: the lime is reserved for the primary action and the
+ * three state colours for state, so an avatar — which says nothing — wears
+ * none of them. Every one of these clears 4.5:1 against white.
  */
-const AVATAR_COLORS = ['#3d0f49', '#0a4e6e', '#1a1a78', '#4a3708', '#52145f', '#073a52'];
+const AVATAR_COLORS = ['#0b1033', '#00004f', '#143c57', '#1d6b7a', '#2f4470', '#2a5a63'];
 
 export function avatarColor(id: string): string {
   let hash = 0;

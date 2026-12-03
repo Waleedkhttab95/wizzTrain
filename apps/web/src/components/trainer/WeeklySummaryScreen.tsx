@@ -185,7 +185,7 @@ function SummaryCards({
         }
         deltaText="عن الأسبوع السابق"
         good={adherenceGap === null ? null : adherenceGap >= 0}
-        tone="lime"
+        tone="good"
       />
     </div>
   );
@@ -213,9 +213,9 @@ function Card({
   /** The Arabic tail, left in the document's own right-to-left flow. */
   deltaText: string;
   good: boolean | null;
-  tone?: 'plain' | 'lime' | 'accent';
+  tone?: 'plain' | 'good' | 'accent';
 }) {
-  const bg = { plain: 'bg-surface', lime: 'bg-lime-tint', accent: 'bg-accent-tint' }[tone];
+  const bg = { plain: 'bg-surface', good: 'bg-accent-tint', accent: 'bg-accent-tint-2' }[tone];
 
   return (
     <div className={cn('flex flex-col gap-1.5 rounded-[16px] p-5', bg)}>
@@ -227,7 +227,7 @@ function Card({
       <p
         className={cn(
           'text-[13px] font-semibold',
-          good === null ? 'text-text-faint' : good ? 'text-lime-strong' : 'text-accent-pressed',
+          good === null ? 'text-text-faint' : good ? 'text-good-strong' : 'text-warn',
         )}
       >
         {deltaValue === null ? (
@@ -282,7 +282,7 @@ function WeightChart({ logs, endWeek }: { logs: DailyLogView[]; endWeek: string 
       <polyline
         points={polyline}
         fill="none"
-        stroke={palette.accent}
+        stroke={palette.accentPressed}
         strokeWidth="5"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -290,7 +290,7 @@ function WeightChart({ logs, endWeek }: { logs: DailyLogView[]; endWeek: string 
 
       {dots.map((dot) => (
         <g key={dot.label}>
-          <circle cx={dot.x} cy={dot.y} r="7" fill={palette.surface} stroke={palette.accent} strokeWidth="4" />
+          <circle cx={dot.x} cy={dot.y} r="7" fill={palette.surface} stroke={palette.accentPressed} strokeWidth="4" />
           <text
             x={dot.x}
             y={dot.y - 16}
@@ -298,7 +298,7 @@ function WeightChart({ logs, endWeek }: { logs: DailyLogView[]; endWeek: string 
             fontSize="14"
             fontWeight="500"
             fill={palette.textMuted}
-            fontFamily="var(--font-plex-arabic)"
+            fontFamily="var(--font-num)"
           >
             {decimal(dot.value)}
           </text>
@@ -313,7 +313,7 @@ function WeightChart({ logs, endWeek }: { logs: DailyLogView[]; endWeek: string 
           textAnchor="middle"
           fontSize="12"
           fill={palette.textFaint}
-          fontFamily="var(--font-plex-arabic)"
+          fontFamily="var(--font-num)"
         >
           {tick.label}
         </text>
@@ -359,7 +359,7 @@ function MacroBars({
             <div className="flex justify-between text-[13.5px] font-semibold">
               <span>
                 {bar.label}
-                {reached && <span className="text-lime"> ✓ تحقّق</span>}
+                {reached && <span className="text-good"> ✓ تحقّق</span>}
               </span>
               <Num className="text-text-muted">
                 {bar.have === null ? '—' : decimal(bar.have)} / {bar.goal ?? '—'} {bar.unit}
@@ -367,7 +367,7 @@ function MacroBars({
             </div>
             <div className="h-3 overflow-hidden rounded-full bg-surface-alt">
               <div
-                className={`h-full rounded-full transition-[width] duration-500 ${reached ? 'bg-lime' : 'bg-accent'}`}
+                className={`h-full rounded-full transition-[width] duration-500 ${reached ? 'bg-good' : 'bg-accent-pressed'}`}
                 style={{ width: `${width}%` }}
               />
             </div>
@@ -395,22 +395,22 @@ function AdherenceCard({ summary }: { summary: WeeklySummaryView }) {
       : null;
 
   return (
-    <section className="flex flex-col gap-3 rounded-[16px] bg-lime-tint p-6">
-      <h2 className="font-[family-name:var(--font-display)] text-[22px] font-bold text-lime-ink-strong">
+    <section className="flex flex-col gap-3 rounded-[16px] bg-surface-alt p-6">
+      <h2 className="font-[family-name:var(--font-display)] text-[22px] font-bold text-accent-tint-ink">
         الالتزام بالتمارين
       </h2>
 
       {days.length === 0 ? (
-        <p className="text-[14px] leading-relaxed text-lime-ink">
+        <p className="text-[14px] leading-relaxed text-text-muted">
           لا يوجد برنامج تدريبي مُفعّل لهذا الأسبوع.
         </p>
       ) : (
         <>
           <div className="flex items-baseline gap-2.5">
-            <Num className="font-[family-name:var(--font-display)] text-[56px] leading-none font-bold text-lime-ink">
+            <Num className="font-[family-name:var(--font-display)] text-[56px] leading-none font-bold text-accent-tint-ink">
               {`${done}/${days.length}`}
             </Num>
-            <span className="text-[15px] font-semibold text-lime-strong">
+            <span className="text-[15px] font-semibold text-text-muted">
               من <Num>{days.length}</Num> أيام مجدولة
             </span>
           </div>
@@ -422,7 +422,7 @@ function AdherenceCard({ summary }: { summary: WeeklySummaryView }) {
                 title={day.label}
                 className={cn(
                   'grid h-10 flex-1 place-items-center rounded-[10px] px-1 text-[12.5px] font-semibold',
-                  day.logged ? 'bg-lime-deep text-lime-ink-strong' : 'bg-border text-text-muted',
+                  day.logged ? 'bg-accent text-accent-ink' : 'bg-border text-text-muted',
                 )}
               >
                 <span className="truncate">{day.label}</span>
@@ -430,7 +430,7 @@ function AdherenceCard({ summary }: { summary: WeeklySummaryView }) {
             ))}
           </ul>
 
-          <p className="text-[13.5px] leading-relaxed text-lime-ink">
+          <p className="text-[13.5px] leading-relaxed text-text-muted">
             {gap === null ? (
               'لا توجد مقارنة بالأسبوع السابق.'
             ) : gap === 0 ? (

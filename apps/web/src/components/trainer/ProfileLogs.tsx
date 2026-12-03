@@ -46,7 +46,7 @@ export function ProfileLogs({ clientId }: { clientId: string }) {
               aria-pressed={on}
               className={cn(
                 'rounded-full px-4 py-2 text-[13.5px] font-semibold transition-colors duration-150',
-                on ? 'bg-accent text-accent-ink' : 'text-text-muted hover:text-text',
+                on ? 'bg-accent-pressed text-white' : 'text-text-muted hover:text-text',
               )}
             >
               <Num>{range.days}</Num> {range.unit}
@@ -102,7 +102,7 @@ export function ProfileLogs({ clientId }: { clientId: string }) {
                       className="rounded-full px-3 py-[5px] text-[12.5px] font-semibold"
                       style={
                         row.workedOut
-                          ? { background: 'var(--color-lime-tint)', color: 'var(--color-lime-ink)' }
+                          ? { background: 'var(--color-accent)', color: 'var(--color-accent-ink)' }
                           : { background: 'var(--color-accent-tint-2)', color: 'var(--color-accent-tint-ink)' }
                       }
                     >

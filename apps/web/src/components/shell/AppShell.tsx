@@ -52,8 +52,8 @@ export function AppShell({
               className={cn(
                 'flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-[14px] font-semibold transition-colors',
                 isActive(item)
-                  ? 'bg-blaze-ghost text-blaze'
-                  : 'text-muted hover:bg-surface-2 hover:text-text',
+                  ? 'bg-accent-tint text-accent-pressed'
+                  : 'text-muted hover:bg-surface-alt hover:text-text',
               )}
             >
               <span className="shrink-0">{item.icon}</span>
@@ -92,7 +92,7 @@ export function AppShell({
               aria-current={isActive(item) ? 'page' : undefined}
               className={cn(
                 'flex flex-col items-center gap-1 py-2.5 text-[11px] font-bold transition-colors',
-                isActive(item) ? 'text-blaze' : 'text-faint',
+                isActive(item) ? 'text-accent-pressed' : 'text-faint',
               )}
             >
               {item.icon}
@@ -116,7 +116,7 @@ function UserFooter({
 }) {
   return (
     <div className="flex items-center gap-3 border-t border-line-soft p-3">
-      <div className="grid size-9 shrink-0 place-items-center rounded-full border border-line bg-surface-2 text-[13px] font-bold text-muted">
+      <div className="grid size-9 shrink-0 place-items-center rounded-full border border-line bg-surface-alt text-[13px] font-bold text-muted">
         {initials(name)}
       </div>
       <div className="min-w-0 flex-1">
@@ -127,7 +127,7 @@ function UserFooter({
       </div>
       <button
         onClick={onLogout}
-        className="grid size-8 shrink-0 place-items-center rounded-lg text-faint transition-colors hover:bg-surface-2 hover:text-bad"
+        className="grid size-8 shrink-0 place-items-center rounded-lg text-faint transition-colors hover:bg-surface-alt hover:text-bad"
         aria-label="تسجيل الخروج"
       >
         <LogoutIcon />
@@ -139,9 +139,9 @@ function UserFooter({
 function Barbell() {
   return (
     <svg viewBox="0 0 32 32" className="size-6" fill="none" aria-hidden="true">
-      <path d="M4 11v10M8 8v16" stroke="var(--color-blaze)" strokeWidth="2.5" strokeLinecap="round" />
-      <path d="M28 11v10M24 8v16" stroke="var(--color-blaze)" strokeWidth="2.5" strokeLinecap="round" />
-      <path d="M8 16h16" stroke="var(--color-blaze)" strokeWidth="3" strokeLinecap="round" />
+      <path d="M4 11v10M8 8v16" stroke="var(--color-accent)" strokeWidth="2.5" strokeLinecap="round" />
+      <path d="M28 11v10M24 8v16" stroke="var(--color-accent)" strokeWidth="2.5" strokeLinecap="round" />
+      <path d="M8 16h16" stroke="var(--color-accent)" strokeWidth="3" strokeLinecap="round" />
     </svg>
   );
 }

@@ -5,9 +5,9 @@ import { useId } from 'react';
 import { cn } from './cn';
 
 const CONTROL =
-  'w-full rounded-xl border bg-surface-2 px-3.5 py-2.5 text-[15px] text-text ' +
+  'w-full rounded-xl border bg-surface-alt px-3.5 py-2.5 text-[15px] text-text ' +
   'transition-colors placeholder:text-faint ' +
-  'focus:border-blaze focus:outline-none focus:ring-2 focus:ring-blaze/25 ' +
+  'focus:border-accent-pressed focus:outline-none focus:ring-2 focus:ring-accent-pressed/25 ' +
   'disabled:opacity-50';
 
 function Shell({

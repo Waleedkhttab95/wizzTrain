@@ -2,8 +2,11 @@ import { Num } from '@/components/ui/Num';
 
 /**
  * The three-column step header: a bar, a numbered dot and a label per step.
- * Completed and current steps are orange; the current one also gets bright
- * label ink, so "where am I" and "how far along" read separately.
+ *
+ * The bar is navy, not lime: an 8px lime bar on a light surface is 1.2:1 and
+ * reads as empty track. The dot keeps the lime, where the navy digit on it
+ * gives the pair 15.5:1 — and it is small enough not to compete with the
+ * screen's one lime button.
  */
 export function WizardSteps({ labels, current }: { labels: string[]; current: number }) {
   return (
@@ -17,7 +20,7 @@ export function WizardSteps({ labels, current }: { labels: string[]; current: nu
           <li key={label} className="flex flex-1 flex-col gap-2">
             <div
               className="h-2 rounded-full transition-colors duration-200"
-              style={{ background: reached ? 'var(--color-accent)' : 'var(--color-border)' }}
+              style={{ background: reached ? 'var(--color-accent-pressed)' : 'var(--color-border)' }}
             />
             <div className="flex items-center gap-2">
               <span

@@ -12,9 +12,13 @@ import { Glow } from './Glow';
 import { palette } from '@/lib/palette';
 
 /**
- * Sidebar nav. Each item carries its own dot colour — the handoff uses colour
+ * Sidebar nav. Each item carries its own dot colour — the design uses colour
  * to distinguish sections rather than icons, so the dots are the only visual
  * key and must stay stable.
+ *
+ * All seven are drawn from the navy–mist axis plus the three state colours,
+ * never from the lime: on a mist rail a lime dot is 1.2:1 and simply is not
+ * there. Each one clears 3:1 against both the rail and a white card.
  */
 interface NavItem {
   href: string;
@@ -25,13 +29,13 @@ interface NavItem {
 }
 
 const NAV: NavItem[] = [
-  { href: '/trainer', label: 'المتدربين', dot: palette.accent },
+  { href: '/trainer', label: 'المتدربين', dot: palette.navy },
   { href: '/trainer/add', label: 'متدرب جديد', dot: palette.success },
   { href: '/trainer/clients', label: 'ملف المتدرب', dot: palette.warn, prefix: true },
-  { href: '/trainer/templates', label: 'جداول التمارين', dot: palette.successStrong, prefix: true },
+  { href: '/trainer/templates', label: 'جداول التمارين', dot: '#1d6b7a', prefix: true },
   { href: '/trainer/program', label: 'برنامج التمارين', dot: palette.textMuted },
-  { href: '/trainer/nutrition', label: 'خطة التغذية', dot: palette.successInk },
-  { href: '/trainer/weekly', label: 'الملخص الأسبوعي', dot: palette.accentHover },
+  { href: '/trainer/nutrition', label: 'خطة التغذية', dot: palette.ink },
+  { href: '/trainer/weekly', label: 'الملخص الأسبوعي', dot: '#2f6f8f' },
 ];
 
 export function TrainerShell({ children }: { children: ReactNode }) {
@@ -64,8 +68,8 @@ export function TrainerShell({ children }: { children: ReactNode }) {
                   'font-[family-name:var(--font-display)] text-[16px] font-bold',
                   'transition-colors duration-150',
                   active
-                    ? 'bg-accent-tint text-accent-pressed'
-                    : 'text-text hover:bg-surface-alt',
+                    ? 'bg-surface text-accent-pressed shadow-[0_1px_2px_rgba(11,16,51,.08)]'
+                    : 'text-text hover:bg-surface/60',
                 )}
               >
                 <span
@@ -98,7 +102,7 @@ export function TrainerShell({ children }: { children: ReactNode }) {
             account row stacks and the actions share the line below it. */}
         <div className="flex flex-col gap-2 px-1.5">
           <div className="flex items-center gap-2.5">
-            <div className="grid size-9 flex-none place-items-center rounded-full bg-lime text-[14px] font-bold text-bg">
+            <div className="grid size-9 flex-none place-items-center rounded-full bg-brand-navy text-[14px] font-bold text-brand-lime">
               {initials(user?.name ?? '')}
             </div>
             <div className="min-w-0 flex-1">
@@ -127,7 +131,7 @@ export function TrainerShell({ children }: { children: ReactNode }) {
           on a phone the trainer happens to open it on. */}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-border bg-bg/90 px-4 py-3 backdrop-blur md:hidden">
-          <Brand size={32} />
+          <Brand size={30} markOnly />
           <button
             onClick={logout}
             className="rounded-full border border-line px-3.5 py-1.5 text-[13px] font-semibold text-text-muted"

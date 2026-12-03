@@ -78,7 +78,7 @@ export default function ClientNutritionPage() {
         </h1>
       </header>
 
-      <section className="flex items-center gap-4 rounded-[16px] bg-accent p-5.5 text-accent-ink shadow-[0_2px_8px_rgba(0,0,20,.45)]">
+      <section className="flex items-center gap-4 rounded-[16px] bg-accent p-5.5 text-accent-ink shadow-[0_10px_24px_-12px_rgba(11,16,51,.45)]">
         <div className="min-w-0 flex-1">
           <p className="text-[13.5px] font-semibold opacity-90">السعرات المستهدفة</p>
           <p className="font-[family-name:var(--font-display)] text-[50px] leading-[1.05] font-bold">
@@ -99,10 +99,10 @@ export default function ClientNutritionPage() {
           radius={35}
           stroke={10}
           percent={kcalPct}
-          // This ring sits on the accent band, where the rest of the type is
-          // white; the darker ink used elsewhere does not carry on orange.
+          // This ring sits on the lime band, so it is drawn in the navy the
+          // rest of the band's type uses; the track is that navy at 18%.
           color={palette.accentInk}
-          trackColor="rgba(255,255,255,.28)"
+          trackColor="rgba(11,16,51,.18)"
           label={`${kcalPct}%`}
           labelColor={palette.accentInk}
           labelSize={19}
@@ -122,7 +122,7 @@ export default function ClientNutritionPage() {
                 radius={30}
                 stroke={9}
                 percent={pct}
-                color={pct >= 100 ? palette.success : palette.accent}
+                color={pct >= 100 ? palette.success : palette.accentPressed}
                 trackColor={palette.surfaceAlt}
                 label={`${pct}%`}
                 labelColor={palette.text}
@@ -144,7 +144,7 @@ export default function ClientNutritionPage() {
                 <div className="flex justify-between text-[13.5px] font-semibold">
                   <span>
                     {bar.label}
-                    {pct >= 100 && <span className="text-lime"> ✓ تحقّق</span>}
+                    {pct >= 100 && <span className="text-good"> ✓ تحقّق</span>}
                   </span>
                   <Num className="text-text-muted">
                     {`${bar.have === null ? '—' : decimal(bar.have)} / ${decimal(bar.goal)} ${bar.unit}`.trim()}
@@ -152,7 +152,7 @@ export default function ClientNutritionPage() {
                 </div>
                 <div className="h-2.5 overflow-hidden rounded-full bg-surface-alt">
                   <div
-                    className={`h-full rounded-full transition-[width] duration-300 ${pct >= 100 ? 'bg-lime' : 'bg-accent'}`}
+                    className={`h-full rounded-full transition-[width] duration-300 ${pct >= 100 ? 'bg-good' : 'bg-accent-pressed'}`}
                     style={{ width: `${Math.min(100, pct)}%` }}
                   />
                 </div>
@@ -163,8 +163,8 @@ export default function ClientNutritionPage() {
       )}
 
       {p.meals.length > 0 && (
-        <section className="flex flex-col gap-3 rounded-[16px] bg-lime-tint p-5">
-          <h2 className="font-[family-name:var(--font-display)] text-[22px] font-bold text-lime-ink-strong">
+        <section className="flex flex-col gap-3 rounded-[16px] bg-surface-alt p-5">
+          <h2 className="font-[family-name:var(--font-display)] text-[22px] font-bold text-accent-tint-ink">
             وجبات مقترحة
           </h2>
           <div className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:items-start">

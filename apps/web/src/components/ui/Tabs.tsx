@@ -31,7 +31,7 @@ export function Tabs({
               className={cn(
                 'relative -mb-px shrink-0 border-b-2 px-4 py-3 text-[14px] font-bold transition-colors',
                 selected
-                  ? 'border-blaze text-text'
+                  ? 'border-accent-pressed text-text'
                   : 'border-transparent text-faint hover:text-muted',
               )}
             >
@@ -40,7 +40,7 @@ export function Tabs({
                 <span
                   className={cn(
                     'tnum ms-2 rounded px-1.5 py-0.5 text-[11px]',
-                    selected ? 'bg-blaze-ghost text-blaze' : 'bg-surface-2 text-faint',
+                    selected ? 'bg-accent-tint text-accent-pressed' : 'bg-surface-alt text-faint',
                   )}
                 >
                   {tab.count}

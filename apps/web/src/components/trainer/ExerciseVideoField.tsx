@@ -150,7 +150,7 @@ export function ExerciseVideoField({
               aria-pressed={mode === option}
               className={cn(
                 'rounded-full px-3.5 py-1.5 text-[12.5px] font-semibold transition-colors',
-                mode === option ? 'bg-accent text-accent-ink' : 'text-text-muted hover:text-text',
+                mode === option ? 'bg-accent-pressed text-white' : 'text-text-muted hover:text-text',
               )}
             >
               {option === 'link' ? 'رابط' : 'رفع'}
@@ -174,7 +174,7 @@ export function ExerciseVideoField({
             onChange={(e) => setLink(e.target.value)}
             placeholder="https://youtube.com/watch?v=…"
             aria-label="رابط الفيديو"
-            className="h-10 min-w-0 flex-1 rounded-full border border-border bg-input-bg px-3.5 text-start text-[13.5px] transition-colors placeholder:text-placeholder focus:border-accent focus:outline-none"
+            className="h-10 min-w-0 flex-1 rounded-full border border-border bg-input-bg px-3.5 text-start text-[13.5px] transition-colors placeholder:text-placeholder focus:border-accent-pressed focus:outline-none"
           />
           <button
             onClick={saveLink}

@@ -80,28 +80,28 @@ export default function HomePage() {
 
       {/* The day's single most important action. */}
       {streak.loggedToday ? (
-        <div className="flex items-center gap-3.5 rounded-[16px] bg-lime-tint p-5">
-          <div className="grid size-[46px] flex-none place-items-center rounded-full bg-lime-tint-3">
+        <div className="flex items-center gap-3.5 rounded-[16px] bg-good-ghost p-5">
+          <div className="grid size-[46px] flex-none place-items-center rounded-full bg-good-ghost-3">
             <CheckIcon />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="font-[family-name:var(--font-display)] text-[20px] font-bold text-lime-ink-strong">
+            <p className="font-[family-name:var(--font-display)] text-[20px] font-bold text-good-ink-strong">
               سجّلت اليوم، يعطيك العافية
             </p>
-            <p className="text-[13.5px] text-lime-ink">
+            <p className="text-[13.5px] text-good-ink">
               <Num>{streak.length}</Num> أيام متتابعة بدون انقطاع
             </p>
           </div>
-          <Link href="/client/log" className="p-1.5 text-[13.5px] font-bold text-lime-strong">
+          <Link href="/client/log" className="p-1.5 text-[13.5px] font-bold text-good-strong">
             تعديل
           </Link>
         </div>
       ) : (
         <Link
           href="/client/log"
-          className="flex items-center gap-3.5 rounded-[16px] bg-accent p-5 text-accent-ink shadow-[0_2px_8px_rgba(0,0,20,.45)] transition-colors hover:bg-accent-hover"
+          className="flex items-center gap-3.5 rounded-[16px] bg-accent p-5 text-accent-ink shadow-[0_10px_24px_-12px_rgba(11,16,51,.45)] transition-colors hover:bg-accent-hover"
         >
-          <span className="grid size-[46px] flex-none place-items-center rounded-full bg-[rgba(0,0,30,.24)]">
+          <span className="grid size-[46px] flex-none place-items-center rounded-full bg-brand-navy">
             <PlusIcon />
           </span>
           <span className="min-w-0 flex-1">
@@ -143,7 +143,7 @@ export default function HomePage() {
           </div>
           <Link
             href="/client/workout"
-            className="grid h-[54px] place-items-center rounded-full bg-accent font-[family-name:var(--font-display)] text-[19px] font-bold text-accent-ink transition-colors hover:bg-accent-hover"
+            className="grid h-[54px] place-items-center rounded-full bg-accent-pressed font-[family-name:var(--font-display)] text-[19px] font-bold text-white transition-colors hover:bg-brand-ink"
           >
             ابدأ التمرين
           </Link>
@@ -167,20 +167,20 @@ export default function HomePage() {
             // Only the figure goes inside the isolate. Pulling "كجم" in with
             // it puts the unit on the wrong side of the number.
             <p
-              className={`text-[13px] font-bold ${weightDelta <= 0 ? 'text-lime-strong' : 'text-accent-pressed'}`}
+              className={`text-[13px] font-bold ${weightDelta <= 0 ? 'text-good-strong' : 'text-warn'}`}
             >
               <Num>{`${weightDelta > 0 ? '+' : ''}${decimal(weightDelta)}`}</Num> كجم
             </p>
           )}
         </div>
 
-        <div className="rounded-[16px] bg-lime-tint p-4.5">
-          <p className="text-[13px] font-semibold text-lime-strong">سعرات الأمس</p>
-          <p className="font-[family-name:var(--font-display)] text-[30px] font-bold text-lime-ink">
+        <div className="rounded-[16px] bg-surface-alt p-4.5">
+          <p className="text-[13px] font-semibold text-text-muted">سعرات الأمس</p>
+          <p className="font-[family-name:var(--font-display)] text-[30px] font-bold text-accent-tint-ink">
             <Num>{yesterdayLog?.caloriesActual === null || yesterdayLog === null ? '—' : num(yesterdayLog.caloriesActual)}</Num>
           </p>
           {yesterdayLog?.caloriesActual != null && plan.data && (
-            <p className="text-[13px] font-bold text-lime-strong">
+            <p className="text-[13px] font-bold text-text-muted">
               {yesterdayLog.caloriesActual <= plan.data.dailyCalories ? 'تحت الهدف بـ ' : 'فوق الهدف بـ '}
               <Num>{num(Math.abs(yesterdayLog.caloriesActual - plan.data.dailyCalories))}</Num>
             </p>
@@ -191,7 +191,7 @@ export default function HomePage() {
       {/* Coach note — the trainer's goal note, shown in their voice. */}
       {me.data?.goalNote && (
         <div className="flex items-center gap-3 rounded-[16px] bg-surface-alt p-4.5">
-          <div className="grid size-10 flex-none place-items-center rounded-full bg-surface text-[15px] font-bold text-lime-strong">
+          <div className="grid size-10 flex-none place-items-center rounded-full bg-brand-navy text-[15px] font-bold text-brand-lime">
             {initials(me.data.trainerName)}
           </div>
           <p className="min-w-0 flex-1 text-[13.5px] leading-relaxed text-text-2">
@@ -226,7 +226,7 @@ function CheckIcon() {
 
 function PlusIcon() {
   return (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={palette.accentTintInk} strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={palette.lime} strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M12 5v14M5 12h14" />
     </svg>
   );

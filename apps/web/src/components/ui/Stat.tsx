@@ -17,13 +17,13 @@ export function Stat({
   value: ReactNode;
   unit?: string;
   delta?: ReactNode;
-  tone?: 'text' | 'blaze' | 'steel' | 'good' | 'bad' | 'muted';
+  tone?: 'text' | 'accent' | 'info' | 'good' | 'bad' | 'muted';
   size?: 'sm' | 'md' | 'lg';
 }) {
   const tones = {
     text: 'text-text',
-    blaze: 'text-blaze',
-    steel: 'text-steel',
+    accent: 'text-accent-pressed',
+    info: 'text-info',
     good: 'text-good',
     bad: 'text-bad',
     muted: 'text-muted',

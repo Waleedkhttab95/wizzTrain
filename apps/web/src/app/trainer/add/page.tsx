@@ -287,9 +287,9 @@ export default function AddClientPage() {
 
               {/* Live difference — the reason step 2 asks for current weight. */}
               {difference && (
-                <div className="rounded-[14px] bg-lime-tint px-5 py-3.5">
-                  <p className="text-[13px] font-semibold text-lime-strong">الفرق المطلوب</p>
-                  <p className="font-[family-name:var(--font-display)] text-[26px] font-bold text-lime-ink">
+                <div className="rounded-[14px] bg-surface-alt px-5 py-3.5">
+                  <p className="text-[13px] font-semibold text-text-muted">الفرق المطلوب</p>
+                  <p className="font-[family-name:var(--font-display)] text-[26px] font-bold text-accent-tint-ink">
                     <Num>{difference.label}</Num> كجم
                   </p>
                 </div>

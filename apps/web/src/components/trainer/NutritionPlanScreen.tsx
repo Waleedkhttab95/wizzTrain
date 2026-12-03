@@ -98,7 +98,7 @@ export function NutritionPlanScreen({
         <button
           onClick={save}
           disabled={saving || !dirty}
-          className="flex h-[50px] items-center rounded-full bg-lime-strong px-[26px] font-[family-name:var(--font-display)] text-[17px] font-bold text-lime-tint transition-colors hover:bg-lime-ink disabled:cursor-not-allowed disabled:opacity-45"
+          className="flex h-[50px] items-center rounded-full bg-accent px-[26px] font-[family-name:var(--font-display)] text-[17px] font-bold text-accent-ink transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
         >
           {saving ? 'جارٍ الحفظ…' : 'حفظ الخطة'}
         </button>
@@ -170,8 +170,8 @@ export function NutritionPlanScreen({
         ))}
       </section>
 
-      <section className="flex flex-col gap-3.5 rounded-[16px] bg-lime-tint p-6">
-        <h2 className="font-[family-name:var(--font-display)] text-[24px] font-bold text-lime-ink-strong">
+      <section className="flex flex-col gap-3.5 rounded-[16px] bg-surface-alt p-6">
+        <h2 className="font-[family-name:var(--font-display)] text-[24px] font-bold text-accent-tint-ink">
           الوجبات
         </h2>
 
@@ -192,7 +192,7 @@ export function NutritionPlanScreen({
               }
               placeholder="اسم الوجبة"
               aria-label={`اسم الوجبة ${index + 1}`}
-              className="h-11 min-w-0 rounded-full border border-border bg-input-bg px-4 text-[15px] font-semibold transition-colors placeholder:text-placeholder focus:border-accent focus:outline-none [flex:1_1_130px]"
+              className="h-11 min-w-0 rounded-full border border-border bg-input-bg px-4 text-[15px] font-semibold transition-colors placeholder:text-placeholder focus:border-accent-pressed focus:outline-none [flex:1_1_130px]"
             />
             <input
               value={meal.description}
@@ -206,7 +206,7 @@ export function NutritionPlanScreen({
               }
               placeholder="الوصف: 150 جم صدر دجاج + كوب رز + سلطة"
               aria-label={`وصف الوجبة ${index + 1}`}
-              className="h-11 min-w-0 rounded-full border border-border bg-input-bg px-4 text-[14.5px] transition-colors placeholder:text-placeholder focus:border-accent focus:outline-none [flex:3_1_180px]"
+              className="h-11 min-w-0 rounded-full border border-border bg-input-bg px-4 text-[14.5px] transition-colors placeholder:text-placeholder focus:border-accent-pressed focus:outline-none [flex:3_1_180px]"
             />
             <button
               onClick={() =>
@@ -222,14 +222,14 @@ export function NutritionPlanScreen({
         ))}
 
         {draft.meals.length === 0 && (
-          <p className="text-[14px] text-lime-ink">
+          <p className="text-[14px] text-text-muted">
             بدون وجبات محددة — الأهداف اليومية وحدها كافية.
           </p>
         )}
 
         <button
           onClick={() => setDraft((c) => ({ ...c, meals: [...c.meals, newMeal()] }))}
-          className="h-[46px] self-start rounded-full border border-dashed border-lime-deep px-[22px] text-[15px] font-semibold text-lime-strong transition-colors hover:bg-lime-tint-2"
+          className="h-[46px] self-start rounded-full border border-dashed border-border-dashed px-[22px] text-[15px] font-semibold text-good-strong transition-colors hover:bg-good-ghost-2"
         >
           + إضافة وجبة
         </button>

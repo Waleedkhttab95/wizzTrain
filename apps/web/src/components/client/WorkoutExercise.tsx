@@ -11,7 +11,7 @@ import { localDateOf } from '@/lib/workoutDay';
 
 const INPUT =
   'h-[52px] min-w-0 rounded-full border border-border bg-input-bg px-4 text-[19px] font-bold ' +
-  'text-center transition-colors placeholder:text-placeholder focus:border-accent focus:outline-none';
+  'text-center transition-colors placeholder:text-placeholder focus:border-accent-pressed focus:outline-none';
 
 /**
  * One exercise as the client works through it. Logging is two fields and a
@@ -66,14 +66,14 @@ export function WorkoutExercise({
     <section
       className={cn(
         'flex flex-col gap-3 rounded-[16px] p-4.5 border border-line-soft',
-        done ? 'bg-lime-tint' : 'bg-surface',
+        done ? 'bg-good-ghost' : 'bg-surface',
       )}
     >
       <div className="flex items-start gap-3">
         <span
           className={cn(
             'grid size-9 flex-none place-items-center rounded-full text-[15px] font-bold',
-            done ? 'bg-lime-deep text-lime-ink-strong' : 'bg-accent-tint text-accent-pressed',
+            done ? 'bg-good text-white' : 'bg-accent-tint text-accent-pressed',
           )}
         >
           <Num>{index}</Num>
@@ -96,7 +96,7 @@ export function WorkoutExercise({
         <span
           className={cn(
             'grid size-[26px] flex-none place-items-center rounded-full text-[14px] font-bold',
-            done ? 'bg-lime-strong text-lime-tint' : 'bg-surface-alt text-text-faint',
+            done ? 'bg-accent text-accent-ink' : 'bg-surface-alt text-text-faint',
           )}
           aria-hidden="true"
         >
@@ -166,7 +166,7 @@ export function WorkoutExercise({
           'h-[50px] rounded-full font-[family-name:var(--font-display)] text-[17px] font-bold',
           'transition-colors disabled:opacity-60',
           done
-            ? 'bg-lime-tint-2 text-lime-ink'
+            ? 'bg-good-ghost-2 text-good-ink'
             : 'bg-accent text-accent-ink hover:bg-accent-hover',
         )}
       >

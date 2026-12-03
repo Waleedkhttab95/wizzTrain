@@ -61,7 +61,7 @@ export function ProgramBuilder({
           title="لا يوجد برنامج تدريبي"
           body="أنشئ برنامجًا ثم أضف أيام التدريب والتمارين. سيظهر للمتدرب فور إنشائه."
           action={
-            <Button variant="blaze" onClick={() => setCreating(true)}>
+            <Button variant="accent" onClick={() => setCreating(true)}>
               إنشاء برنامج
             </Button>
           }
@@ -109,7 +109,7 @@ export function ProgramBuilder({
           title="البرنامج فارغ"
           body="أضف أول يوم تدريبي — مثل «الصدر والتراي» أو «الأرجل»."
           action={
-            <Button variant="blaze" onClick={() => setAddingDay(true)}>
+            <Button variant="accent" onClick={() => setAddingDay(true)}>
               إضافة يوم
             </Button>
           }
@@ -139,7 +139,7 @@ export function ProgramBuilder({
                 <ul className="divide-y divide-line-soft">
                   {day.exercises.map((exercise, index) => (
                     <li key={exercise.id} className="flex items-start gap-3 px-5 py-3.5">
-                      <span className="stat-num grid size-7 shrink-0 place-items-center rounded-md bg-surface-2 text-[13px] text-faint">
+                      <span className="stat-num grid size-7 shrink-0 place-items-center rounded-md bg-surface-alt text-[13px] text-faint">
                         {index + 1}
                       </span>
 
@@ -160,7 +160,7 @@ export function ProgramBuilder({
                       <div className="flex shrink-0 gap-1">
                         <button
                           onClick={() => setEditing(exercise)}
-                          className="rounded-md px-2 py-1 text-[12px] font-semibold text-muted transition-colors hover:bg-surface-2 hover:text-text"
+                          className="rounded-md px-2 py-1 text-[12px] font-semibold text-muted transition-colors hover:bg-surface-alt hover:text-text"
                         >
                           تعديل
                         </button>
@@ -263,7 +263,7 @@ function ProgramDialog({
           <Button variant="ghost" onClick={onClose}>
             إلغاء
           </Button>
-          <Button variant="blaze" onClick={submit} loading={saving}>
+          <Button variant="accent" onClick={submit} loading={saving}>
             إنشاء
           </Button>
         </>
@@ -333,7 +333,7 @@ function DayDialog({
           <Button variant="ghost" onClick={onClose}>
             إلغاء
           </Button>
-          <Button variant="blaze" onClick={submit} loading={saving}>
+          <Button variant="accent" onClick={submit} loading={saving}>
             إضافة
           </Button>
         </>
@@ -430,7 +430,7 @@ function ExerciseDialog({
           <Button variant="ghost" onClick={close}>
             إلغاء
           </Button>
-          <Button variant="blaze" onClick={submit} loading={saving}>
+          <Button variant="accent" onClick={submit} loading={saving}>
             {editing ? 'حفظ' : 'إضافة'}
           </Button>
         </>

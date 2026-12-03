@@ -350,18 +350,28 @@ mirroring is structural rather than a stack of overrides.
 | Nutrition plan editor | Weekly progress |
 | Weekly summary · daily-log history | |
 
-**Design.** The Let's Ops identity. The signed-in app runs on Midnight Navy
-with Ice Tint type, Vibrant Magenta on the primary action, Cyber Cyan for
-success and Amber Gold for warnings — Electric Blue stays a ground and a
-gradient stop, because it measures 1.5:1 against the navy and cannot be read as
-a foreground. Brando Arabic is self-hosted from the brand files with IBM Plex
-Sans Arabic behind it; numerals come from Plex, which carries the tabular Latin
-figures Brando's Arabic cuts do not.
+**Design.** The Trainmee identity (ترين مي), from
+`trainmee-redesign/HANDOFF.md`. White, cloud `#F7F9FA` and mist `#E4F5F9` carry
+about 60% of every screen, Midnight Navy `#0B1033` takes the top bars, the dark
+cards and the footer at about 30%, and Lime Pulse `#C6FF00` is rationed to the
+last 10%. Deep Ink `#00004F` sets all text and icons on light surfaces.
 
-The public landing page at `/` is the one exception: it runs the light half of
-the same identity — white ground, navy ink, magenta and amber — following
-`wizztrain-redesign/HANDOFF.md`. Every colour pair in both halves was checked
-for colour-blind separation before it shipped.
+One rule shapes the whole stylesheet: **lime scores 1.2:1 on white**, so it
+never sets text, an icon or a thin bar on a light surface. It fills — one
+primary button per screen, chips, and progress on navy — and whatever sits on
+it is navy, which gives the pair 15.5:1. That is why `--color-accent` paints
+and `--color-accent-pressed` writes: progress bars, chart lines, stat figures
+and selected toggles are all navy, and the lime is saved for the single action
+you want taken.
+
+The brand names no colour for good, warn or bad, so those three are the only
+values in `globals.css` from outside the palette. Each clears 4.5:1 on white
+and on the chip it pairs with.
+
+Tajawal sets Arabic and Urbanist sets Latin text and every numeral, chained
+Urbanist-first so digits resolve to Urbanist and Arabic falls through. The
+logo, the icon mark and the favicon are the brand's own files, under
+`apps/web/public/brand` and `apps/web/src/app`.
 
 All tokens live in `apps/web/src/app/globals.css`. The handful of places that
 cannot read a CSS variable — SVG `stroke` and `fill` attributes — take their

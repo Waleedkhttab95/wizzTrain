@@ -64,7 +64,7 @@ export function Modal({
           <button
             onClick={onClose}
             aria-label="إغلاق"
-            className="grid size-8 place-items-center rounded-lg text-faint transition-colors hover:bg-surface-2 hover:text-text"
+            className="grid size-8 place-items-center rounded-lg text-faint transition-colors hover:bg-surface-alt hover:text-text"
           >
             <svg viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M5 5l10 10M15 5L5 15" strokeLinecap="round" />
@@ -75,7 +75,7 @@ export function Modal({
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">{children}</div>
 
         {footer && (
-          <div className="flex justify-end gap-2 border-t border-line-soft bg-surface-2 px-5 py-3.5">
+          <div className="flex justify-end gap-2 border-t border-line-soft bg-surface-alt px-5 py-3.5">
             {footer}
           </div>
         )}

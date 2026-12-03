@@ -11,7 +11,7 @@ import { cn } from './cn';
  */
 const BASE =
   'rounded-full border bg-input-bg text-text transition-colors ' +
-  'placeholder:text-placeholder focus:border-accent focus:outline-none';
+  'placeholder:text-placeholder focus:border-accent-pressed focus:outline-none';
 
 interface FieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id' | 'size'> {
   label: string;

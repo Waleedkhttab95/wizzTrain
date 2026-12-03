@@ -98,7 +98,7 @@ export function ChangePasswordDialog({ open, onClose }: { open: boolean; onClose
           <Button type="button" variant="ghost" onClick={onClose} disabled={saving}>
             إلغاء
           </Button>
-          <Button type="submit" variant="blaze" loading={saving}>
+          <Button type="submit" variant="accent" loading={saving}>
             حفظ
           </Button>
         </div>
