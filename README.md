@@ -433,6 +433,8 @@ it** — the command is in the script's comments.
 
 - **Deployment and CI** — `docker compose up` works locally, but nothing runs
   the tests on push and the platform has no host yet.
+  [`DEPLOYMENT.md`](DEPLOYMENT.md) is the runbook for the first sandbox: what
+  is missing from the repo, the steps in order, and the smoke test.
 - Everything listed as out of scope in spec §1: WhatsApp, payments, multi-tenant,
   progress photos, push notifications, wearables
 
