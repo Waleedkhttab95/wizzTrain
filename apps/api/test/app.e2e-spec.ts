@@ -424,7 +424,6 @@ describe('Personal Training Platform (e2e)', () => {
         .expect(400));
   });
 
-
   describe('F9 — password changes', () => {
     // Left as the trainer's password at the end of this block, so the order
     // of assertions below matters.
@@ -506,7 +505,7 @@ describe('Personal Training Platform (e2e)', () => {
       clientToken = body.accessToken;
     });
 
-    it('does not let a client reset anyone\'s password', async () => {
+    it("does not let a client reset anyone's password", async () => {
       await http
         .post(`${API}/clients/${clientId}/password`)
         .set('Authorization', `Bearer ${clientToken}`)
@@ -527,7 +526,6 @@ describe('Personal Training Platform (e2e)', () => {
         .expect(200);
     });
   });
-
 
   describe('F10 — archiving a client', () => {
     // This block archives and then restores, so later blocks still find the
@@ -579,10 +577,7 @@ describe('Personal Training Platform (e2e)', () => {
     });
 
     it('invalidates a token the archived client already held', async () => {
-      await http
-        .get(`${API}/auth/me`)
-        .set('Authorization', `Bearer ${clientToken}`)
-        .expect(401);
+      await http.get(`${API}/auth/me`).set('Authorization', `Bearer ${clientToken}`).expect(401);
     });
 
     it('does not let a client archive anyone', async () => {

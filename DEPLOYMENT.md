@@ -49,95 +49,38 @@ Everything below assumes the recommended option. Call the domain
 
 ---
 
-## Close these gaps first
+## What is already in the repo
 
-Five things are missing from the repo. None is large, and the sandbox cannot
-go up without the first four.
+Everything the sandbox needs is committed. Nothing in this section is work —
+it is a map, so you know what each file is for when you read it.
 
-### 1 · The web app has no Dockerfile
+| File | What it does |
+|---|---|
+| `apps/api/Dockerfile` | Two-stage API image. Applies migrations on start-up, so code can never run against an older schema |
+| `apps/web/Dockerfile` | Two-stage web image, from Next's `standalone` output |
+| `docker-compose.yml` | `postgres` + `api` + `web`, named volumes, healthchecks, everything bound to `127.0.0.1` |
+| `Caddyfile` | TLS and the reverse proxy. Edit the domain at the top |
+| `apps/web/src/app/robots.ts` | Keeps crawlers off the sandbox. **Delete it at the real launch** |
+| `.github/workflows/ci.yml` | Lint, types, 106 + 180 + 50 tests and a production build, on every push and PR |
+| `scripts/backup.sh` | Nightly `pg_dump`, compressed, pruned after 14 days |
+| `.env.example` | Every variable, annotated |
 
-`docker-compose.yml` has `postgres` and `api` only. Next.js needs its own
-image.
+Three of those carry a trap worth knowing before you touch them.
 
-Add `output: 'standalone'` to `apps/web/next.config.ts` first — without it the
-image has to carry the whole `node_modules`:
+**`NEXT_PUBLIC_API_URL` is a build argument, not an environment variable.**
+`apps/web/next.config.ts` passes it through `env`, which inlines it into the
+client bundle **at build time**. Setting it on the running container does
+nothing. Compose passes it as a build arg; if you change it, you rebuild the
+image — `docker compose up -d --build web`, not `restart`. Get this wrong and
+the deployed app quietly calls `http://localhost:4000`.
 
-```ts
-const nextConfig: NextConfig = {
-  reactStrictMode: true,
-  output: 'standalone',
-  env: { NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api/v1' },
-};
-```
+**The proxy must not strip `/api`.** The API's own global prefix *is* `/api`,
+so the `Caddyfile` uses `handle`, never `handle_path`. Stripping it turns every
+route into a 404.
 
-Then `apps/web/Dockerfile`, mirroring the API's two-stage shape: install from
-the lockfile, build `@wizzapp/shared` then `@wizzapp/web`, and copy
-`.next/standalone`, `.next/static` and `public` into a `node:20-alpine` runner.
-
-> **Trap.** `next.config.ts` passes `NEXT_PUBLIC_API_URL` through `env:`, which
-> **inlines it at build time**. Setting it in the container's environment at
-> runtime does nothing. It must be a build argument. Get this wrong and the
-> deployed app will quietly call `http://localhost:4000`.
-
-### 2 · No `web` service in compose
-
-Add one next to `api`: build from `apps/web/Dockerfile`, pass
-`NEXT_PUBLIC_API_URL=https://sandbox.trainmee.example/api/v1` as a build arg,
-publish on `127.0.0.1:3000`, `restart: unless-stopped`.
-
-### 3 · No reverse proxy or TLS
-
-Both services bind to `127.0.0.1` on purpose — nothing is reachable from
-outside until something terminates TLS in front. Caddy does it with automatic
-certificates. A `Caddyfile` at the repo root:
-
-```caddyfile
-sandbox.trainmee.example {
-	encode gzip
-
-	# The API's own prefix is /api — do not strip it.
-	handle /api/* {
-		reverse_proxy 127.0.0.1:4000
-	}
-
-	# Exercise videos are served by the API from disk.
-	handle /uploads/* {
-		reverse_proxy 127.0.0.1:4000
-	}
-
-	handle {
-		reverse_proxy 127.0.0.1:3000
-	}
-}
-```
-
-One origin for both apps means **CORS stops mattering** — the browser's calls
-to `/api/v1/...` are same-origin. Set `CORS_ORIGINS` correctly anyway.
-
-### 4 · The sandbox will be indexed by Google
-
-A public URL with real-looking content and no `robots.txt`. Add
-`apps/web/src/app/robots.ts`:
-
-```ts
-import type { MetadataRoute } from 'next';
-
-export default function robots(): MetadataRoute.Robots {
-  return { rules: { userAgent: '*', disallow: '/' } };
-}
-```
-
-Delete it when the real launch comes. Note this discourages crawlers; it does
-not restrict access — anyone with the link can open the landing page, which is
-what a landing page is for.
-
-### 5 · No CI
-
-Not a blocker for a sandbox, but it means nothing checks the tests before a
-deploy. Until it exists, **run the suites locally before every deploy** (step 8
-below).
-
----
+**The seed cannot run inside the container.** The runtime image is built with
+`npm prune --omit=dev` and the seed runs through `ts-node`, a dev dependency.
+It runs from the host instead — see step 7.
 
 ## Before you start
 
@@ -270,16 +213,20 @@ Expected output: `✔ Trainer ready: …`, then the template and the three demo
 clients. The script is idempotent — re-running it updates the trainer and
 rebuilds the demo clients rather than duplicating them.
 
-### 8 · Before every deploy, from now on
+### 8 · Check CI before you deploy
 
-Until CI exists, run the suites on your machine and only deploy if all three
-are green:
+`.github/workflows/ci.yml` runs lint, type-check, all three suites (106 + 180 +
+50) and a production build on every push to `main` and every pull request. A
+green tick on the commit you are deploying is the signal.
+
+To reproduce it locally — the same sequence the workflow runs:
 
 ```bash
-npm run test:api     # 106
-npm run test:e2e     # 50
-npm run test:web     # 180
-npm run build        # shared → api → web
+npm run build --workspace @wizzapp/shared
+npm run prisma:generate
+npm run lint && npm run typecheck
+npm run test:api && npm run test:web && npm run test:e2e
+npm run build
 ```
 
 ---
@@ -396,22 +343,23 @@ Known and deliberate for this stage. Tell anyone you invite:
 
 In the order they unblock things:
 
-1. **CI** — a GitHub Actions workflow running the three suites on every push.
-   Cheapest insurance in the project.
-2. **A mail provider** (Resend / SES) — unblocks trainer password recovery,
-   which is the single biggest hole.
-3. **Object storage for videos** (S3 / R2) — removes the volume constraint and
-   makes the API stateless, which makes every other hosting option open up.
-4. **Error monitoring** (Sentry) — on both apps.
-5. **A staging URL separate from the sandbox**, once other people depend on the
+1. **A mail provider** (Resend / SES) — unblocks trainer password recovery,
+   which is the single biggest hole in the product.
+2. **Object storage for videos** (S3 / R2) — removes the volume constraint,
+   makes the API stateless, and puts videos inside a backup. It also opens up
+   every hosting option this runbook had to rule out.
+3. **Error monitoring** (Sentry) — on both apps. Right now you find out it is
+   broken when someone tells you.
+4. **A staging URL separate from the sandbox**, once anyone depends on the
    sandbox staying up.
+5. **Deploy from CI** rather than `git pull` on the box — worth it once the
+   deploy is something you do weekly instead of twice.
 
 ---
 
 ## Checklist
 
-**Code** — [ ] `output: 'standalone'` · [ ] `apps/web/Dockerfile` · [ ] `web`
-service in compose · [ ] `Caddyfile` · [ ] `robots.ts`
+**Code** — all committed. [ ] domain set in `Caddyfile`
 
 **Infra** — [ ] domain resolving · [ ] VPS ≥2 GB · [ ] SSH key only · [ ] ufw
 22/80/443 · [ ] Docker + compose · [ ] Node 20+
@@ -424,7 +372,7 @@ manager · [ ] `.env` not committed
 passed as a **build** arg · [ ] `CORS_ORIGINS` has no trailing slash · [ ]
 `NODE_ENV=production`
 
-**Deploy** — [ ] three suites green · [ ] `docker compose up -d --build` · [ ]
+**Deploy** — [ ] CI green on this commit · [ ] `docker compose up -d --build` · [ ]
 migrations applied · [ ] `/api/v1/health` returns 200 over https · [ ] seed run
 from the host
 

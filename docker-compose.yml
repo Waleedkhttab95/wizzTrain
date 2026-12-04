@@ -52,6 +52,35 @@ services:
       retries: 3
       start_period: 20s
 
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        # Inlined into the client bundle at build time — see apps/web/Dockerfile.
+        # Changing it means rebuilding the image, not restarting the container.
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000/api/v1}
+    container_name: wizzapp-web
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+    ports:
+      # Localhost only, like the rest: the reverse proxy in front terminates
+      # TLS and is the one thing the internet can reach.
+      - '127.0.0.1:3000:3000'
+    healthcheck:
+      test:
+        ['CMD', 'node', '-e', "require('http').get('http://127.0.0.1:3000/',r=>process.exit(r.statusCode<500?0:1)).on('error',()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
 volumes:
   postgres-data:
   uploads:

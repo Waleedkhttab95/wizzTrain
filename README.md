@@ -431,10 +431,16 @@ it** — the command is in the script's comments.
 
 ## Not built yet
 
-- **Deployment and CI** — `docker compose up` works locally, but nothing runs
-  the tests on push and the platform has no host yet.
-  [`DEPLOYMENT.md`](DEPLOYMENT.md) is the runbook for the first sandbox: what
-  is missing from the repo, the steps in order, and the smoke test.
+- **A host.** Everything needed to deploy is committed — Dockerfiles for both
+  apps, a three-service `docker-compose.yml`, a `Caddyfile` for TLS, CI, and a
+  backup script — but nothing is running anywhere yet.
+  [`DEPLOYMENT.md`](DEPLOYMENT.md) is the runbook: the hosting decision, the
+  steps in order, a smoke test, and the limits to accept at this stage.
+- **No mail provider**, anywhere in the stack. A trainer who loses their
+  password cannot recover it; a client asks their trainer, and the trainer has
+  no one. This is the biggest hole in the product.
+- **Videos live on a disk volume** — no object storage, and not covered by
+  `scripts/backup.sh`.
 - Everything listed as out of scope in spec §1: WhatsApp, payments, multi-tenant,
   progress photos, push notifications, wearables
 

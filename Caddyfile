@@ -1,0 +1,46 @@
+# Reverse proxy and TLS for the deployed platform.
+#
+# Everything in docker-compose.yml binds to 127.0.0.1, so this is the only
+# thing the internet can reach. Caddy fetches and renews the certificate on
+# its own; the DNS record has to resolve to this server before it starts, or
+# the challenge fails.
+#
+#   sudo apt install caddy
+#   sudo cp Caddyfile /etc/caddy/Caddyfile      # edit the domain first
+#   sudo systemctl reload caddy
+#   sudo journalctl -u caddy -f                 # watch the certificate arrive
+#
+# Serving both apps from one origin means the browser's calls to /api/v1 are
+# same-origin, so CORS never enters the picture. Set CORS_ORIGINS correctly
+# anyway — it costs nothing and covers anything that calls the API directly.
+
+sandbox.trainmee.example {
+	encode gzip
+
+	# `handle`, never `handle_path`: the API's own global prefix IS /api, so
+	# stripping it here would turn every route into a 404.
+	handle /api/* {
+		reverse_proxy 127.0.0.1:4000
+	}
+
+	# Exercise videos. The API serves them from its uploads volume, and the
+	# URLs the client app receives are built from PUBLIC_URL — which must be
+	# this same https origin, or they 404 with nothing else looking broken.
+	handle /uploads/* {
+		reverse_proxy 127.0.0.1:4000
+	}
+
+	# Everything else is the Next.js app.
+	handle {
+		reverse_proxy 127.0.0.1:3000
+	}
+
+	# Caddy sets X-Forwarded-For; the API trusts one proxy hop (`trust proxy`
+	# in main.ts), which is what makes the login throttle count real client
+	# IPs instead of the proxy's.
+
+	log {
+		output file /var/log/caddy/trainmee.log
+		format json
+	}
+}

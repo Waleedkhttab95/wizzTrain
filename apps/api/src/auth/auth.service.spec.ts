@@ -196,11 +196,7 @@ describe('AuthService', () => {
       });
 
       expect(passwords.compare).toHaveBeenCalledWith('old-password', TRAINER.passwordHash);
-      expect(accounts.updatePassword).toHaveBeenCalledWith(
-        Role.Trainer,
-        TRAINER.id,
-        'hashed-new',
-      );
+      expect(accounts.updatePassword).toHaveBeenCalledWith(Role.Trainer, TRAINER.id, 'hashed-new');
     });
 
     // 400 rather than 401 on purpose: the web client signs the user out on
@@ -260,5 +256,4 @@ describe('AuthService', () => {
       expect(accounts.updatePassword).toHaveBeenCalledWith(Role.Client, CLIENT.id, 'hashed-new');
     });
   });
-
 });

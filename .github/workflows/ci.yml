@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A new push to the same branch makes the previous run pointless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: lint · types · tests · build
+    runs-on: ubuntu-latest
+
+    # The end-to-end suite talks to a real database — it creates trainers and
+    # clients and reads them back — so a live Postgres is not optional here.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: wizzapp
+          POSTGRES_PASSWORD: wizzapp
+          POSTGRES_DB: wizzapp_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U wizzapp -d wizzapp_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://wizzapp:wizzapp@localhost:5432/wizzapp_test?schema=public
+      # Throwaway, and only ever used against the throwaway database above.
+      # The Joi schema rejects anything under 32 characters at boot.
+      JWT_SECRET: ci-only-not-a-secret-at-least-32-characters-long
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      # Both apps import @wizzapp/shared from its compiled dist, so it has to
+      # be built before anything type-checks or runs.
+      - name: Build shared contracts
+        run: npm run build --workspace @wizzapp/shared
+
+      - name: Generate Prisma client
+        run: npm run prisma:generate
+
+      - name: Apply migrations
+        run: npx --workspace @wizzapp/api prisma migrate deploy
+
+      # Cheap checks first, so an obvious failure does not wait on the suites.
+      - name: Lint (api)
+        run: npm run lint
+
+      - name: Type-check (web)
+        run: npm run typecheck
+
+      - name: Unit tests (api)
+        run: npm run test:api
+
+      - name: Unit tests (web)
+        run: npm run test:web
+
+      - name: End-to-end tests (api)
+        run: npm run test:e2e
+
+      # Last, because it is the slowest and a type error would already have
+      # failed above. It still catches what only a production build catches.
+      - name: Production build
+        run: npm run build
