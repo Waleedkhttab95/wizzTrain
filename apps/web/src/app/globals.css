@@ -40,11 +40,13 @@
   --color-input-bg: #ffffff;
 
   /* ── Text — Deep Ink, stepped down. Every one of these clears 4.5:1 on
-        white, on cloud and on mist. ───────────────────────────────────── */
+        all four light surfaces, mist and surface-3 included; `faint` is the
+        step that sets the floor, at 4.99:1 on mist. `placeholder` is the one
+        exception, and deliberate — see DESIGN.md. ──────────────────────── */
   --color-text: #00004f;
   --color-text-2: #262a57;
   --color-text-muted: #4a4e72;
-  --color-text-faint: #6b6f8f;
+  --color-text-faint: #626684;
   --color-placeholder: #878bab;
 
   /* ── Accent — the primary action.
@@ -76,7 +78,6 @@
   /* ── Warn — over target, and the amber the brand book keeps for
         attention. Darkened from #FFBE4A, which is 1.8:1 on white. ─────── */
   --color-warn: #8a5600;
-  --color-warn-fill: #e0a21f;
   --color-warn-ghost: #fdf1dc;
 
   /* ── Bad — errors and destructive actions ──────────────────────────── */

@@ -25,7 +25,7 @@ export const palette = {
   /** Deep Ink, stepped down */
   text: '#00004f',
   textMuted: '#4a4e72',
-  textFaint: '#6b6f8f',
+  textFaint: '#626684',
 
   /** The primary action: lime fills, navy writes on it. `accent` is never a
       stroke or a thin bar on a light surface — it scores 1.2:1 on white. */
@@ -46,7 +46,6 @@ export const palette = {
   successInk: '#11543b',
 
   warn: '#8a5600',
-  warnFill: '#e0a21f',
   warnTint: '#fdf1dc',
 
   bad: '#b4262b',

@@ -373,6 +373,11 @@ Urbanist-first so digits resolve to Urbanist and Arabic falls through. The
 logo, the icon mark and the favicon are the brand's own files, under
 `apps/web/public/brand` and `apps/web/src/app`.
 
+**[`DESIGN.md`](DESIGN.md) is the working reference** — the rules, the token
+tables with their measured contrast, the component patterns, and two traps that
+have already cost a day each (Tailwind's layer order, and `overflow: hidden`
+versus scroll-driven animation). Read it before adding a colour to anything.
+
 All tokens live in `apps/web/src/app/globals.css`. The handful of places that
 cannot read a CSS variable — SVG `stroke` and `fill` attributes — take their
 values from `apps/web/src/lib/palette.ts`, which mirrors that stylesheet and
