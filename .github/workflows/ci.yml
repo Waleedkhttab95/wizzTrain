@@ -39,10 +39,13 @@ jobs:
       JWT_SECRET: ci-only-not-a-secret-at-least-32-characters-long
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
+          # Matches the node:20-alpine base in both Dockerfiles, so CI runs on
+          # the runtime production uses. (The action versions above are a
+          # separate thing — v4 ran on a Node the runners have deprecated.)
           node-version: 20
           cache: npm
 
