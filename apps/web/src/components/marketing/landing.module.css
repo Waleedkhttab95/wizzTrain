@@ -107,11 +107,17 @@
 
 /* ═══ Header ═══════════════════════════════════════════════════════════ */
 
+/* The bar sits on the page's own white rather than on navy, so a mist hairline
+   is what separates it from the hero underneath — and the translucent ground
+   keeps the dot grid readable as it scrolls past. */
 .header {
   position: sticky;
   top: 0;
   z-index: 20;
-  background: var(--tm-navy);
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--tm-mist);
 }
 
 .headerInner {
@@ -152,7 +158,7 @@
 }
 
 .nav a {
-  color: var(--tm-white);
+  color: var(--tm-ink);
   position: relative;
   padding: 6px 0;
 }
@@ -164,13 +170,13 @@
   bottom: 0;
   height: 2px;
   width: 0;
-  background: var(--tm-lime);
+  background: var(--tm-ink);
   border-radius: 2px;
   transition: width 0.25s ease;
 }
 
 .nav a:hover {
-  color: var(--tm-white);
+  color: var(--tm-navy);
 }
 
 .nav a:hover::after {
@@ -187,7 +193,7 @@
 .navLink {
   font-size: 15px;
   font-weight: 500;
-  color: var(--tm-white);
+  color: var(--tm-ink);
   padding: 10px 16px;
   min-height: 44px;
   box-sizing: border-box;
@@ -195,17 +201,17 @@
   align-items: center;
 }
 .navLink:hover {
-  color: var(--tm-white);
+  color: var(--tm-navy);
 }
 
-/* Header CTA: an outline on navy, so it does not compete with the hero's
-   lime primary — the one lime button per screen. */
+/* Header CTA: still an outline, so it does not compete with the hero's lime
+   primary — the one lime button per screen. */
 .btnHeader {
   font-size: 15px;
   font-weight: 700;
-  color: var(--tm-white);
+  color: var(--tm-ink);
   background: transparent;
-  border: 1.5px solid rgba(255, 255, 255, 0.55);
+  border: 1.5px solid var(--tm-ink);
   padding: 10px 22px;
   border-radius: 999px;
   min-height: 44px;
@@ -215,6 +221,8 @@
 }
 .btnHeader:hover {
   color: var(--tm-white);
+  background: var(--tm-navy);
+  border-color: var(--tm-navy);
 }
 
 /* ═══ Buttons ══════════════════════════════════════════════════════════ */

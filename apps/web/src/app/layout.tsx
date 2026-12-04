@@ -35,8 +35,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  /* The top bar and the footer are Midnight Navy; the browser chrome follows. */
-  themeColor: '#0B1033',
+  /* The sticky bar is the page's own white; the browser chrome follows it. */
+  themeColor: '#FFFFFF',
   width: 'device-width',
   initialScale: 1,
 };

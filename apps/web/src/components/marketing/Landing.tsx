@@ -419,13 +419,13 @@ export function Landing() {
   return (
     <div className={styles.page}>
       {/* ═══ 1 · Header ═══ */}
-      <header className={`${styles.header} ${styles.dark}`}>
+      <header className={styles.header}>
         <div className={styles.headerInner}>
           <div className={styles.headerStart}>
             <Link className={styles.logo} href="/" aria-label="ترين مي — الرئيسية">
               <Image
                 className={styles.logoImg}
-                src="/brand/logo-dark.png"
+                src="/brand/logo-light.png"
                 alt="ترين مي"
                 width={640}
                 height={152}
