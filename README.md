@@ -2,6 +2,12 @@
 
 MVP v0, implementing [`TECH_SPEC_EN.md`](TECH_SPEC_EN.md).
 
+**v0.5 is specified and planned, not yet built.** `TECH_SPEC_v0.5_EN.md` adds
+weekly check-in forms, program draft/published status, an exercise library and
+client invite links. [`PLAN_v0.5.md`](PLAN_v0.5.md) is the implementation plan:
+where the code stands against that spec, three decisions to settle first, and
+the phases in order.
+
 A single personal trainer manages their clients: builds a workout program and a
 nutrition plan for each one, and reviews their daily and weekly adherence from
 one place — replacing an Excel + WhatsApp + PDF workflow.
