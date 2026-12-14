@@ -17,6 +17,7 @@ import { VIDEO_UPLOAD } from '@wizzapp/shared';
 import { Role } from '@wizzapp/shared';
 import type {
   AuthenticatedUser,
+  ProgramTemplateView,
   ExerciseItemView,
   ExerciseLogView,
   WorkoutDayView,
@@ -29,7 +30,9 @@ import { CreateExerciseLogDto } from './dto/create-exercise-log.dto';
 import { CreateProgramDto } from './dto/create-program.dto';
 import { CreateWorkoutDayDto } from './dto/create-workout-day.dto';
 import { UpdateExerciseItemDto } from './dto/update-exercise-item.dto';
+import { SaveAsTemplateDto } from './dto/save-as-template.dto';
 import { UpdateProgramDto } from './dto/update-program.dto';
+import { UpdateProgramStatusDto } from './dto/update-program-status.dto';
 import { UpdateWorkoutDayDto } from './dto/update-workout-day.dto';
 import { ProgramsService } from './programs.service';
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -97,6 +100,28 @@ export class ProgramsController {
     @Body() dto: UpdateProgramDto,
   ): Promise<WorkoutProgramView> {
     return this.programs.updateProgram(user, id, dto);
+  }
+
+  /** v0.5 F10 — the moment the programme becomes visible to the client. */
+  @Roles(Role.Trainer)
+  @Patch(':id/status')
+  setStatus(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateProgramStatusDto,
+  ): Promise<WorkoutProgramView> {
+    return this.programs.setStatus(user, id, dto.status);
+  }
+
+  /** v0.5 F10 — copies this programme onto the trainer's shelf. */
+  @Roles(Role.Trainer)
+  @Post(':id/save-as-template')
+  saveAsTemplate(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SaveAsTemplateDto,
+  ): Promise<ProgramTemplateView> {
+    return this.programs.saveAsTemplate(user, id, dto.title);
   }
 
   @Roles(Role.Trainer)
@@ -171,6 +196,28 @@ export class ExercisesController {
     @Body() dto: UpdateExerciseItemDto,
   ): Promise<ExerciseView> {
     return this.programs.updateExercise(user, id, dto);
+  }
+
+  /** v0.5 F10 — the moment the programme becomes visible to the client. */
+  @Roles(Role.Trainer)
+  @Patch(':id/status')
+  setStatus(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateProgramStatusDto,
+  ): Promise<WorkoutProgramView> {
+    return this.programs.setStatus(user, id, dto.status);
+  }
+
+  /** v0.5 F10 — copies this programme onto the trainer's shelf. */
+  @Roles(Role.Trainer)
+  @Post(':id/save-as-template')
+  saveAsTemplate(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SaveAsTemplateDto,
+  ): Promise<ProgramTemplateView> {
+    return this.programs.saveAsTemplate(user, id, dto.title);
   }
 
   @Roles(Role.Trainer)

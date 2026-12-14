@@ -1,6 +1,13 @@
 // Personal Training Management Platform — MVP v0
 // Data model per TECH_SPEC_EN.md §8, with referential actions and indexes added.
 
+/// v0.5 F10: a program is hidden from the client until the trainer publishes
+/// it, so a half-built plan is never something they can open.
+enum ProgramStatus {
+  DRAFT
+  PUBLISHED
+}
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -37,7 +44,8 @@ model ProgramTemplate {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  days TemplateDay[]
+  days            TemplateDay[]
+  derivedPrograms WorkoutProgram[]
 
   @@index([trainerId])
   @@map("program_templates")
@@ -74,25 +82,25 @@ model TemplateExercise {
 }
 
 model Client {
-  id           String    @id @default(uuid())
-  trainerId    String
-  trainer      Trainer   @relation(fields: [trainerId], references: [id], onDelete: Cascade)
-  name         String
-  email        String    @unique
-  passwordHash String
-  heightCm     Float?
-  age          Int?
-  startDate    DateTime?
-  phone        String?
+  id            String    @id @default(uuid())
+  trainerId     String
+  trainer       Trainer   @relation(fields: [trainerId], references: [id], onDelete: Cascade)
+  name          String
+  email         String    @unique
+  passwordHash  String
+  heightCm      Float?
+  age           Int?
+  startDate     DateTime?
+  phone         String?
   /// Weight at programme start, so progress reads start → current → goal.
   startWeightKg Float?
-  goalWeightKg Float?
-  goalNote     String?
-  createdAt    DateTime  @default(now())
+  goalWeightKg  Float?
+  goalNote      String?
+  createdAt     DateTime  @default(now())
   /// Set when the trainer stops working with them. Archived clients keep all
   /// their history but leave the roster, drop out of the adherence average,
   /// and can no longer sign in. Clearing it restores everything.
-  archivedAt   DateTime?
+  archivedAt    DateTime?
 
   workoutPrograms WorkoutProgram[]
   nutritionPlans  NutritionPlan[]
@@ -104,17 +112,26 @@ model Client {
 }
 
 model WorkoutProgram {
-  id        String   @id @default(uuid())
-  clientId  String
-  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  title     String
-  startDate DateTime
-  isActive  Boolean  @default(true)
-  createdAt DateTime @default(now())
+  id               String           @id @default(uuid())
+  clientId         String
+  client           Client           @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  title            String
+  startDate        DateTime
+  /// DRAFT until the trainer publishes. The client's `GET /programs/active`
+  /// only ever resolves a PUBLISHED program, so a draft is invisible to them.
+  status           ProgramStatus    @default(DRAFT)
+  isActive         Boolean          @default(true)
+  /// Which template this was built from, kept for provenance only. Deleting
+  /// the template clears it and leaves the program untouched — applying a
+  /// template copies rather than links.
+  sourceTemplateId String?
+  sourceTemplate   ProgramTemplate? @relation(fields: [sourceTemplateId], references: [id], onDelete: SetNull)
+  createdAt        DateTime         @default(now())
 
   days WorkoutDay[]
 
-  @@index([clientId, isActive])
+  @@index([clientId, isActive, status])
+  @@index([sourceTemplateId])
   @@map("workout_programs")
 }
 

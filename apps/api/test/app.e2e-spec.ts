@@ -150,7 +150,14 @@ describe('Personal Training Platform (e2e)', () => {
         .expect(201);
 
       programId = body.id;
-      expect(body).toMatchObject({ title: 'برنامج المرحلة الأولى', isActive: true, days: [] });
+      // v0.5 F10: a new programme is a draft. It is the trainer's workbench
+      // until they publish it.
+      expect(body).toMatchObject({
+        title: 'برنامج المرحلة الأولى',
+        status: 'DRAFT',
+        isActive: true,
+        days: [],
+      });
     });
 
     it('adds days and exercises, defaulting their order', async () => {
@@ -226,7 +233,14 @@ describe('Personal Training Platform (e2e)', () => {
       await http.delete(`${API}/days/${day.id}`).set(asTrainer()).expect(204);
     });
 
-    it('retires the previous program when a new one is created', async () => {
+    /**
+     * v0.5 F10 changed this. In v0, creating a programme retired the previous
+     * one immediately — which blanked the client's app for as long as the
+     * trainer took to build the replacement. Now the handover happens at
+     * publish, so the client keeps following the live plan until the new one
+     * is ready.
+     */
+    it('leaves the previous programme alone until the replacement is published', async () => {
       const { body: replacement } = await http
         .post(`${API}/clients/${clientId}/programs`)
         .set(asTrainer())
@@ -238,17 +252,94 @@ describe('Personal Training Platform (e2e)', () => {
         .set(asTrainer())
         .expect(200);
 
-      const active = list.filter((p: { isActive: boolean }) => p.isActive);
-      expect(active).toHaveLength(1);
-      expect(active[0].id).toBe(replacement.id);
+      // Both are still flagged active; what separates them is status.
+      expect(list.filter((p: { isActive: boolean }) => p.isActive)).toHaveLength(2);
+      expect(replacement.status).toBe('DRAFT');
 
-      // Restore the original as the active program for the remaining tests.
       await http.delete(`${API}/programs/${replacement.id}`).set(asTrainer()).expect(204);
-      await http
-        .patch(`${API}/programs/${programId}`)
-        .set(asTrainer())
-        .send({ isActive: true })
+    });
+  });
+
+  describe('F10 (v0.5) — draft and publish', () => {
+    beforeAll(async () => {
+      const { body } = await http
+        .post(`${API}/auth/login`)
+        .send({ email: clientEmail, password: CLIENT_PASSWORD })
         .expect(200);
+      clientToken = body.accessToken;
+    });
+
+    it('hides a draft programme from the client', async () => {
+      await http.get(`${API}/programs/active`).set(asClient()).expect(404);
+    });
+
+    it('refuses to publish a programme with no exercises', async () => {
+      const { body: empty } = await http
+        .post(`${API}/clients/${clientId}/programs`)
+        .set(asTrainer())
+        .send({ title: 'فارغ', startDate: '2026-08-24' })
+        .expect(201);
+
+      await http
+        .patch(`${API}/programs/${empty.id}/status`)
+        .set(asTrainer())
+        .send({ status: 'PUBLISHED' })
+        .expect(400);
+
+      await http.delete(`${API}/programs/${empty.id}`).set(asTrainer()).expect(204);
+    });
+
+    it('publishes the built programme and shows it to the client', async () => {
+      const { body } = await http
+        .patch(`${API}/programs/${programId}/status`)
+        .set(asTrainer())
+        .send({ status: 'PUBLISHED' })
+        .expect(200);
+
+      expect(body).toMatchObject({ status: 'PUBLISHED', isActive: true });
+
+      const active = await http.get(`${API}/programs/active`).set(asClient()).expect(200);
+      expect(active.body.id).toBe(programId);
+    });
+
+    it('hides it again when unpublished, and restores it on republish', async () => {
+      await http
+        .patch(`${API}/programs/${programId}/status`)
+        .set(asTrainer())
+        .send({ status: 'DRAFT' })
+        .expect(200);
+
+      await http.get(`${API}/programs/active`).set(asClient()).expect(404);
+
+      await http
+        .patch(`${API}/programs/${programId}/status`)
+        .set(asTrainer())
+        .send({ status: 'PUBLISHED' })
+        .expect(200);
+
+      await http.get(`${API}/programs/active`).set(asClient()).expect(200);
+    });
+
+    it('saves the programme as a template without copying its logs', async () => {
+      const { body } = await http
+        .post(`${API}/programs/${programId}/save-as-template`)
+        .set(asTrainer())
+        .send({ title: 'قالب من برنامج' })
+        .expect(201);
+
+      expect(body.title).toBe('قالب من برنامج');
+      expect(body.days.length).toBeGreaterThan(0);
+      expect(JSON.stringify(body)).not.toContain('actualReps');
+
+      await http.delete(`${API}/templates/${body.id}`).set(asTrainer()).expect(204);
+    });
+
+    it('rejects a status that is not DRAFT or PUBLISHED', async () => {
+      await http
+        .patch(`${API}/programs/${programId}/status`)
+        .set(asTrainer())
+        .send({ status: 'LIVE' })
+        .expect(400);
     });
   });
 
@@ -331,6 +422,49 @@ describe('Personal Training Platform (e2e)', () => {
       );
       expect(logs).toHaveLength(1);
       expect(logs[0]).toMatchObject({ actualWeightKg: 40, actualReps: '10/9/9' });
+    });
+  });
+
+  describe('F3 (v0.5) — deleting something the client has logged', () => {
+    it('refuses to delete an exercise that has logs', async () => {
+      const { body } = await http
+        .delete(`${API}/exercises/${exerciseIds[0]}`)
+        .set(asTrainer())
+        .expect(409);
+
+      expect(body.message).toContain('سجّله المتدرب');
+    });
+
+    it('refuses to delete the day that exercise belongs to', async () => {
+      const { body: program } = await http
+        .get(`${API}/programs/${programId}`)
+        .set(asTrainer())
+        .expect(200);
+
+      const day = program.days.find((d: { exercises: { id: string }[] }) =>
+        d.exercises.some((e) => e.id === exerciseIds[0]),
+      );
+
+      await http.delete(`${API}/days/${day.id}`).set(asTrainer()).expect(409);
+    });
+
+    it('still deletes an exercise nobody has logged', async () => {
+      // A throwaway rather than one of the programme's own: later tests count
+      // what is planned, and deleting a real exercise would move that number.
+      const { body: day } = await http
+        .post(`${API}/programs/${programId}/days`)
+        .set(asTrainer())
+        .send({ dayLabel: 'مؤقت' })
+        .expect(201);
+
+      const { body: exercise } = await http
+        .post(`${API}/days/${day.id}/exercises`)
+        .set(asTrainer())
+        .send({ name: 'تمرين مؤقت', sets: 3, reps: '10' })
+        .expect(201);
+
+      await http.delete(`${API}/exercises/${exercise.id}`).set(asTrainer()).expect(204);
+      await http.delete(`${API}/days/${day.id}`).set(asTrainer()).expect(204);
     });
   });
 

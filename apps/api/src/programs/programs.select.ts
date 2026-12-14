@@ -9,7 +9,9 @@ export const workoutProgramSelect = {
   id: true,
   title: true,
   startDate: true,
+  status: true,
   isActive: true,
+  sourceTemplateId: true,
   createdAt: true,
   days: {
     orderBy: { orderIndex: 'asc' },

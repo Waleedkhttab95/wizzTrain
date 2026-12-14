@@ -1,13 +1,13 @@
 'use client';
 
-import type { ClientProfile, WorkoutProgramView } from '@wizzapp/shared';
+import { ApiRoutes, type ClientProfile, type WorkoutProgramView } from '@wizzapp/shared';
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { ErrorNote } from '@/components/ui/Feedback';
 import { Num } from '@/components/ui/Num';
 import { PillField } from '@/components/ui/PillField';
 import { useToast } from '@/components/ui/Toast';
 import { cn } from '@/components/ui/cn';
-import { ApiError } from '@/lib/api';
+import { ApiError, api } from '@/lib/api';
 import { todayIso } from '@/lib/format';
 import {
   emptyDay,
@@ -19,6 +19,7 @@ import {
   type DraftExercise,
 } from './programDraft';
 import { ExerciseVideoField } from './ExerciseVideoField';
+import { ProgramStatusBadge } from './ProgramStatusBadge';
 import { TemplatePicker } from './TemplatePicker';
 import { saveProgram } from './programSave';
 
@@ -39,6 +40,7 @@ export function ProgramBuilderScreen({
 
   const [draft, setDraft] = useState<Draft>(() => seed(program));
   const [saving, setSaving] = useState(false);
+  const [publishing, setPublishing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
   /** Row to focus once React has committed it — set when Enter adds a row. */
@@ -54,6 +56,35 @@ export function ProgramBuilderScreen({
   }, [program]);
 
   const dirty = hasChanges(program, draft);
+
+  /**
+   * v0.5 F10. The client sees a programme only once it is published, so this
+   * button is the handover — and the API refuses an empty programme, which we
+   * mirror here so the reason is visible before the click rather than after.
+   */
+  const published = program?.status === 'PUBLISHED';
+  const hasExercise = draft.days.some((day) =>
+    day.exercises.some((exercise) => exercise.name.trim() !== ''),
+  );
+  const blocker = dirty
+    ? 'احفظ التغييرات أولًا'
+    : !hasExercise
+      ? 'أضف يومًا وتمرينًا واحدًا على الأقل'
+      : null;
+
+  async function setStatus(next: 'DRAFT' | 'PUBLISHED') {
+    setPublishing(true);
+    setError(null);
+    try {
+      await api.patch(ApiRoutes.programs.status(program!.id), { status: next });
+      notify(next === 'PUBLISHED' ? 'نُشر البرنامج — صار ظاهرًا للمتدرب' : 'رجع البرنامج مسودة');
+      onSaved();
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : 'تعذّر تغيير حالة البرنامج');
+    } finally {
+      setPublishing(false);
+    }
+  }
 
   /** The video the server currently holds for a saved exercise. */
   const videoFor = (exerciseId: string | null) =>
@@ -165,20 +196,39 @@ export function ProgramBuilderScreen({
   return (
     <div className="flex flex-col gap-[22px]">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <ProgramStatusBadge status={program.status} />
           {dirty && (
             <span className="rounded-full bg-accent-tint px-3 py-1.5 text-[12.5px] font-semibold text-accent-tint-ink">
               تغييرات غير محفوظة
             </span>
           )}
+          {!published && blocker && (
+            <span className="text-[12.5px] text-text-muted">{blocker}</span>
+          )}
         </div>
-        <button
-          onClick={save}
-          disabled={saving || !dirty}
-          className="flex h-[50px] items-center rounded-full bg-accent px-[26px] font-[family-name:var(--font-display)] text-[17px] font-bold text-accent-ink transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
-        >
-          {saving ? 'جارٍ الحفظ…' : 'حفظ البرنامج'}
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            onClick={() => setStatus(published ? 'DRAFT' : 'PUBLISHED')}
+            disabled={publishing || saving || (!published && blocker !== null)}
+            className={cn(
+              'flex h-[50px] items-center rounded-full px-[22px] font-[family-name:var(--font-display)] text-[16px] font-bold transition-colors',
+              'disabled:cursor-not-allowed disabled:opacity-45',
+              published
+                ? 'border border-border text-text-muted hover:bg-surface-alt'
+                : 'bg-accent-pressed text-white hover:bg-brand-ink',
+            )}
+          >
+            {publishing ? 'لحظة…' : published ? 'إرجاع لمسودة' : 'انشر للمتدرب'}
+          </button>
+          <button
+            onClick={save}
+            disabled={saving || !dirty}
+            className="flex h-[50px] items-center rounded-full bg-accent px-[26px] font-[family-name:var(--font-display)] text-[17px] font-bold text-accent-ink transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            {saving ? 'جارٍ الحفظ…' : 'حفظ البرنامج'}
+          </button>
+        </div>
       </div>
 
       {error && <ErrorNote message={error} />}

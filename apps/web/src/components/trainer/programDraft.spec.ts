@@ -33,7 +33,9 @@ function program(): WorkoutProgramView {
     id: 'p1',
     title: 'برنامج القوة',
     startDate: '2026-09-01',
+    status: 'PUBLISHED',
     isActive: true,
+    sourceTemplateId: null,
     createdAt: '2026-09-01T00:00:00.000Z',
     days: [
       {

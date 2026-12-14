@@ -24,6 +24,8 @@ export const ApiRoutes = {
   programs: {
     active: '/programs/active',
     byId: (id: string) => `/programs/${id}`,
+    status: (id: string) => `/programs/${id}/status`,
+    saveAsTemplate: (id: string) => `/programs/${id}/save-as-template`,
     days: (id: string) => `/programs/${id}/days`,
   },
   templates: {

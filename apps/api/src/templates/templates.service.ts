@@ -30,6 +30,22 @@ export class TemplatesService {
   }
 
   /**
+   * v0.5 F10 — saves an existing client programme onto the trainer's shelf.
+   *
+   * Takes storage-shaped days rather than a DTO, because the caller has
+   * already copied any uploaded video files: a template and the programme it
+   * came from must not share a file, or deleting one would break the other.
+   * Logs are not copied — a template is a plan, not a history.
+   */
+  async createFromProgram(
+    trainerId: string,
+    data: { title: string; notes: string | null; days: TemplateDayInput[] },
+  ): Promise<ProgramTemplateView> {
+    const row = await this.templates.create(trainerId, data);
+    return toTemplateView(row, this.fileUrl);
+  }
+
+  /**
    * Replaces the template wholesale.
    *
    * Uploaded videos are preserved by filename: the editor round-trips whatever

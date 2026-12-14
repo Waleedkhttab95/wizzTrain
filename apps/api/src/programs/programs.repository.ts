@@ -14,9 +14,14 @@ export class ProgramsRepository {
 
   // ── Programs ───────────────────────────────────────────────────────────
 
+  /**
+   * What the client's app resolves. v0.5 F10: a DRAFT is invisible to them,
+   * so the status filter here is the whole protection — it is the one query a
+   * client's request reaches.
+   */
   findActiveForClient(clientId: string): Promise<WorkoutProgramRow | null> {
     return this.prisma.workoutProgram.findFirst({
-      where: { clientId, isActive: true },
+      where: { clientId, isActive: true, status: 'PUBLISHED' },
       orderBy: { createdAt: 'desc' },
       select: workoutProgramSelect,
     });
@@ -35,51 +40,101 @@ export class ProgramsRepository {
   }
 
   /**
-   * Creates a program and, because `GET /programs/active` must resolve to
-   * exactly one, retires the client's previous active programs in the same
-   * transaction — so a failure can never leave two programs active at once.
+   * Creates a DRAFT program.
+   *
+   * It deliberately does **not** retire the client's current program: in v0.5
+   * the trainer builds the next one while the client is still following the
+   * live one, and the handover happens at publish. Retiring here would blank
+   * their app for however long the build takes.
    */
-  async createActive(
+  createDraft(
     clientId: string,
-    data: { title: string; startDate: Date },
+    data: { title: string; startDate: Date; sourceTemplateId?: string },
   ): Promise<WorkoutProgramRow> {
+    return this.prisma.workoutProgram.create({
+      data: {
+        clientId,
+        title: data.title,
+        startDate: data.startDate,
+        sourceTemplateId: data.sourceTemplateId ?? null,
+        status: 'DRAFT',
+        isActive: true,
+      },
+      select: workoutProgramSelect,
+    });
+  }
+
+  /**
+   * Publishes a program and retires every other one the client has, in one
+   * transaction — `GET /programs/active` must resolve to exactly one, and a
+   * half-applied publish would leave two.
+   */
+  async publish(id: string, clientId: string): Promise<WorkoutProgramRow> {
     return this.prisma.$transaction(async (tx) => {
       await tx.workoutProgram.updateMany({
-        where: { clientId, isActive: true },
+        where: { clientId, id: { not: id } },
         data: { isActive: false },
       });
 
-      return tx.workoutProgram.create({
-        data: { clientId, title: data.title, startDate: data.startDate, isActive: true },
+      return tx.workoutProgram.update({
+        where: { id },
+        data: { status: 'PUBLISHED', isActive: true },
         select: workoutProgramSelect,
       });
     });
   }
 
+  /** Back to DRAFT, which hides it from the client again. */
+  unpublish(id: string): Promise<WorkoutProgramRow> {
+    return this.prisma.workoutProgram.update({
+      where: { id },
+      data: { status: 'DRAFT' },
+      select: workoutProgramSelect,
+    });
+  }
+
+  /** Whether a program has a day holding at least one exercise (F10). */
+  async hasAnyExercise(id: string): Promise<boolean> {
+    const count = await this.prisma.exerciseItem.count({
+      where: { workoutDay: { programId: id } },
+    });
+    return count > 0;
+  }
+
+  /** How many logs a client has recorded against this exercise. */
+  countExerciseLogs(exerciseId: string): Promise<number> {
+    return this.prisma.exerciseLog.count({ where: { exerciseItemId: exerciseId } });
+  }
+
+  /** How many logs exist across every exercise of a day. */
+  countDayLogs(dayId: string): Promise<number> {
+    return this.prisma.exerciseLog.count({
+      where: { exerciseItem: { workoutDayId: dayId } },
+    });
+  }
+
   /**
    * Creates a programme with its days and exercises already populated, used
-   * when applying a template. One transaction, so a client never ends up with
-   * a half-copied programme.
+   * when applying a template.
    */
-  async createActiveFromTemplate(
+  async createDraftFromTemplate(
     clientId: string,
-    data: { title: string; startDate: Date },
+    data: { title: string; startDate: Date; sourceTemplateId: string },
     days: {
       dayLabel: string;
       exercises: Omit<Prisma.ExerciseItemUncheckedCreateInput, 'workoutDayId' | 'id'>[];
     }[],
   ): Promise<WorkoutProgramRow> {
+    // One transaction, so a client never ends up with a half-copied programme.
+    // Like `createDraft`, it leaves the live programme alone until publish.
     return this.prisma.$transaction(async (tx) => {
-      await tx.workoutProgram.updateMany({
-        where: { clientId, isActive: true },
-        data: { isActive: false },
-      });
-
       return tx.workoutProgram.create({
         data: {
           clientId,
           title: data.title,
           startDate: data.startDate,
+          sourceTemplateId: data.sourceTemplateId,
+          status: 'DRAFT',
           isActive: true,
           days: {
             create: days.map((day, dayIndex) => ({

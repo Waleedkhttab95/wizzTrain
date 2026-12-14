@@ -1,6 +1,13 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import type {
   AuthenticatedUser,
+  ProgramStatus,
+  ProgramTemplateView,
   ExerciseLogView,
   WorkoutDayView,
   WorkoutProgramView,
@@ -66,11 +73,15 @@ export class ProgramsService {
         })),
       );
 
-      const created = await this.programs.createActiveFromTemplate(clientId, meta, days);
+      const created = await this.programs.createDraftFromTemplate(
+        clientId,
+        { ...meta, sourceTemplateId: dto.templateId },
+        days,
+      );
       return toWorkoutProgramView(created, this.fileUrl);
     }
 
-    const row = await this.programs.createActive(clientId, meta);
+    const row = await this.programs.createDraft(clientId, meta);
     return toWorkoutProgramView(row, this.fileUrl);
   }
 
@@ -112,6 +123,78 @@ export class ProgramsService {
     return toWorkoutProgramView(row, this.fileUrl);
   }
 
+  /**
+   * `PATCH /programs/:id/status` — v0.5 F10.
+   *
+   * Publishing is the moment the client sees the programme, so it is the
+   * moment to refuse an empty one: a programme with no exercise is not a
+   * programme, and the client would open their app to a title and nothing
+   * else.
+   */
+  async setStatus(
+    user: AuthenticatedUser,
+    programId: string,
+    status: ProgramStatus,
+  ): Promise<WorkoutProgramView> {
+    const owner = await this.assertProgramAccess(user, programId);
+
+    if (status === 'DRAFT') {
+      return toWorkoutProgramView(await this.programs.unpublish(programId), this.fileUrl);
+    }
+
+    if (!(await this.programs.hasAnyExercise(programId))) {
+      throw new BadRequestException(
+        'لا يمكن نشر برنامج بدون تمارين — أضف يومًا وتمرينًا على الأقل',
+      );
+    }
+
+    const row = await this.programs.publish(programId, owner.clientId);
+    return toWorkoutProgramView(row, this.fileUrl);
+  }
+
+  /**
+   * `POST /programs/:id/save-as-template` — v0.5 F10.
+   *
+   * Copies the programme onto the trainer's shelf. Logs are not copied: a
+   * template is a plan, not a history.
+   */
+  async saveAsTemplate(
+    user: AuthenticatedUser,
+    programId: string,
+    title?: string,
+  ): Promise<ProgramTemplateView> {
+    await this.assertProgramAccess(user, programId);
+
+    const program = await this.programs.findById(programId);
+    if (!program) {
+      throw new NotFoundException('البرنامج غير موجود');
+    }
+
+    const days = await Promise.all(
+      program.days.map(async (day) => ({
+        dayLabel: day.dayLabel,
+        exercises: await Promise.all(
+          day.exercises.map(async (exercise) => ({
+            name: exercise.name,
+            sets: exercise.sets,
+            reps: exercise.reps,
+            restInterval: exercise.restInterval,
+            notes: exercise.notes,
+            videoUrl: exercise.videoUrl,
+            // Duplicated, so deleting the programme never breaks the template.
+            videoFile: await this.videos.copy(exercise.videoFile),
+          })),
+        ),
+      })),
+    );
+
+    return this.templates.createFromProgram(user.id, {
+      title: title?.trim() || program.title,
+      notes: null,
+      days,
+    });
+  }
+
   async deleteProgram(user: AuthenticatedUser, programId: string): Promise<void> {
     await this.assertProgramAccess(user, programId);
     await this.programs.deleteProgram(programId);
@@ -141,8 +224,23 @@ export class ProgramsService {
     });
   }
 
+  /**
+   * v0.5 F3: a day whose exercises have logs cannot be deleted.
+   *
+   * Without this the delete cascades through ExerciseItem to ExerciseLog and
+   * takes the client's recorded history with it — silently, and with no way
+   * back. Archiving a programme is what the trainer wants here.
+   */
   async deleteDay(user: AuthenticatedUser, dayId: string): Promise<void> {
     await this.assertDayAccess(user, dayId);
+
+    const logs = await this.programs.countDayLogs(dayId);
+    if (logs > 0) {
+      throw new ConflictException(
+        'لا يمكن حذف يوم فيه تمارين سجّلها المتدرب — التسجيلات ستُحذف معه',
+      );
+    }
+
     await this.programs.deleteDay(dayId);
   }
 
@@ -252,8 +350,15 @@ export class ProgramsService {
     };
   }
 
+  /** v0.5 F3: see `deleteDay` — the logs would cascade away with it. */
   async deleteExercise(user: AuthenticatedUser, exerciseId: string): Promise<void> {
     await this.assertExerciseAccess(user, exerciseId);
+
+    const logs = await this.programs.countExerciseLogs(exerciseId);
+    if (logs > 0) {
+      throw new ConflictException('لا يمكن حذف تمرين سجّله المتدرب — التسجيلات ستُحذف معه');
+    }
+
     await this.programs.deleteExercise(exerciseId);
   }
 
@@ -289,12 +394,17 @@ export class ProgramsService {
   // applying the single rule in ClientAccessService, so trainers can only touch
   // their own clients' programs and a client can only touch their own.
 
-  private async assertProgramAccess(user: AuthenticatedUser, programId: string): Promise<void> {
+  /** Returns the owner so callers that need the client id do not re-query. */
+  private async assertProgramAccess(
+    user: AuthenticatedUser,
+    programId: string,
+  ): Promise<{ clientId: string }> {
     const owner = await this.programs.findProgramOwner(programId);
     if (!owner) {
       throw new NotFoundException('البرنامج غير موجود');
     }
     await this.access.assertCanAccess(user, owner.clientId);
+    return owner;
   }
 
   private async assertDayAccess(user: AuthenticatedUser, dayId: string): Promise<void> {

@@ -28,7 +28,9 @@ export function toWorkoutProgramView(
     id: row.id,
     title: row.title,
     startDate: toIsoDate(row.startDate),
+    status: row.status,
     isActive: row.isActive,
+    sourceTemplateId: row.sourceTemplateId,
     createdAt: row.createdAt.toISOString(),
     days: row.days.map((day) => ({
       id: day.id,

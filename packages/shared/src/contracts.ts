@@ -113,11 +113,21 @@ export interface WorkoutDayView {
   exercises: ExerciseItemView[];
 }
 
+/**
+ * v0.5 F10. A program is DRAFT until the trainer publishes it; the client only
+ * ever receives PUBLISHED programs, so a half-built plan is never visible.
+ */
+export type ProgramStatus = 'DRAFT' | 'PUBLISHED';
+
 export interface WorkoutProgramView {
   id: string;
   title: string;
   startDate: string;
+  status: ProgramStatus;
   isActive: boolean;
+  /** Which template it was built from, for provenance. Null once that
+      template is deleted, or if it was built from scratch. */
+  sourceTemplateId: string | null;
   createdAt: string;
   days: WorkoutDayView[];
 }
