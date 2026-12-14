@@ -1,12 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import type { AuthenticatedUser, WeeklySummaryView } from '@wizzapp/shared';
 import { ClientAccessService } from '../clients/client-access.service';
-import {
-  isoWeekOf,
-  parseIsoWeek,
-  previousIsoWeek,
-  type IsoWeekRange,
-} from '../common/utils/date.util';
+import { weekRangeOf, parseWeekId, previousWeek, type WeekRange } from '../common/utils/date.util';
 import { DailyLogsRepository } from '../daily-logs/daily-logs.repository';
 import { NutritionRepository } from '../nutrition/nutrition.repository';
 import { SummaryRepository } from './summary.repository';
@@ -40,7 +35,7 @@ export class SummaryService {
     await this.access.assertCanAccess(user, clientId);
 
     const range = this.resolveWeek(week);
-    const previous = previousIsoWeek(range);
+    const previous = previousWeek(range);
 
     // Everything the summary needs, fetched concurrently: two log windows, the
     // active targets and the program the adherence rate is measured against.
@@ -77,7 +72,7 @@ export class SummaryService {
    */
   private countAdherence(
     program: { id: string; startDate: Date },
-    range: IsoWeekRange,
+    range: WeekRange,
   ): Promise<AdherenceCounts> {
     if (program.startDate.getTime() > range.end.getTime()) {
       return Promise.resolve(NO_ADHERENCE);
@@ -88,7 +83,7 @@ export class SummaryService {
   /** Empty for a week that ends before the program began, matching countAdherence. */
   private dayActivity(
     program: { id: string; startDate: Date },
-    range: IsoWeekRange,
+    range: WeekRange,
   ): Promise<DayActivity[]> {
     if (program.startDate.getTime() > range.end.getTime()) {
       return Promise.resolve([]);
@@ -96,13 +91,13 @@ export class SummaryService {
     return this.summary.findDayActivity(program.id, range.start, range.endExclusive);
   }
 
-  private resolveWeek(week?: string): IsoWeekRange {
+  private resolveWeek(week?: string): WeekRange {
     if (!week) {
-      return isoWeekOf(new Date());
+      return weekRangeOf(new Date());
     }
 
     try {
-      return parseIsoWeek(week);
+      return parseWeekId(week);
     } catch (error) {
       throw new BadRequestException(
         error instanceof RangeError

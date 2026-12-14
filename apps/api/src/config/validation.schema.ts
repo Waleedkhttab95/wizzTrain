@@ -10,6 +10,24 @@ export const validationSchema = Joi.object({
   API_PREFIX: Joi.string().default('api'),
   CORS_ORIGINS: Joi.string().default('http://localhost:3000'),
 
+  // v0.5 §5: defines "today" and week boundaries for check-ins and the weekly
+  // summary. Validated as a real IANA zone here so a typo fails at boot rather
+  // than silently falling back to UTC on the first check-in.
+  APP_TIMEZONE: Joi.string()
+    .default('Asia/Riyadh')
+    .custom((value: string, helpers) => {
+      try {
+        new Intl.DateTimeFormat('en-US', { timeZone: value });
+        return value;
+      } catch {
+        return helpers.error('any.invalid');
+      }
+    })
+    .messages({ 'any.invalid': 'APP_TIMEZONE must be an IANA timezone, e.g. Asia/Riyadh' }),
+
+  // v0.5 §F12: the origin invite links are built against.
+  WEB_BASE_URL: Joi.string().uri().default('http://localhost:3000'),
+
   DATABASE_URL: Joi.string()
     .uri({ scheme: ['postgres', 'postgresql'] })
     .required(),

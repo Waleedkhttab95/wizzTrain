@@ -1,12 +1,13 @@
+import { createWeekMath, WEEK_START_DAY } from '@wizzapp/shared';
 import {
-  formatIsoWeek,
-  getIsoWeekNumber,
-  getIsoWeekYear,
-  isoWeekOf,
+  formatWeekId,
   parseIsoDate,
-  parseIsoWeek,
-  previousIsoWeek,
+  parseWeekId,
+  previousWeek,
   toIsoDate,
+  weekNumberOf,
+  weekRangeOf,
+  weekYearOf,
 } from './date.util';
 
 describe('date.util', () => {
@@ -38,19 +39,19 @@ describe('date.util', () => {
       ['2026-08-29', 2026, 35],
     ])('places %s in %i-W%i', (date, year, week) => {
       const parsed = parseIsoDate(date);
-      expect(getIsoWeekYear(parsed)).toBe(year);
-      expect(getIsoWeekNumber(parsed)).toBe(week);
+      expect(weekYearOf(parsed)).toBe(year);
+      expect(weekNumberOf(parsed)).toBe(week);
     });
 
     it('round-trips a week identifier through parse and format', () => {
-      const range = parseIsoWeek('2026-W35');
-      expect(formatIsoWeek(range.start)).toBe('2026-W35');
+      const range = parseWeekId('2026-W35');
+      expect(formatWeekId(range.start)).toBe('2026-W35');
     });
   });
 
-  describe('parseIsoWeek', () => {
+  describe('parseWeekId', () => {
     it('returns a Monday-to-Sunday range', () => {
-      const range = parseIsoWeek('2026-W35');
+      const range = parseWeekId('2026-W35');
 
       expect(toIsoDate(range.start)).toBe('2026-08-24'); // Monday
       expect(toIsoDate(range.end)).toBe('2026-08-30'); // Sunday
@@ -59,34 +60,34 @@ describe('date.util', () => {
     });
 
     it('accepts the identifier without the W separator', () => {
-      expect(parseIsoWeek('2026-35').week).toBe('2026-W35');
+      expect(parseWeekId('2026-35').week).toBe('2026-W35');
     });
 
     // A year has 53 ISO weeks when it starts on a Thursday, or is a leap year
     // starting on a Wednesday. 2020 and 2026 qualify; 2025 does not.
     it.each(['2020-W53', '2026-W53'])('accepts %s — those years have 53 weeks', (week) => {
-      expect(parseIsoWeek(week).week).toBe(week);
+      expect(parseWeekId(week).week).toBe(week);
     });
 
     it('rejects week 53 in a year that has only 52', () => {
-      expect(() => parseIsoWeek('2025-W53')).toThrow(RangeError);
+      expect(() => parseWeekId('2025-W53')).toThrow(RangeError);
     });
 
     it.each(['2026-W00', '2026-W54', '26-W35', 'W35', 'not-a-week'])('rejects %p', (value) => {
-      expect(() => parseIsoWeek(value)).toThrow(RangeError);
+      expect(() => parseWeekId(value)).toThrow(RangeError);
     });
   });
 
-  describe('isoWeekOf / previousIsoWeek', () => {
+  describe('weekRangeOf / previousWeek', () => {
     it('contains the date it was derived from', () => {
-      const range = isoWeekOf(parseIsoDate('2026-08-29'));
+      const range = weekRangeOf(parseIsoDate('2026-08-29'));
       expect(range.week).toBe('2026-W35');
       expect(toIsoDate(range.start)).toBe('2026-08-24');
     });
 
     it('steps back exactly seven days and abuts the current week', () => {
-      const current = parseIsoWeek('2026-W35');
-      const previous = previousIsoWeek(current);
+      const current = parseWeekId('2026-W35');
+      const previous = previousWeek(current);
 
       expect(previous.week).toBe('2026-W34');
       expect(toIsoDate(previous.start)).toBe('2026-08-17');
@@ -94,7 +95,61 @@ describe('date.util', () => {
     });
 
     it('crosses a year boundary correctly', () => {
-      expect(previousIsoWeek(parseIsoWeek('2026-W01')).week).toBe('2025-W52');
+      expect(previousWeek(parseWeekId('2026-W01')).week).toBe('2025-W52');
+    });
+  });
+
+  // Tech Spec v0.5 §13 leaves the start of the week open, so it has to be
+  // genuinely movable rather than ISO with a constant bolted on. These go
+  // through `createWeekMath` directly: the constant is compile-time, and a
+  // test that mocked it would prove nothing about the real call path.
+  describe('WEEK_START_DAY', () => {
+    it('ships on Monday, which makes the helpers exactly ISO-8601', () => {
+      expect(WEEK_START_DAY).toBe(1);
+    });
+
+    it('agrees with the bound exports when built for the shipped value', () => {
+      const bound = createWeekMath(WEEK_START_DAY);
+      const date = parseIsoDate('2026-08-29');
+
+      expect(bound.formatWeekId(date)).toBe(formatWeekId(date));
+      expect(bound.weekRangeOf(date).start.getTime()).toBe(weekRangeOf(date).start.getTime());
+      expect(bound.weekYearOf(date)).toBe(weekYearOf(date));
+      expect(bound.weekNumberOf(date)).toBe(weekNumberOf(date));
+    });
+
+    describe.each([
+      // [startDay, label, a date, the first day of its week]
+      [6, 'Saturday', '2026-08-29', '2026-08-29'], // the date is itself a Saturday
+      [6, 'Saturday', '2026-08-28', '2026-08-22'], // Friday closes the week before
+      [7, 'Sunday', '2026-08-29', '2026-08-23'],
+      [1, 'Monday', '2026-08-29', '2026-08-24'],
+    ])('starting on %i (%s)', (startDay, _label, date, expectedStart) => {
+      const math = createWeekMath(startDay as 1 | 6 | 7);
+
+      it(`puts ${date} in the week beginning ${expectedStart}`, () => {
+        expect(toIsoDate(math.startOfWeek(parseIsoDate(date)))).toBe(expectedStart);
+      });
+
+      it('spans exactly seven days, inclusive end included', () => {
+        const range = math.weekRangeOf(parseIsoDate(date));
+
+        expect(toIsoDate(range.start)).toBe(expectedStart);
+        expect(range.endExclusive.getTime() - range.start.getTime()).toBe(7 * 86_400_000);
+        expect(range.end.getTime() - range.start.getTime()).toBe(6 * 86_400_000);
+      });
+
+      it('round-trips its own identifiers', () => {
+        const id = math.formatWeekId(parseIsoDate(date));
+        expect(math.parseWeekId(id).week).toBe(id);
+      });
+
+      it('steps back a week without drifting', () => {
+        const current = math.weekRangeOf(parseIsoDate(date));
+        const earlier = math.previousWeek(current);
+        expect(earlier.endExclusive.getTime()).toBe(current.start.getTime());
+        expect(math.shiftWeekId(current.week, -1)).toBe(earlier.week);
+      });
     });
   });
 });

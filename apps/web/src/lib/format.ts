@@ -1,3 +1,5 @@
+import { formatWeekId, shiftWeekId } from '@wizzapp/shared';
+
 /**
  * Display helpers.
  *
@@ -83,29 +85,26 @@ export function relativeDay(iso: string): string {
   return `${weekday(iso)} ${shortDate(iso)}`;
 }
 
-/** The ISO week (`2026-W35`) containing a local date — matches the API's convention. */
+/**
+ * The week (`2026-W35`) containing a local date.
+ *
+ * Both of these delegate to `@wizzapp/shared`, which the API uses too — the
+ * web used to carry its own copy, and a copy is a disagreement waiting to
+ * happen. `WEEK_START_DAY` lives there.
+ */
 export function isoWeekOf(iso: string): string {
-  const date = new Date(`${iso}T00:00:00Z`);
-  const day = (date.getUTCDay() + 6) % 7; // Monday = 0
-  date.setUTCDate(date.getUTCDate() - day + 3); // the Thursday of this week
-  const year = date.getUTCFullYear();
-  const firstThursday = new Date(Date.UTC(year, 0, 4));
-  const firstDay = (firstThursday.getUTCDay() + 6) % 7;
-  firstThursday.setUTCDate(firstThursday.getUTCDate() - firstDay + 3);
-  const week = Math.round((date.getTime() - firstThursday.getTime()) / (7 * 86_400_000)) + 1;
-  return `${year}-W${String(week).padStart(2, '0')}`;
+  return formatWeekId(new Date(`${iso}T00:00:00Z`));
 }
 
 export function shiftIsoWeek(week: string, delta: number): string {
-  const match = /^(\d{4})-W(\d{2})$/.exec(week);
-  if (!match) return week;
-  const [, year, num] = match;
-  // Step through a real date so year boundaries and 53-week years behave.
-  const jan4 = new Date(Date.UTC(Number(year), 0, 4));
-  const offset = (jan4.getUTCDay() + 6) % 7;
-  const monday = new Date(jan4.getTime() - offset * 86_400_000);
-  monday.setUTCDate(monday.getUTCDate() + (Number(num) - 1 + delta) * 7);
-  return isoWeekOf(monday.toISOString().slice(0, 10));
+  try {
+    return shiftWeekId(week, delta);
+  } catch {
+    // The week picker steps blindly; an identifier that does not exist (week
+    // 53 of a 52-week year) leaves the caller where it was rather than
+    // throwing inside a click handler.
+    return week;
+  }
 }
 
 export function weekLabel(week: string): string {

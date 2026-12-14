@@ -1,4 +1,4 @@
-import { parseIsoDate, parseIsoWeek } from '../common/utils/date.util';
+import { parseIsoDate, parseWeekId } from '../common/utils/date.util';
 import {
   computeWeeklySummary,
   type DailyMetrics,
@@ -6,7 +6,7 @@ import {
   type WeeklyTargets,
 } from './weekly-summary.calculator';
 
-const RANGE = parseIsoWeek('2026-W35'); // 2026-08-24 (Mon) → 2026-08-30 (Sun)
+const RANGE = parseWeekId('2026-W35'); // 2026-08-24 (Mon) → 2026-08-30 (Sun)
 
 const TARGETS: WeeklyTargets = {
   dailyCalories: 2000,

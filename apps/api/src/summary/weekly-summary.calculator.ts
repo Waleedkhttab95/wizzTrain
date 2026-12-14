@@ -4,7 +4,7 @@ import type {
   WeeklySummaryView,
   WeightTrendPoint,
 } from '@wizzapp/shared';
-import { toIsoDate, type IsoWeekRange } from '../common/utils/date.util';
+import { toIsoDate, type WeekRange } from '../common/utils/date.util';
 
 /** Days in a week — the multiplier that turns a daily target into a weekly one. */
 export const DAYS_PER_WEEK = 7;
@@ -47,7 +47,7 @@ export interface DayActivity {
 }
 
 export interface WeeklyInputs {
-  range: IsoWeekRange;
+  range: WeekRange;
   logs: DailyMetrics[];
   targets: WeeklyTargets | null;
   adherence: AdherenceCounts;
