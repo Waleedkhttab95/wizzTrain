@@ -17,9 +17,14 @@ export const ApiRoutes = {
     password: (id: string) => `/clients/${id}/password`,
     archive: (id: string) => `/clients/${id}/archive`,
     programs: (id: string) => `/clients/${id}/programs`,
+    invite: (id: string) => `/clients/${id}/invite`,
     nutritionPlan: (id: string) => `/clients/${id}/nutrition-plan`,
     dailyLogs: (id: string) => `/clients/${id}/daily-logs`,
     weeklySummary: (id: string) => `/clients/${id}/weekly-summary`,
+  },
+  invites: {
+    lookup: (token: string) => `/auth/invite/${encodeURIComponent(token)}`,
+    accept: '/auth/accept-invite',
   },
   programs: {
     active: '/programs/active',

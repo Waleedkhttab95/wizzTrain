@@ -24,11 +24,17 @@ export class CreateClientDto {
   @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
   email!: string;
 
-  /** The initial password; the trainer hands it to the client out of band. */
+  /**
+   * Optional since v0.5 F12. Left out, the client is created pending and the
+   * response carries a one-time `inviteUrl` for the trainer to send — so no
+   * password is ever handed over by hand. Supplying one still works and skips
+   * the invite, which is how the seed creates its demo accounts.
+   */
+  @IsOptional()
   @IsString({ message: 'كلمة المرور مطلوبة' })
   @MinLength(8, { message: 'كلمة المرور يجب ألا تقل عن 8 أحرف' })
-  @MaxLength(128, { message: 'كلمة المرور طويلة جدًا' })
-  password!: string;
+  @MaxLength(72, { message: 'كلمة المرور طويلة جدًا' })
+  password?: string;
 
   @IsOptional()
   @Type(() => Number)

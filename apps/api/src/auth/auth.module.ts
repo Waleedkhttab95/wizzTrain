@@ -6,6 +6,7 @@ import { authConfig } from '../config/auth.config';
 import { AuthController } from './auth.controller';
 import { AuthRepository } from './auth.repository';
 import { AuthService } from './auth.service';
+import { InviteService } from './invite.service';
 import { PasswordService } from './password.service';
 import { JwtStrategy } from './strategies/jwt.strategy';
 
@@ -25,9 +26,9 @@ import { JwtStrategy } from './strategies/jwt.strategy';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, AuthRepository, PasswordService, JwtStrategy],
+  providers: [AuthService, AuthRepository, PasswordService, InviteService, JwtStrategy],
   // PasswordService is exported so ClientsModule can hash new client passwords
   // without duplicating the cost factor.
-  exports: [PasswordService],
+  exports: [PasswordService, InviteService],
 })
 export class AuthModule {}

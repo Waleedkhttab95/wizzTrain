@@ -746,6 +746,111 @@ describe('Personal Training Platform (e2e)', () => {
     });
   });
 
+  describe('F12 (v0.5) — client invite links', () => {
+    let invitedId = '';
+    let inviteToken = '';
+    const invitedEmail = `invited-${Date.now()}@example.com`;
+    const chosenPassword = 'ChosenByTheClient1';
+
+    it('creates a client with no password and returns a one-time link', async () => {
+      const { body } = await http
+        .post(`${API}/clients`)
+        .set(asTrainer())
+        .send({ name: 'مدعو', email: invitedEmail })
+        .expect(201);
+
+      invitedId = body.id;
+      expect(body.inviteStatus).toBe('INVITED');
+      expect(body.inviteUrl).toMatch(/\/invite\/[A-Za-z0-9_-]{20,}$/);
+
+      inviteToken = body.inviteUrl.split('/invite/')[1];
+    });
+
+    it('shows the invited name to an anonymous visitor', async () => {
+      const { body } = await http.get(`${API}/auth/invite/${inviteToken}`).expect(200);
+      expect(body).toEqual({ clientName: 'مدعو' });
+    });
+
+    it('refuses to log the client in before they accept', async () => {
+      await http
+        .post(`${API}/auth/login`)
+        .send({ email: invitedEmail, password: chosenPassword })
+        .expect(401);
+    });
+
+    it('gives an unknown token the same answer as an expired one', async () => {
+      const { body } = await http.get(`${API}/auth/invite/not-a-real-token`).expect(400);
+      expect(body.message).toContain('غير صالح');
+    });
+
+    it('sets the password and signs the client straight in', async () => {
+      const { body } = await http
+        .post(`${API}/auth/accept-invite`)
+        .send({ token: inviteToken, password: chosenPassword })
+        .expect(200);
+
+      expect(body.role).toBe('client');
+      expect(body.accessToken).toBeTruthy();
+    });
+
+    it('burns the token — it cannot be used twice', async () => {
+      await http
+        .post(`${API}/auth/accept-invite`)
+        .send({ token: inviteToken, password: 'AnotherPassword1' })
+        .expect(400);
+    });
+
+    it('now lets the client log in, and reads as ACTIVE to the trainer', async () => {
+      await http
+        .post(`${API}/auth/login`)
+        .send({ email: invitedEmail, password: chosenPassword })
+        .expect(200);
+
+      const { body } = await http.get(`${API}/clients/${invitedId}`).set(asTrainer()).expect(200);
+      expect(body.inviteStatus).toBe('ACTIVE');
+    });
+
+    it('refuses to regenerate an invite for a client who already activated', async () => {
+      await http.post(`${API}/clients/${invitedId}/invite`).set(asTrainer()).expect(409);
+    });
+
+    it('regenerates for a pending client, and the old link stops working', async () => {
+      const { body: pending } = await http
+        .post(`${API}/clients`)
+        .set(asTrainer())
+        .send({ name: 'معلّق', email: `pending-${Date.now()}@example.com` })
+        .expect(201);
+
+      const firstToken = pending.inviteUrl.split('/invite/')[1];
+
+      const { body: again } = await http
+        .post(`${API}/clients/${pending.id}/invite`)
+        .set(asTrainer())
+        .expect(200);
+
+      const secondToken = again.inviteUrl.split('/invite/')[1];
+      expect(secondToken).not.toBe(firstToken);
+
+      await http.get(`${API}/auth/invite/${firstToken}`).expect(400);
+      await http.get(`${API}/auth/invite/${secondToken}`).expect(200);
+    });
+
+    it('still accepts a password at creation, which skips the invite', async () => {
+      const { body } = await http
+        .post(`${API}/clients`)
+        .set(asTrainer())
+        .send({
+          name: 'بكلمة مرور',
+          email: `withpw-${Date.now()}@example.com`,
+          password: 'TrainerChose1',
+        })
+        .expect(201);
+
+      expect(body.inviteStatus).toBe('ACTIVE');
+      expect(body.inviteUrl).toBeUndefined();
+    });
+  });
+
   describe('role and ownership enforcement', () => {
     let otherClientToken: string;
 

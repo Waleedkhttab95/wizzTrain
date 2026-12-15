@@ -1,6 +1,6 @@
 'use client';
 
-import { Role } from '@wizzapp/shared';
+import { ApiRoutes, Role } from '@wizzapp/shared';
 import type { AuthenticatedUser, LoginResponse } from '@wizzapp/shared';
 import { useRouter } from 'next/navigation';
 import {
@@ -19,6 +19,7 @@ interface AuthState {
   /** True until the stored token has been checked against the API. */
   loading: boolean;
   login: (email: string, password: string) => Promise<AuthenticatedUser>;
+  acceptInvite: (token: string, password: string) => Promise<AuthenticatedUser>;
   logout: () => void;
 }
 
@@ -76,8 +77,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const login = useCallback(async (email: string, password: string) => {
-    const result = await api.post<LoginResponse>('/auth/login', { email, password });
+  /** Shared by login and invite acceptance — both end in a signed-in session. */
+  const adopt = useCallback((result: LoginResponse) => {
     tokenStore.set(result.accessToken);
 
     const me: AuthenticatedUser = {
@@ -90,9 +91,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return me;
   }, []);
 
+  const login = useCallback(
+    async (email: string, password: string) => {
+      const result = await api.post<LoginResponse>('/auth/login', { email, password });
+      return adopt(result);
+    },
+    [adopt],
+  );
+
+  /**
+   * v0.5 F12 — the client sets their password from an invite link and is
+   * signed in by the same response, so they never meet the login screen.
+   */
+  const acceptInvite = useCallback(
+    async (token: string, password: string) => {
+      const result = await api.post<LoginResponse>(ApiRoutes.invites.accept, { token, password });
+      return adopt(result);
+    },
+    [adopt],
+  );
+
   const value = useMemo(
-    () => ({ user, loading, login, logout }),
-    [user, loading, login, logout],
+    () => ({ user, loading, login, logout, acceptInvite }),
+    [user, loading, login, logout, acceptInvite],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

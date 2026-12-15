@@ -9,6 +9,7 @@ function client(over: Partial<ClientSummary> = {}): ClientSummary {
     id: 'c1',
     name: 'فهد الحربي',
     email: 'fahad@example.com',
+    inviteStatus: 'ACTIVE',
     phone: null,
     goalWeightKg: null,
     startWeightKg: null,

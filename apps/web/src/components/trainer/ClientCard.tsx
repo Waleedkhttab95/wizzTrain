@@ -28,7 +28,16 @@ export function ClientCard({ client }: { client: ClientSummary }) {
           <h3 className="truncate font-[family-name:var(--font-display)] text-[20px] leading-tight font-bold">
             {client.name}
           </h3>
-          <GoalText client={client} />
+          {/* v0.5 F12: an invited client cannot sign in yet, so their
+              adherence chip below would read as neglect rather than as a link
+              the trainer still has to send. */}
+          {client.inviteStatus === 'INVITED' ? (
+            <span className="text-[13px] font-semibold text-warn">
+              لم يفعّل حسابه بعد — أرسل له رابط الدعوة
+            </span>
+          ) : (
+            <GoalText client={client} />
+          )}
         </div>
 
         <span

@@ -82,25 +82,33 @@ model TemplateExercise {
 }
 
 model Client {
-  id            String    @id @default(uuid())
-  trainerId     String
-  trainer       Trainer   @relation(fields: [trainerId], references: [id], onDelete: Cascade)
-  name          String
-  email         String    @unique
-  passwordHash  String
-  heightCm      Float?
-  age           Int?
-  startDate     DateTime?
-  phone         String?
+  id              String    @id @default(uuid())
+  trainerId       String
+  trainer         Trainer   @relation(fields: [trainerId], references: [id], onDelete: Cascade)
+  name            String
+  email           String    @unique
+  /// Null until the invite is accepted (v0.5 F12). A client in that state
+  /// cannot log in, and login must not say so — the refusal is the same one a
+  /// wrong password gets, or the invite becomes an account oracle.
+  passwordHash    String?
+  /// SHA-256 of the raw invite token. The raw value is returned to the trainer
+  /// once and never stored, so a database leak does not hand over live
+  /// invites.
+  inviteTokenHash String?   @unique
+  inviteExpiresAt DateTime?
+  heightCm        Float?
+  age             Int?
+  startDate       DateTime?
+  phone           String?
   /// Weight at programme start, so progress reads start → current → goal.
-  startWeightKg Float?
-  goalWeightKg  Float?
-  goalNote      String?
-  createdAt     DateTime  @default(now())
+  startWeightKg   Float?
+  goalWeightKg    Float?
+  goalNote        String?
+  createdAt       DateTime  @default(now())
   /// Set when the trainer stops working with them. Archived clients keep all
   /// their history but leave the roster, drop out of the adherence average,
   /// and can no longer sign in. Clearing it restores everything.
-  archivedAt    DateTime?
+  archivedAt      DateTime?
 
   workoutPrograms WorkoutProgram[]
   nutritionPlans  NutritionPlan[]

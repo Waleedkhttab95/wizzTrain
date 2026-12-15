@@ -8,7 +8,7 @@ import { ClientsService } from './clients.service';
 import { MeController } from './me.controller';
 
 @Module({
-  imports: [AuthModule], // for PasswordService
+  imports: [AuthModule], // for PasswordService and InviteService
   controllers: [ClientsController, MeController],
   // VideoStorageService is provided here rather than imported from
   // ProgramsModule, which already imports this module — importing back would

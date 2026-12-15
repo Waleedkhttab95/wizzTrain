@@ -1,5 +1,6 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type { ClientProfile, ClientSelfView, ClientSummary } from '@wizzapp/shared';
+import { InviteService } from '../auth/invite.service';
 import { PasswordService } from '../auth/password.service';
 import { VideoStorageService } from '../programs/video-storage.service';
 import { toDailyLogView } from '../daily-logs/daily-logs.mapper';
@@ -21,6 +22,7 @@ export class ClientsService {
     private readonly clients: ClientsRepository,
     private readonly passwords: PasswordService,
     private readonly videos: VideoStorageService,
+    private readonly invites: InviteService,
   ) {}
 
   private readonly fileUrl = (filename: string) => this.videos.toUrl(filename);
@@ -35,11 +37,17 @@ export class ClientsService {
       throw new ConflictException('البريد الإلكتروني مستخدم بالفعل');
     }
 
+    // v0.5 F12: no password means an invite. The raw token is in `invite.url`
+    // and nowhere else — it is returned once and only its hash is stored.
+    const invite = dto.password ? null : this.invites.mint();
+
     const row = await this.clients.create({
       trainerId,
       name: dto.name,
       email: dto.email,
-      passwordHash: await this.passwords.hash(dto.password),
+      passwordHash: dto.password ? await this.passwords.hash(dto.password) : null,
+      inviteTokenHash: invite?.tokenHash ?? null,
+      inviteExpiresAt: invite?.expiresAt ?? null,
       heightCm: dto.heightCm ?? null,
       age: dto.age ?? null,
       startDate: dto.startDate ? new Date(dto.startDate) : null,
@@ -49,7 +57,37 @@ export class ClientsService {
       goalNote: dto.goalNote ?? null,
     });
 
-    return { ...toClientSummary(row), ...emptyRelations(row) };
+    return {
+      ...toClientSummary(row),
+      ...emptyRelations(row),
+      ...(invite ? { inviteUrl: invite.url } : {}),
+    };
+  }
+
+  /**
+   * `POST /clients/:id/invite` — v0.5 F12.
+   *
+   * Regenerates the link, which immediately kills the previous one. Refused
+   * for a client who has already set a password: resetting an active client
+   * goes through the trainer's password-reset button, which this project
+   * already has.
+   */
+  async regenerateInvite(trainerId: string, id: string): Promise<{ inviteUrl: string }> {
+    const client = await this.getOwnedOrThrow(id, trainerId);
+
+    if (client.passwordHash !== null) {
+      throw new ConflictException(
+        'هذا المتدرب فعّل حسابه بالفعل — استخدم إعادة تعيين كلمة المرور بدلًا من الدعوة',
+      );
+    }
+
+    const invite = this.invites.mint();
+    await this.clients.update(id, {
+      inviteTokenHash: invite.tokenHash,
+      inviteExpiresAt: invite.expiresAt,
+    });
+
+    return { inviteUrl: invite.url };
   }
 
   /**
@@ -151,6 +189,8 @@ function toClientSummary(row: ClientSummaryRow): ClientSummary {
     id: row.id,
     name: row.name,
     email: row.email,
+    // A client who has never set a password still has an invite outstanding.
+    inviteStatus: row.passwordHash === null ? 'INVITED' : 'ACTIVE',
     phone: row.phone,
     goalWeightKg: row.goalWeightKg,
     startWeightKg: row.startWeightKg,

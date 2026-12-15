@@ -7,7 +7,8 @@ export interface AuthAccount {
   id: string;
   name: string;
   email: string;
-  passwordHash: string;
+  /** Null for a client whose invite is still outstanding (v0.5 F12). */
+  passwordHash: string | null;
 }
 
 const accountSelect = {
@@ -21,6 +22,18 @@ const accountSelect = {
 const clientAccountSelect = { ...accountSelect, archivedAt: true } as const;
 
 export interface ClientAuthAccount extends AuthAccount {
+  archivedAt: Date | null;
+}
+
+/** What the invite endpoints need, and nothing that would widen the public
+    surface if one of them ever leaked a field. */
+export interface InvitedClient {
+  id: string;
+  name: string;
+  email: string;
+  inviteTokenHash: string | null;
+  inviteExpiresAt: Date | null;
+  passwordHash: string | null;
   archivedAt: Date | null;
 }
 
@@ -72,5 +85,32 @@ export class AuthRepository {
       return;
     }
     await this.prisma.client.update({ where: { id }, data: { passwordHash } });
+  }
+
+  /** v0.5 F12 — resolves an invite by the hash of the token presented. */
+  findClientByInviteHash(tokenHash: string): Promise<InvitedClient | null> {
+    return this.prisma.client.findUnique({
+      where: { inviteTokenHash: tokenHash },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        inviteTokenHash: true,
+        inviteExpiresAt: true,
+        passwordHash: true,
+        archivedAt: true,
+      },
+    });
+  }
+
+  /**
+   * Accepts an invite: sets the password and clears the invite in one write,
+   * so the token cannot be replayed even if two requests arrive together.
+   */
+  async acceptInvite(id: string, passwordHash: string): Promise<void> {
+    await this.prisma.client.update({
+      where: { id },
+      data: { passwordHash, inviteTokenHash: null, inviteExpiresAt: null },
+    });
   }
 }

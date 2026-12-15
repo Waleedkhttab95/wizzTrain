@@ -58,6 +58,16 @@ export class ClientsController {
     return this.clientsService.getProfile(id, trainer.id);
   }
 
+  /** v0.5 F12 — a fresh link; the previous one stops working at once. */
+  @HttpCode(HttpStatus.OK)
+  @Post(':id/invite')
+  regenerateInvite(
+    @CurrentUser() trainer: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<{ inviteUrl: string }> {
+    return this.clientsService.regenerateInvite(trainer.id, id);
+  }
+
   /** Takes a client off the roster without losing anything they recorded. */
   @HttpCode(HttpStatus.NO_CONTENT)
   @Post(':id/archive')

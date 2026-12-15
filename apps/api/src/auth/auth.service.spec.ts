@@ -4,6 +4,7 @@ import { Test } from '@nestjs/testing';
 import { Role } from '@wizzapp/shared';
 import { AuthRepository } from './auth.repository';
 import { AuthService } from './auth.service';
+import { InviteService } from './invite.service';
 import { PasswordService } from './password.service';
 
 const TRAINER = {
@@ -52,6 +53,12 @@ describe('AuthService', () => {
         { provide: AuthRepository, useValue: accounts },
         { provide: PasswordService, useValue: passwords },
         { provide: JwtService, useValue: jwt },
+        // A real one: it has no dependencies beyond config, and the invite
+        // tests below check its hashing rather than a stub of it.
+        {
+          provide: InviteService,
+          useValue: new InviteService({ webBaseUrl: 'https://app.test' } as never),
+        },
       ],
     }).compile();
 

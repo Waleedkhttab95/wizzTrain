@@ -10,10 +10,17 @@ export interface LoginResponse {
 /** How consistently a client has been logging, derived from the last 7 days. */
 export type AdherenceStatus = 'committed' | 'partial' | 'behind';
 
+/**
+ * v0.5 F12. `INVITED` means the client exists but has never set a password,
+ * so they cannot sign in yet — the trainer still has a link to send.
+ */
+export type InviteStatus = 'INVITED' | 'ACTIVE';
+
 export interface ClientSummary {
   id: string;
   name: string;
   email: string;
+  inviteStatus: InviteStatus;
   phone: string | null;
   goalWeightKg: number | null;
   /** Weight recorded when the trainer set them up, in kg. */
@@ -48,6 +55,12 @@ export interface ClientProfile extends ClientSummary {
   activeProgram: WorkoutProgramView | null;
   activeNutritionPlan: NutritionPlanView | null;
   latestDailyLog: DailyLogView | null;
+  /**
+   * v0.5 F12 — present only in the response that creates a client without a
+   * password, or that regenerates their invite. It is the single time the raw
+   * token exists outside the client's own browser.
+   */
+  inviteUrl?: string;
 }
 
 /**

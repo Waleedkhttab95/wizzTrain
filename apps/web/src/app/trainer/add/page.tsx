@@ -4,6 +4,7 @@ import type { ClientProfile } from '@wizzapp/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, type FormEvent } from 'react';
+import { InvitePanel } from '@/components/trainer/InvitePanel';
 import { WizardSteps } from '@/components/trainer/WizardSteps';
 import { ErrorNote } from '@/components/ui/Feedback';
 import { Num } from '@/components/ui/Num';
@@ -11,14 +12,12 @@ import { GhostPill, PillField, PillTextArea, PrimaryPill } from '@/components/ui
 import { useToast } from '@/components/ui/Toast';
 import { ApiError, api } from '@/lib/api';
 import { todayIso } from '@/lib/format';
-import { suggestPassword } from '@/lib/password';
 
 const STEP_LABELS = ['بيانات أساسية', 'بيانات جسدية', 'الهدف'];
 
 interface Form {
   name: string;
   email: string;
-  password: string;
   phone: string;
   heightCm: string;
   age: string;
@@ -31,7 +30,6 @@ interface Form {
 const BLANK: Form = {
   name: '',
   email: '',
-  password: '',
   phone: '',
   heightCm: '',
   age: '',
@@ -48,7 +46,10 @@ export default function AddClientPage() {
   const { notify } = useToast();
 
   const [step, setStep] = useState(1);
-  const [form, setForm] = useState<Form>(() => ({ ...BLANK, password: suggestPassword() }));
+  const [form, setForm] = useState<Form>(() => ({ ...BLANK }));
+  /** v0.5 F12 — the one-time link, shown once the client is created. */
+  const [inviteUrl, setInviteUrl] = useState<string | null>(null);
+  const [createdId, setCreatedId] = useState<string | null>(null);
   const [errors, setErrors] = useState<Errors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -78,7 +79,6 @@ export default function AddClientPage() {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
         found.email = 'صيغة البريد الإلكتروني غير صحيحة';
       }
-      if (form.password.length < 8) found.password = 'كلمة المرور يجب ألا تقل عن 8 أحرف';
       if (form.phone.trim() && !/^[+0-9\s()-]{7,20}$/.test(form.phone.trim())) {
         found.phone = 'رقم الهاتف غير صالح';
       }
@@ -122,7 +122,6 @@ export default function AddClientPage() {
     const body: Record<string, unknown> = {
       name: form.name.trim(),
       email: form.email.trim().toLowerCase(),
-      password: form.password,
     };
     if (form.phone.trim()) body.phone = form.phone.trim();
     if (form.heightCm) body.heightCm = Number(form.heightCm);
@@ -135,7 +134,15 @@ export default function AddClientPage() {
     try {
       const client = await api.post<ClientProfile>('/clients', body);
       notify('تم إنشاء حساب المتدرب');
-      router.push(`/trainer/clients/${client.id}`);
+
+      // The raw token exists in this response and nowhere else, so the trainer
+      // has to see it before we navigate anywhere.
+      if (client.inviteUrl) {
+        setInviteUrl(client.inviteUrl);
+        setCreatedId(client.id);
+      } else {
+        router.push(`/trainer/clients/${client.id}`);
+      }
     } catch (caught) {
       if (caught instanceof ApiError) {
         setSubmitError(caught.fieldMessages[0] ?? caught.message);
@@ -149,6 +156,38 @@ export default function AddClientPage() {
       }
       setSaving(false);
     }
+  }
+
+  // The link replaces the wizard once the client exists: there is nothing left
+  // to fill in, and the token is the only thing on this screen that matters.
+  if (inviteUrl) {
+    return (
+      <div className="flex max-w-[720px] flex-col gap-6">
+        <div>
+          <h1 className="font-[family-name:var(--font-display)] text-[36px] font-bold">
+            تم إنشاء الحساب
+          </h1>
+          <p className="text-[15px] text-text-muted">{form.name.trim()}</p>
+        </div>
+
+        <InvitePanel url={inviteUrl} />
+
+        <div className="flex flex-wrap gap-2.5">
+          <Link
+            href={createdId ? `/trainer/clients/${createdId}` : '/trainer'}
+            className="flex h-12 items-center rounded-full bg-accent-pressed px-6 text-[15px] font-bold text-white transition-colors hover:bg-brand-ink"
+          >
+            افتح ملف المتدرب
+          </Link>
+          <Link
+            href="/trainer"
+            className="flex h-12 items-center rounded-full border border-border px-6 text-[15px] font-semibold text-text-muted transition-colors hover:bg-surface-alt"
+          >
+            رجوع للقائمة
+          </Link>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -198,25 +237,10 @@ export default function AddClientPage() {
               error={errors.email}
               onChange={(e) => set('email', e.target.value)}
             />
-            <div className="flex min-w-0 items-end gap-2">
-              <PillField
-                label="كلمة مرور مبدئية"
-                latin
-                className="flex-1"
-                autoComplete="off"
-                hint="لا يمكن تغييرها لاحقًا — احفظها وسلّمها للمتدرب."
-                value={form.password}
-                error={errors.password}
-                onChange={(e) => set('password', e.target.value)}
-              />
-              <GhostPill
-                type="button"
-                onClick={() => set('password', suggestPassword())}
-                className="mb-[26px] shrink-0"
-              >
-                توليد
-              </GhostPill>
-            </div>
+            <p className="rounded-[14px] bg-surface-alt px-5 py-3.5 text-[13.5px] leading-relaxed text-text-muted">
+              ما تحتاج تضبط كلمة مرور. بننشئ رابط دعوة تُرسله للمتدرب، وهو يختار
+              كلمته بنفسه — فما تمرّ من يدك أبدًا.
+            </p>
             <PillField
               label="رقم التواصل"
               type="tel"

@@ -11,6 +11,8 @@ import { PrismaService } from '../prisma/prisma.service';
  * default would not.
  */
 export const clientSummarySelect = {
+  // v0.5 F12: `inviteStatus` is derived from this, not stored.
+  passwordHash: true,
   id: true,
   name: true,
   email: true,

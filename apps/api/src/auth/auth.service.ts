@@ -3,6 +3,8 @@ import { JwtService } from '@nestjs/jwt';
 import { Role } from '@wizzapp/shared';
 import type { AuthenticatedUser, JwtPayload, LoginResponse } from '@wizzapp/shared';
 import { AuthRepository } from './auth.repository';
+import { AcceptInviteDto } from './dto/accept-invite.dto';
+import { InviteService } from './invite.service';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { PasswordService } from './password.service';
@@ -13,6 +15,7 @@ export class AuthService {
     private readonly accounts: AuthRepository,
     private readonly passwords: PasswordService,
     private readonly jwt: JwtService,
+    private readonly invites: InviteService,
   ) {}
 
   async login(dto: LoginDto): Promise<LoginResponse> {
@@ -56,7 +59,10 @@ export class AuthService {
     // 400, not 401: the caller's token is perfectly valid — one field of the
     // body is wrong. The web client treats any 401 as an expired session and
     // signs the user out, so a mistyped password must not look like one.
-    const matches = await this.passwords.compare(dto.currentPassword, account.passwordHash);
+    const matches = await this.passwords.compare(
+      dto.currentPassword,
+      account.passwordHash ?? DUMMY_HASH,
+    );
     if (!matches) {
       throw new BadRequestException('كلمة المرور الحالية غير صحيحة');
     }
@@ -96,12 +102,60 @@ export class AuthService {
     return { id: account.id, role: payload.role, email: account.email, name: account.name };
   }
 
+  /**
+   * `GET /auth/invite/:token` — v0.5 F12.
+   *
+   * Public, so it says as little as possible: the client's name if the invite
+   * is live, and one generic message for every other case. Expired, already
+   * used, unknown and archived all look identical from outside.
+   */
+  async lookupInvite(token: string): Promise<{ clientName: string }> {
+    const client = await this.resolveInvite(token);
+    return { clientName: client.name };
+  }
+
+  /**
+   * `POST /auth/accept-invite` — v0.5 F12.
+   *
+   * Sets the password and signs them straight in, so the trainer never knows
+   * it and the client never has to log in twice.
+   */
+  async acceptInvite(dto: AcceptInviteDto): Promise<LoginResponse> {
+    const client = await this.resolveInvite(dto.token);
+    const passwordHash = await this.passwords.hash(dto.password);
+
+    await this.accounts.acceptInvite(client.id, passwordHash);
+
+    return this.issue({ ...client, passwordHash }, Role.Client, dto.password);
+  }
+
+  /** The shared half of the two endpoints above. Never explains itself. */
+  private async resolveInvite(token: string) {
+    const client = await this.accounts.findClientByInviteHash(this.invites.hash(token));
+
+    if (
+      !client ||
+      !client.inviteTokenHash ||
+      !this.invites.matches(client.inviteTokenHash, this.invites.hash(token)) ||
+      this.invites.isExpired(client.inviteExpiresAt) ||
+      client.passwordHash !== null ||
+      client.archivedAt !== null
+    ) {
+      throw new BadRequestException(INVALID_INVITE_MESSAGE);
+    }
+
+    return client;
+  }
+
   private async issue(
-    account: { id: string; name: string; email: string; passwordHash: string },
+    account: { id: string; name: string; email: string; passwordHash: string | null },
     role: Role,
     password: string,
   ): Promise<LoginResponse> {
-    const matches = await this.passwords.compare(password, account.passwordHash);
+    // v0.5 F12: a client whose invite is still outstanding has no hash. The
+    // refusal is the generic one, and it still costs a comparison — otherwise
+    // the response time tells an attacker which addresses are pending invites.
+    const matches = await this.passwords.compare(password, account.passwordHash ?? DUMMY_HASH);
     if (!matches) {
       throw new UnauthorizedException('البريد الإلكتروني أو كلمة المرور غير صحيحة');
     }
@@ -115,6 +169,9 @@ export class AuthService {
     };
   }
 }
+
+/** One message for every way an invite can fail, so it reveals nothing. */
+const INVALID_INVITE_MESSAGE = 'الرابط غير صالح أو انتهت صلاحيته. اطلب رابطًا جديدًا من مدربك.';
 
 /** Says the account is closed without hinting at why, or by whom. */
 const ARCHIVED_MESSAGE = 'هذا الحساب موقوف. تواصل مع مدربك.';
