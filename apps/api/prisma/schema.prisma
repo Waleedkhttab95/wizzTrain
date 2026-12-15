@@ -8,6 +8,21 @@ enum ProgramStatus {
   PUBLISHED
 }
 
+/// v0.5 F11: coarse grouping for the trainer's exercise library. Short on
+/// purpose — a dropdown read mid-build needs eight options, not forty.
+enum MuscleGroup {
+  CHEST
+  BACK
+  SHOULDERS
+  ARMS
+  LEGS
+  GLUTES
+  CORE
+  CARDIO
+  FULL_BODY
+  OTHER
+}
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -24,8 +39,9 @@ model Trainer {
   passwordHash String
   createdAt    DateTime @default(now())
 
-  clients   Client[]
-  templates ProgramTemplate[]
+  clients      Client[]
+  templates    ProgramTemplate[]
+  libraryItems ExerciseLibraryItem[]
 
   @@map("trainers")
 }
@@ -173,10 +189,53 @@ model ExerciseItem {
   videoFile    String?
   orderIndex   Int        @default(0)
 
+  /// v0.5 F11. Which library entry this exercise came from, for provenance and
+  /// usage counts. Nullable and `SetNull` on delete: pruning the library must
+  /// never touch a plan a client is already following.
+  libraryItemId String?
+  libraryItem   ExerciseLibraryItem? @relation(fields: [libraryItemId], references: [id], onDelete: SetNull)
+
   logs ExerciseLog[]
 
   @@index([workoutDayId, orderIndex])
+  @@index([libraryItemId])
   @@map("exercise_items")
+}
+
+/// v0.5 F11. The trainer's private catalogue of exercises they actually use.
+///
+/// It is a convenience, not a constraint: an exercise in a programme keeps its
+/// own name, sets and video, so editing a library entry never rewrites plans
+/// already written, and deleting one only clears the back-reference.
+model ExerciseLibraryItem {
+  id        String  @id @default(uuid())
+  trainerId String
+  trainer   Trainer @relation(fields: [trainerId], references: [id], onDelete: Cascade)
+
+  /// As the trainer typed it — this is what the UI shows.
+  name String
+
+  /// `name` normalised for matching: lowercased, Arabic diacritics and tatweel
+  /// stripped, alef/ya/ta-marbuta variants folded, whitespace collapsed. It is
+  /// what makes the unique constraint mean "the same exercise" rather than
+  /// "the same keystrokes". Produced by `exerciseNameKey()` — the backfill in
+  /// migration 20261215170805 mirrors it in SQL, so the two must change together.
+  nameKey String
+
+  muscleGroup MuscleGroup @default(OTHER)
+  /// Free text: "بار", "دمبل", "كيبل", "وزن الجسم"…
+  equipment   String?
+  /// A demonstration link new exercises inherit when none is given.
+  videoUrl    String?
+  notes       String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  exercises ExerciseItem[]
+
+  @@unique([trainerId, nameKey])
+  @@index([trainerId, muscleGroup])
+  @@map("exercise_library_items")
 }
 
 model ExerciseLog {

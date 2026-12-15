@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import request from 'supertest';
+import { EXERCISE_LIBRARY_SEARCH_LIMIT } from '@wizzapp/shared';
 import type { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp, uniqueEmail } from './setup';
 
@@ -849,6 +850,260 @@ describe('Personal Training Platform (e2e)', () => {
       expect(body.inviteStatus).toBe('ACTIVE');
       expect(body.inviteUrl).toBeUndefined();
     });
+  });
+
+  describe('F11 (v0.5) — the exercise library', () => {
+    let libraryDayId: string;
+
+    beforeAll(async () => {
+      const { body } = await http
+        .post(`${API}/programs/${programId}/days`)
+        .set(asTrainer())
+        .send({ dayLabel: 'يوم المكتبة' })
+        .expect(201);
+      libraryDayId = body.id;
+    });
+
+    it('filled itself from the exercises the trainer already added', async () => {
+      const { body } = await http.get(`${API}/exercise-library`).set(asTrainer()).expect(200);
+
+      expect(body.length).toBeGreaterThan(0);
+      expect(body.map((item: { name: string }) => item.name)).toEqual(
+        expect.arrayContaining(['تمرين أول']),
+      );
+      // Nothing was categorised, because nothing asked the trainer to.
+      expect(body.every((item: { muscleGroup: string }) => item.muscleGroup === 'OTHER')).toBe(
+        true,
+      );
+    });
+
+    it('counts how many exercises point at an entry', async () => {
+      const { body } = await http
+        .get(`${API}/exercise-library`)
+        .query({ q: 'تمرين أول' })
+        .set(asTrainer())
+        .expect(200);
+
+      // Three days of the F3 build each added it once.
+      expect(body[0].usageCount).toBeGreaterThanOrEqual(3);
+    });
+
+    it('matches a search that ignores diacritics and the hamza', async () => {
+      await http
+        .post(`${API}/exercise-library`)
+        .set(asTrainer())
+        .send({ name: 'سحب أرضي', muscleGroup: 'BACK', equipment: 'بار' })
+        .expect(201);
+
+      const { body } = await http
+        .get(`${API}/exercise-library`)
+        .query({ q: 'سَحب ارضي' })
+        .set(asTrainer())
+        .expect(200);
+
+      expect(body).toHaveLength(1);
+      expect(body[0]).toMatchObject({ name: 'سحب أرضي', muscleGroup: 'BACK', equipment: 'بار' });
+    });
+
+    it('filters by muscle group', async () => {
+      const { body } = await http
+        .get(`${API}/exercise-library`)
+        .query({ muscleGroup: 'BACK' })
+        .set(asTrainer())
+        .expect(200);
+
+      expect(body.map((item: { name: string }) => item.name)).toEqual(['سحب أرضي']);
+    });
+
+    it('rejects an unknown muscle group', () =>
+      http
+        .get(`${API}/exercise-library`)
+        .query({ muscleGroup: 'BICEPS' })
+        .set(asTrainer())
+        .expect(400));
+
+    it('refuses a second entry that is the same exercise spelled differently', () =>
+      http
+        .post(`${API}/exercise-library`)
+        .set(asTrainer())
+        .send({ name: 'سحب  ارضي' })
+        .expect(409));
+
+    it('never returns more than the search limit', async () => {
+      for (let i = 0; i < EXERCISE_LIBRARY_SEARCH_LIMIT + 3; i += 1) {
+        await http
+          .post(`${API}/exercise-library`)
+          .set(asTrainer())
+          .send({ name: `تمرين ضخم رقم ${i}` })
+          .expect(201);
+      }
+
+      const { body } = await http
+        .get(`${API}/exercise-library`)
+        .query({ q: 'تمرين ضخم' })
+        .set(asTrainer())
+        .expect(200);
+
+      expect(body).toHaveLength(EXERCISE_LIBRARY_SEARCH_LIMIT);
+    });
+
+    it('inherits the entry’s video when an exercise is picked from the library', async () => {
+      const { body: item } = await http
+        .post(`${API}/exercise-library`)
+        .set(asTrainer())
+        .send({ name: 'عقلة', videoUrl: 'https://videos.example/pullup' })
+        .expect(201);
+
+      const { body: exercise } = await http
+        .post(`${API}/days/${libraryDayId}/exercises`)
+        .set(asTrainer())
+        .send({ name: 'عقلة', sets: 3, reps: 'AMRAP', libraryItemId: item.id })
+        .expect(201);
+
+      expect(exercise.video).toEqual({ kind: 'link', url: 'https://videos.example/pullup' });
+    });
+
+    it('lets what the trainer typed win over the entry’s video', async () => {
+      const { body: item } = await http
+        .get(`${API}/exercise-library`)
+        .query({ q: 'عقلة' })
+        .set(asTrainer())
+        .expect(200);
+
+      const { body: exercise } = await http
+        .post(`${API}/days/${libraryDayId}/exercises`)
+        .set(asTrainer())
+        .send({
+          name: 'عقلة',
+          sets: 3,
+          reps: '6',
+          libraryItemId: item[0].id,
+          videoUrl: 'https://videos.example/override',
+        })
+        .expect(201);
+
+      expect(exercise.video.url).toBe('https://videos.example/override');
+    });
+
+    it('keeps a one-off out of the library when asked', async () => {
+      await http
+        .post(`${API}/days/${libraryDayId}/exercises`)
+        .set(asTrainer())
+        .send({ name: 'تمرين لمرة واحدة', sets: 1, reps: '1', saveToLibrary: false })
+        .expect(201);
+
+      const { body } = await http
+        .get(`${API}/exercise-library`)
+        .query({ q: 'تمرين لمرة واحدة' })
+        .set(asTrainer())
+        .expect(200);
+
+      expect(body).toHaveLength(0);
+    });
+
+    it('404s on a library entry belonging to someone else', () =>
+      http
+        .post(`${API}/days/${libraryDayId}/exercises`)
+        .set(asTrainer())
+        .send({
+          name: 'تمرين',
+          sets: 1,
+          reps: '1',
+          libraryItemId: '00000000-0000-4000-8000-000000000000',
+        })
+        .expect(404));
+
+    it('refuses a rename that collides with another entry', async () => {
+      const { body: created } = await http
+        .post(`${API}/exercise-library`)
+        .set(asTrainer())
+        .send({ name: 'ضغط كتف' })
+        .expect(201);
+
+      await http
+        .patch(`${API}/exercise-library/${created.id}`)
+        .set(asTrainer())
+        .send({ name: 'سحب ارضي' })
+        .expect(409);
+    });
+
+    it('edits the library without touching plans already written', async () => {
+      const { body: list } = await http
+        .get(`${API}/exercise-library`)
+        .query({ q: 'عقلة' })
+        .set(asTrainer())
+        .expect(200);
+
+      await http
+        .patch(`${API}/exercise-library/${list[0].id}`)
+        .set(asTrainer())
+        .send({ name: 'عقلة واسعة', muscleGroup: 'BACK', videoUrl: '' })
+        .expect(200);
+
+      const { body: program } = await http
+        .get(`${API}/programs/${programId}`)
+        .set(asTrainer())
+        .expect(200);
+
+      const day = program.days.find((d: { id: string }) => d.id === libraryDayId);
+      const picked = day.exercises.find((e: { reps: string }) => e.reps === 'AMRAP');
+
+      // The exercise kept the name and the video it was saved with: the
+      // library describes how the trainer works, not what anyone was asked
+      // to do.
+      expect(picked.name).toBe('عقلة');
+      expect(picked.video.url).toBe('https://videos.example/pullup');
+    });
+
+    it('deleting an entry leaves the exercises that used it intact', async () => {
+      const { body: list } = await http
+        .get(`${API}/exercise-library`)
+        .query({ q: 'عقلة واسعة' })
+        .set(asTrainer())
+        .expect(200);
+
+      expect(list[0].usageCount).toBe(2);
+
+      await http.delete(`${API}/exercise-library/${list[0].id}`).set(asTrainer()).expect(204);
+
+      const { body: program } = await http
+        .get(`${API}/programs/${programId}`)
+        .set(asTrainer())
+        .expect(200);
+
+      const day = program.days.find((d: { id: string }) => d.id === libraryDayId);
+      expect(day.exercises.some((e: { name: string }) => e.name === 'عقلة')).toBe(true);
+    });
+
+    it('is private to the trainer', async () => {
+      const email = uniqueEmail('rival');
+      const rival = await prisma.trainer.create({
+        data: {
+          name: 'مدرب منافس',
+          email,
+          passwordHash: await bcrypt.hash(TRAINER_PASSWORD, 10),
+        },
+      });
+
+      try {
+        const { body: login } = await http
+          .post(`${API}/auth/login`)
+          .send({ email, password: TRAINER_PASSWORD })
+          .expect(200);
+
+        const { body } = await http
+          .get(`${API}/exercise-library`)
+          .set({ Authorization: `Bearer ${login.accessToken}` })
+          .expect(200);
+
+        expect(body).toEqual([]);
+      } finally {
+        await prisma.trainer.delete({ where: { id: rival.id } }).catch(() => undefined);
+      }
+    });
+
+    it('is closed to clients', () =>
+      http.get(`${API}/exercise-library`).set(asClient()).expect(403));
   });
 
   describe('role and ownership enforcement', () => {

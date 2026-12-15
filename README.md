@@ -212,6 +212,9 @@ The tables below are a summary; `/api/docs` is the authoritative reference.
 |---|---|---|---|
 | POST | `/auth/login` | — | `{ email, password }` → `{ accessToken, role, user }` |
 | GET | `/auth/me` | any | Restores a session on page reload |
+| PATCH | `/auth/password` | any | Change your own password |
+| GET | `/auth/invite/:token` | — | Public (F12). Who the invite is for, without spending it |
+| POST | `/auth/accept-invite` | — | Public (F12). `{ token, password }` → a signed-in session |
 
 ### Clients
 | Method | Route | Role |
@@ -220,6 +223,13 @@ The tables below are a summary; `/api/docs` is the authoritative reference.
 | POST | `/clients` | trainer |
 | GET | `/clients/:id` | trainer |
 | PATCH | `/clients/:id` | trainer |
+| PATCH | `/clients/:id/password` | trainer |
+| PATCH | `/clients/:id/archive` | trainer |
+| POST | `/clients/:id/invite` | trainer |
+
+`POST /clients/:id/invite` reissues the one-time activation link (F12). It is a
+409 once the client has set a password — resetting an active client's password
+is what `PATCH /clients/:id/password` is for.
 
 `GET /clients/:id` returns the profile plus the active program, the active
 nutrition plan and the latest daily log in one query — the trainer's detail view
@@ -231,6 +241,8 @@ without a request waterfall.
 | GET / POST | `/clients/:id/programs` | trainer |
 | GET | `/programs/:id` | trainer, owning client |
 | PATCH / DELETE | `/programs/:id` | trainer |
+| PATCH | `/programs/:id/status` | trainer |
+| POST | `/programs/:id/save-as-template` | trainer |
 | POST | `/programs/:id/days` | trainer |
 | PATCH / DELETE | `/days/:id` | trainer |
 | POST | `/days/:id/exercises` | trainer |
@@ -238,6 +250,39 @@ without a request waterfall.
 | GET | `/programs/active` | client |
 | POST | `/exercises/:id/logs` | client |
 | DELETE | `/exercises/logs/:logId` | trainer, owning client |
+
+`PATCH /programs/:id/status` is the F10 publish switch: a programme is `DRAFT`
+until it flips to `PUBLISHED`, and `GET /programs/active` only ever returns a
+published one. Publishing an empty programme is a 400.
+
+`POST /days/:id/exercises` also accepts `libraryItemId` and `saveToLibrary`
+(default `true`) — see the exercise library below.
+
+### Templates
+| Method | Route | Role |
+|---|---|---|
+| GET / POST | `/templates` | trainer |
+| GET / PUT / DELETE | `/templates/:id` | trainer |
+
+Applying a template **copies** it into a programme rather than linking, so
+editing either one never disturbs the other.
+
+### Exercise library
+| Method | Route | Role |
+|---|---|---|
+| GET | `/exercise-library?q=&muscleGroup=` | trainer |
+| POST | `/exercise-library` | trainer |
+| PATCH / DELETE | `/exercise-library/:id` | trainer |
+
+Each trainer's private catalogue (F11). It fills itself: every exercise written
+into a programme is filed under its normalised name, so the next programme
+autocompletes it. `q` is matched against that normalised form, so Arabic
+diacritics, tatweel and alef variants make no difference; at most 20 rows come
+back, most-used first.
+
+Nothing here is a constraint on a programme. An exercise keeps its own name,
+sets and video, so editing a library entry never rewrites a plan already
+written, and deleting one only clears the back-reference.
 
 ### Nutrition
 | Method | Route | Role |
@@ -353,7 +398,8 @@ mirroring is structural rather than a stack of overrides.
 | Roster, add client | Today's workout, log each exercise |
 | Client profile — 5 tabs | Nutrition plan with macro split |
 | Program builder (days → exercises) | Daily log (full-day form) |
-| Nutrition plan editor | Weekly progress |
+| Workout templates · exercise library | Weekly progress |
+| Nutrition plan editor | |
 | Weekly summary · daily-log history | |
 
 **Design.** The Trainmee identity (ترين مي), from
@@ -389,13 +435,21 @@ cannot read a CSS variable — SVG `stroke` and `fill` attributes — take their
 values from `apps/web/src/lib/palette.ts`, which mirrors that stylesheet and
 has to be edited alongside it.
 
-**Two behaviours worth knowing before you change them:**
+**Three behaviours worth knowing before you change them:**
 
 1. **The daily-log form loads the date before it renders.** `POST /daily-logs`
    replaces the whole day, so the form fetches `GET /daily-logs/me/:date` first,
    prefills every field, and always submits all of them. A partial submit would
    silently null out whatever the client entered earlier.
-2. **The client picks their workout day.** `WorkoutDay` carries a label and an
+2. **The exercise-name field is a combobox, not an input.**
+   `ExerciseNameCombobox` backs all three places a trainer types an exercise
+   name — the program builder, the template editor and the modal form — with
+   their library. One component, because the keyboard and ARIA wiring is the
+   part that is easy to get subtly wrong and three copies would drift. While
+   the suggestion list is open it owns the arrow keys, `Enter` and the first
+   `Escape`; the template editor's own row navigation gets them back as soon as
+   the list closes.
+3. **The client picks their workout day.** `WorkoutDay` carries a label and an
    order but no weekday, so the backend cannot say which day is "today". The app
    remembers the last day logged (in `localStorage`, per program) and opens on
    the next one in the cycle — a suggestion the client can always override.
@@ -478,3 +532,10 @@ unambiguous:
 6. **NestJS 11, not 10.** NestJS 10's dependency tree carries open advisories,
    including an injection advisory in `@nestjs/core`. `npm audit` reports zero
    vulnerabilities on the current tree.
+7. **Templates are their own tables**, not `WorkoutProgram` rows flagged
+   `isTemplate = true` as v0.5 §F10 describes. Every F10 acceptance criterion
+   is reachable with our shape at the cost of one endpoint and one nullable
+   column. The spec's shape would instead leave `WorkoutProgram` carrying
+   nullable columns that exist only to host templates — after which every
+   programme query has to remember `isTemplate = false`, and the one that
+   forgets is the bug that shows a template inside a client's app.

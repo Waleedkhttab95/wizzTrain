@@ -1,6 +1,11 @@
 'use client';
 
-import type { InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from 'react';
+import type {
+  InputHTMLAttributes,
+  ReactNode,
+  SelectHTMLAttributes,
+  TextareaHTMLAttributes,
+} from 'react';
 import { useId } from 'react';
 import { cn } from './cn';
 
@@ -84,6 +89,34 @@ export function TextArea({ label, hint, error, className, ...rest }: AreaProps) 
         aria-invalid={error ? true : undefined}
         className={cn(CONTROL, 'min-h-[88px] resize-y', error ? 'border-bad' : 'border-line', className)}
       />
+    </Shell>
+  );
+}
+
+interface SelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement>, 'id'> {
+  label: string;
+  hint?: string;
+  error?: string;
+  children: ReactNode;
+}
+
+/**
+ * A native `<select>` in the same shell as the text fields. Native on purpose:
+ * on a phone it opens the system picker, which is both faster to operate and
+ * already localised.
+ */
+export function Select({ label, hint, error, className, children, ...rest }: SelectProps) {
+  const id = useId();
+  return (
+    <Shell label={label} hint={hint} error={error} htmlFor={id}>
+      <select
+        {...rest}
+        id={id}
+        aria-invalid={error ? true : undefined}
+        className={cn(CONTROL, 'cursor-pointer', error ? 'border-bad' : 'border-line', className)}
+      >
+        {children}
+      </select>
     </Shell>
   );
 }

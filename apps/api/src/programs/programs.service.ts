@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { Role } from '@wizzapp/shared';
 import type {
   AuthenticatedUser,
   ProgramStatus,
@@ -13,6 +14,7 @@ import type {
   WorkoutProgramView,
 } from '@wizzapp/shared';
 import { ClientAccessService } from '../clients/client-access.service';
+import { ExerciseLibraryService } from '../exercise-library/exercise-library.service';
 import { CreateExerciseItemDto } from './dto/create-exercise-item.dto';
 import { CreateExerciseLogDto } from './dto/create-exercise-log.dto';
 import { CreateProgramDto } from './dto/create-program.dto';
@@ -34,6 +36,7 @@ export class ProgramsService {
     private readonly access: ClientAccessService,
     private readonly videos: VideoStorageService,
     private readonly templates: TemplatesService,
+    private readonly library: ExerciseLibraryService,
   ) {}
 
   /** Bound once so every mapper call resolves upload filenames the same way. */
@@ -253,16 +256,47 @@ export class ProgramsService {
   ): Promise<ExerciseView> {
     await this.assertDayAccess(user, dayId);
     const orderIndex = dto.orderIndex ?? (await this.programs.nextExerciseOrderIndex(dayId));
+    const libraryItem = await this.resolveLibraryItem(user, dto);
+
     const row = await this.programs.createExercise(dayId, {
       name: dto.name,
       sets: dto.sets,
       reps: dto.reps,
       restInterval: dto.restInterval ?? null,
       notes: dto.notes ?? null,
-      videoUrl: dto.videoUrl ?? null,
+      // Picking from the library saves pasting the demonstration link again —
+      // but anything the trainer typed here wins over what the entry holds.
+      videoUrl: dto.videoUrl ?? libraryItem?.videoUrl ?? null,
+      libraryItemId: libraryItem?.id ?? null,
       orderIndex,
     });
     return this.withVideo(row);
+  }
+
+  /**
+   * v0.5 F11. Picking from the library links the entry; typing a new name
+   * files it away so the next programme can autocomplete it. Either way the
+   * exercise keeps its own copy of every detail, so editing or deleting a
+   * library entry later never rewrites a plan a client is following.
+   */
+  private async resolveLibraryItem(
+    user: AuthenticatedUser,
+    dto: CreateExerciseItemDto,
+  ): Promise<{ id: string; videoUrl: string | null } | null> {
+    // The route is trainer-only, so `user.id` is the library's owner. Checked
+    // rather than assumed: filing an exercise under a client's id would mean a
+    // foreign key error at the worst possible moment.
+    if (user.role !== Role.Trainer) {
+      return null;
+    }
+
+    if (dto.libraryItemId) {
+      return this.library.getOwnedOrThrow(user.id, dto.libraryItemId);
+    }
+    if (dto.saveToLibrary === false) {
+      return null;
+    }
+    return this.library.ensure(user.id, dto.name);
   }
 
   async updateExercise(

@@ -311,3 +311,58 @@ export interface ApiErrorResponse {
   timestamp: string;
   path: string;
 }
+
+// ── Exercise library (v0.5 F11) ─────────────────────────────────────────
+
+/**
+ * Coarse muscle grouping, used to filter the library. Deliberately short:
+ * a trainer picking from a dropdown mid-build wants eight choices, not forty.
+ * `OTHER` is the default so an exercise saved in passing never forces a
+ * decision the trainer has not made yet.
+ */
+export type MuscleGroup =
+  | 'CHEST'
+  | 'BACK'
+  | 'SHOULDERS'
+  | 'ARMS'
+  | 'LEGS'
+  | 'GLUTES'
+  | 'CORE'
+  | 'CARDIO'
+  | 'FULL_BODY'
+  | 'OTHER';
+
+/** Display order for pickers — not alphabetical, but push → pull → legs → rest. */
+export const MUSCLE_GROUPS: readonly MuscleGroup[] = [
+  'CHEST',
+  'BACK',
+  'SHOULDERS',
+  'ARMS',
+  'LEGS',
+  'GLUTES',
+  'CORE',
+  'CARDIO',
+  'FULL_BODY',
+  'OTHER',
+];
+
+/** One entry in a trainer's private exercise library. */
+export interface ExerciseLibraryItemView {
+  id: string;
+  name: string;
+  muscleGroup: MuscleGroup;
+  /** Free text: "بار", "دمبل", "كيبل", "وزن الجسم"… */
+  equipment: string | null;
+  /** A demonstration link that new exercises inherit when none is given. */
+  videoUrl: string | null;
+  notes: string | null;
+  /** How many exercises across all this trainer's programmes point at it. */
+  usageCount: number;
+  updatedAt: string;
+}
+
+/**
+ * The search endpoint never returns more than this. An autocomplete list is
+ * read, not scrolled — past twenty rows the trainer should type another letter.
+ */
+export const EXERCISE_LIBRARY_SEARCH_LIMIT = 20;

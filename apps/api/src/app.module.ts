@@ -12,6 +12,7 @@ import { appConfig } from './config/app.config';
 import { authConfig } from './config/auth.config';
 import { validationSchema } from './config/validation.schema';
 import { DailyLogsModule } from './daily-logs/daily-logs.module';
+import { ExerciseLibraryModule } from './exercise-library/exercise-library.module';
 import { HealthModule } from './health/health.module';
 import { NutritionModule } from './nutrition/nutrition.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -39,6 +40,7 @@ import { TemplatesModule } from './templates/templates.module';
     AuthModule,
     ClientsModule,
     ProgramsModule,
+    ExerciseLibraryModule,
     NutritionModule,
     DailyLogsModule,
     SummaryModule,

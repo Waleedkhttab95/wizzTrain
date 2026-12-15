@@ -18,6 +18,7 @@ import {
   type Draft,
   type DraftExercise,
 } from './programDraft';
+import { ExerciseNameCombobox } from './ExerciseNameCombobox';
 import { ExerciseVideoField } from './ExerciseVideoField';
 import { ProgramStatusBadge } from './ProgramStatusBadge';
 import { TemplatePicker } from './TemplatePicker';
@@ -323,13 +324,18 @@ export function ProgramBuilderScreen({
                   onKeyDown={(event) => onRowKeyDown(event, day.key, index)}
                   className="flex flex-wrap items-center gap-2.5 rounded-[12px] bg-bg p-3"
                 >
-                  <input
-                    data-role="exercise-name"
+                  <ExerciseNameCombobox
                     value={exercise.name}
-                    onChange={(e) => setExercise(day.key, exercise.key, 'name', e.target.value)}
+                    onChange={(next) => setExercise(day.key, exercise.key, 'name', next)}
+                    // No id is threaded through the draft: the API files an
+                    // exercise under its normalised name anyway, so picking
+                    // from the list and typing the same name link to the very
+                    // same entry.
+                    onPick={(item) => setExercise(day.key, exercise.key, 'name', item.name)}
                     placeholder="اسم التمرين"
-                    aria-label="اسم التمرين"
-                    className={cn(ROW, 'px-4 text-[14.5px] font-semibold [flex:3_1_160px]')}
+                    inputProps={{ 'data-role': 'exercise-name' }}
+                    wrapperClassName="[flex:3_1_160px]"
+                    className={cn(ROW, 'w-full px-4 text-[14.5px] font-semibold')}
                   />
                   <input
                     type="number"

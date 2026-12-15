@@ -33,6 +33,7 @@ const NAV: NavItem[] = [
   { href: '/trainer/add', label: 'متدرب جديد', dot: palette.success },
   { href: '/trainer/clients', label: 'ملف المتدرب', dot: palette.warn, prefix: true },
   { href: '/trainer/templates', label: 'جداول التمارين', dot: '#1d6b7a', prefix: true },
+  { href: '/trainer/library', label: 'مكتبة التمارين', dot: '#3d7a5a' },
   { href: '/trainer/program', label: 'برنامج التمارين', dot: palette.textMuted },
   { href: '/trainer/nutrition', label: 'خطة التغذية', dot: palette.ink },
   { href: '/trainer/weekly', label: 'الملخص الأسبوعي', dot: '#2f6f8f' },

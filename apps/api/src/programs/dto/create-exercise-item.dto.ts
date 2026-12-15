@@ -1,8 +1,10 @@
 import { Transform, Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsInt,
   IsOptional,
   IsString,
+  IsUUID,
   IsUrl,
   Max,
   MaxLength,
@@ -69,4 +71,23 @@ export class CreateExerciseItemDto {
   @Min(0, { message: 'ترتيب التمرين غير صالح' })
   @Max(1000, { message: 'ترتيب التمرين غير صالح' })
   orderIndex?: number;
+
+  /**
+   * v0.5 F11. The library entry this exercise was picked from. When given and
+   * no `videoUrl` is, the entry's demonstration link is inherited — choosing
+   * from the library is meant to save that second step.
+   */
+  @IsOptional()
+  @IsUUID('4', { message: 'مرجع تمرين المكتبة غير صالح' })
+  libraryItemId?: string;
+
+  /**
+   * v0.5 F11. Defaults to true: an exercise typed by hand is added to the
+   * trainer's library so the next programme can autocomplete it. Send `false`
+   * for a one-off the trainer does not want to see suggested again.
+   */
+  @IsOptional()
+  @Transform(({ value }) => (value === 'false' ? false : value === 'true' ? true : value))
+  @IsBoolean({ message: 'قيمة الحفظ في المكتبة غير صالحة' })
+  saveToLibrary?: boolean;
 }

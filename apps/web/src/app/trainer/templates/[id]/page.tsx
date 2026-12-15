@@ -4,6 +4,7 @@ import type { ProgramTemplateView } from '@wizzapp/shared';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState, type KeyboardEvent } from 'react';
+import { ExerciseNameCombobox } from '@/components/trainer/ExerciseNameCombobox';
 import { ErrorNote, Loading } from '@/components/ui/Feedback';
 import { Num } from '@/components/ui/Num';
 import { PillField, PillTextArea } from '@/components/ui/PillField';
@@ -209,13 +210,22 @@ export default function TemplateEditorPage() {
                 onKeyDown={(event) => onRowKeyDown(event, day.key, index)}
                 className="flex flex-wrap items-center gap-2.5 rounded-[12px] bg-bg p-3"
               >
-                <input
-                  data-role="name"
+                <ExerciseNameCombobox
                   value={exercise.name}
-                  onChange={(e) => setExercise(day.key, exercise.key, 'name', e.target.value)}
+                  onChange={(next) => setExercise(day.key, exercise.key, 'name', next)}
+                  onPick={(item) => {
+                    setExercise(day.key, exercise.key, 'name', item.name);
+                    // Templates are not linked to the library, so the video has
+                    // to be copied here rather than inherited server-side — and
+                    // only when the row has none, never over the trainer's own.
+                    if (item.videoUrl && !exercise.videoUrl) {
+                      setExercise(day.key, exercise.key, 'videoUrl', item.videoUrl);
+                    }
+                  }}
                   placeholder="اسم التمرين"
-                  aria-label="اسم التمرين"
-                  className={cn(ROW, 'px-4 text-[14.5px] font-semibold [flex:3_1_150px]')}
+                  inputProps={{ 'data-role': 'name' }}
+                  wrapperClassName="[flex:3_1_150px]"
+                  className={cn(ROW, 'w-full px-4 text-[14.5px] font-semibold')}
                 />
                 <input
                   type="number"

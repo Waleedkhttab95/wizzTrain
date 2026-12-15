@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ClientsModule } from '../clients/clients.module';
+import { ExerciseLibraryModule } from '../exercise-library/exercise-library.module';
 import { TemplatesModule } from '../templates/templates.module';
 import {
   ClientProgramsController,
@@ -12,7 +13,9 @@ import { ProgramsService } from './programs.service';
 import { VideoStorageService } from './video-storage.service';
 
 @Module({
-  imports: [ClientsModule, TemplatesModule], // ClientAccessService + applying templates
+  // ClientAccessService, applying templates, and the F11 library the builder
+  // writes to as the trainer types.
+  imports: [ClientsModule, TemplatesModule, ExerciseLibraryModule],
   controllers: [
     ClientProgramsController,
     ProgramsController,

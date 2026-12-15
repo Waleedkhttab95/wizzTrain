@@ -188,6 +188,12 @@ one. Never an Arabic word.
 Forward is **leftward**: button arrows point left, and the hover nudge is
 `translateX(-4px)`.
 
+**Counting in Arabic is not `${n} noun`.** The noun agrees with the number:
+singular at one, dual at two, plural from three to ten, singular again from
+eleven. `4 تمرين` reads as a bug to anyone fluent. The exercise library's
+`usageLabel` in `app/trainer/library/page.tsx` is the pattern to copy. Most of
+the app predates this rule — see Known gaps.
+
 ---
 
 ## Components
@@ -210,6 +216,17 @@ Buttons are always full pills.
 
 Outside `Button`, a hand-rolled secondary is
 `bg-accent-pressed text-white hover:bg-brand-ink`.
+
+### Form fields (`components/ui/Field.tsx`)
+
+`Field`, `TextArea` and `Select` share one `Shell` and one `CONTROL` class, so
+a label, a hint, an error and the focus ring look identical across all three.
+`Select` is a native `<select>` on purpose: on a phone it opens the system
+picker, which is faster to operate and already localised.
+
+A field that is really a listbox — the exercise-name combobox — wraps `Field`
+in a `relative` div and hangs the options off `top-full`, so it inherits the
+shell instead of reimplementing it.
 
 ### Progress and meters
 
@@ -309,6 +326,10 @@ Recorded honestly rather than quietly:
   owner, before any accessibility audit.
 - **Placeholder contrast is 3.33:1**, for the reason given above. Mitigated by
   every field having a real label.
+- **Arabic plural agreement is inconsistent.** Twelve call sites still write
+  `<Num>{n}</Num> تمرين` / `أيام` with a fixed noun, so they read wrong at one,
+  two and eleven. The exercise library does it correctly; the rest need a
+  shared helper rather than twelve fixes.
 
 ---
 
