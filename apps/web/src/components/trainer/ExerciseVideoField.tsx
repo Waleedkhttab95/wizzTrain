@@ -1,6 +1,6 @@
 'use client';
 
-import { VIDEO_UPLOAD, type ExerciseVideo } from '@wizzapp/shared';
+import { VIDEO_UPLOAD, type ExerciseItemView, type ExerciseVideo } from '@wizzapp/shared';
 import { useRef, useState } from 'react';
 import { Num } from '@/components/ui/Num';
 import { cn } from '@/components/ui/cn';
@@ -15,8 +15,8 @@ const MAX_MB = Math.round(VIDEO_UPLOAD.maxBytes / (1024 * 1024));
  *
  * Unlike the rest of the builder this does **not** go through the draft: an
  * upload is a real side effect on the server, so it saves immediately and the
- * parent is told to reload. Holding a File in draft state until "حفظ البرنامج"
- * would mean losing it on any navigation.
+ * parent is handed the video the server now holds. Holding a File in draft
+ * state until "حفظ البرنامج" would mean losing it on any navigation.
  */
 export function ExerciseVideoField({
   exerciseId,
@@ -26,7 +26,7 @@ export function ExerciseVideoField({
   /** Null for a row that hasn't been saved yet — video needs an id to attach to. */
   exerciseId: string | null;
   video: ExerciseVideo | null;
-  onChanged: () => void;
+  onChanged: (video: ExerciseVideo | null) => void;
 }) {
   const { notify } = useToast();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -47,10 +47,12 @@ export function ExerciseVideoField({
   async function saveLink() {
     setBusy(true);
     try {
-      await api.patch(`/exercises/${exerciseId}`, { videoUrl: link.trim() });
+      const saved = await api.patch<ExerciseItemView>(`/exercises/${exerciseId}`, {
+        videoUrl: link.trim(),
+      });
       notify(link.trim() ? 'تم حفظ رابط الفيديو' : 'تم حذف الفيديو');
       setOpen(false);
-      onChanged();
+      onChanged(saved.video);
     } catch (caught) {
       notify(
         caught instanceof ApiError ? (caught.fieldMessages[0] ?? caught.message) : 'تعذّر الحفظ',
@@ -73,10 +75,10 @@ export function ExerciseVideoField({
       form.append('video', file);
       // FormData must not carry a JSON content-type, so this bypasses the
       // shared client and sets only the Authorization header.
-      await api.upload(`/exercises/${exerciseId}/video`, form);
+      const saved = await api.upload<ExerciseItemView>(`/exercises/${exerciseId}/video`, form);
       notify('تم رفع الفيديو');
       setOpen(false);
-      onChanged();
+      onChanged(saved.video);
     } catch (caught) {
       notify(caught instanceof ApiError ? caught.message : 'تعذّر رفع الفيديو', 'bad');
     } finally {
@@ -91,7 +93,7 @@ export function ExerciseVideoField({
       await api.del(`/exercises/${exerciseId}/video`);
       setLink('');
       notify('تم حذف الفيديو');
-      onChanged();
+      onChanged(null);
     } catch (caught) {
       notify(caught instanceof ApiError ? caught.message : 'تعذّر الحذف', 'bad');
     } finally {
@@ -108,21 +110,21 @@ export function ExerciseVideoField({
               href={video.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-1.5 rounded-full bg-accent-tint px-3 py-1.5 text-[12.5px] font-semibold text-accent-tint-ink transition-colors hover:bg-accent-tint-2"
+              className="flex min-h-11 items-center gap-1.5 rounded-full bg-accent-tint px-3.5 md:min-h-9 text-[12.5px] font-semibold text-accent-tint-ink transition-colors hover:bg-accent-tint-2"
             >
               <PlayIcon />
               {video.kind === 'upload' ? 'فيديو مرفوع' : 'رابط فيديو'}
             </a>
             <button
               onClick={() => setOpen(true)}
-              className="rounded-full px-2 py-1.5 text-[12.5px] font-semibold text-text-muted transition-colors hover:text-text"
+              className="min-h-11 rounded-full px-3 text-[12.5px] font-semibold text-text-muted transition-colors hover:text-text md:min-h-9"
             >
               تغيير
             </button>
             <button
               onClick={detach}
               disabled={busy}
-              className="rounded-full px-2 py-1.5 text-[12.5px] font-semibold text-text-faint transition-colors hover:text-accent-pressed disabled:opacity-50"
+              className="min-h-11 rounded-full px-3 text-[12.5px] font-semibold text-bad transition-colors hover:bg-bad-ghost md:min-h-9 disabled:opacity-50"
             >
               حذف
             </button>
@@ -130,7 +132,7 @@ export function ExerciseVideoField({
         ) : (
           <button
             onClick={() => setOpen(true)}
-            className="flex items-center gap-1.5 rounded-full border border-dashed border-border-dashed px-3 py-1.5 text-[12.5px] font-semibold text-text-muted transition-colors hover:bg-accent-tint hover:text-accent-pressed"
+            className="flex min-h-11 items-center gap-1.5 rounded-full border border-dashed border-border-dashed px-3.5 md:min-h-9 text-[12.5px] font-semibold text-text-muted transition-colors hover:bg-accent-tint hover:text-accent-pressed"
           >
             <PlayIcon />+ فيديو الشرح
           </button>
@@ -149,7 +151,7 @@ export function ExerciseVideoField({
               onClick={() => setMode(option)}
               aria-pressed={mode === option}
               className={cn(
-                'rounded-full px-3.5 py-1.5 text-[12.5px] font-semibold transition-colors',
+                'min-h-11 rounded-full px-4 text-[12.5px] md:min-h-9 font-semibold transition-colors',
                 mode === option ? 'bg-accent-pressed text-white' : 'text-text-muted hover:text-text',
               )}
             >
@@ -160,7 +162,7 @@ export function ExerciseVideoField({
         <button
           onClick={() => setOpen(false)}
           aria-label="إغلاق"
-          className="grid size-7 place-items-center rounded-full text-text-faint transition-colors hover:bg-surface hover:text-text"
+          className="grid size-11 place-items-center rounded-full text-text-faint transition-colors hover:bg-surface hover:text-text"
         >
           ✕
         </button>
@@ -174,12 +176,12 @@ export function ExerciseVideoField({
             onChange={(e) => setLink(e.target.value)}
             placeholder="https://youtube.com/watch?v=…"
             aria-label="رابط الفيديو"
-            className="h-10 min-w-0 flex-1 rounded-full border border-border bg-input-bg px-3.5 text-start text-[13.5px] transition-colors placeholder:text-placeholder focus:border-accent-pressed focus:outline-none"
+            className="h-11 min-w-0 flex-1 rounded-full border border-border bg-input-bg px-3.5 text-start text-[13.5px] transition-colors placeholder:text-placeholder focus:border-accent-pressed focus:outline-none"
           />
           <button
             onClick={saveLink}
             disabled={busy}
-            className="h-10 shrink-0 rounded-full bg-accent px-4 text-[13.5px] font-bold text-accent-ink transition-colors hover:bg-accent-hover disabled:opacity-50"
+            className="h-11 shrink-0 rounded-full bg-accent-pressed px-5 text-[13.5px] font-bold text-white transition-colors hover:bg-brand-ink disabled:opacity-50"
           >
             {busy ? '…' : 'حفظ'}
           </button>
@@ -195,7 +197,7 @@ export function ExerciseVideoField({
               const file = e.target.files?.[0];
               if (file) void upload(file);
             }}
-            className="text-[12.5px] text-text-muted file:me-3 file:rounded-full file:border-0 file:bg-accent file:px-4 file:py-2 file:text-[13px] file:font-bold file:text-accent-ink hover:file:bg-accent-hover"
+            className="text-[12.5px] text-text-muted file:me-3 file:rounded-full file:border-0 file:h-11 file:bg-accent-pressed file:px-4 file:text-[13px] file:font-bold file:text-white hover:file:bg-brand-ink"
           />
           <p className="text-[11.5px] text-text-faint">
             MP4 أو MOV أو WebM · الحد الأقصى <Num>{MAX_MB}</Num> ميجابايت

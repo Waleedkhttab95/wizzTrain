@@ -9,7 +9,7 @@ import { cn } from '@/components/ui/cn';
 import { api } from '@/lib/api';
 import { todayIso } from '@/lib/format';
 import { useApi } from '@/lib/useApi';
-import { localDateOf, suggestedDay, writeLastDay } from '@/lib/workoutDay';
+import { doneToday, localDateOf, suggestedDay } from '@/lib/workoutDay';
 
 export default function WorkoutPage() {
   const program = useApi<WorkoutProgramView>(
@@ -32,7 +32,6 @@ export default function WorkoutPage() {
 
   function onLogged(updated: ExerciseItemView) {
     if (!program.data || !day) return;
-    writeLastDay(program.data.id, day.id);
     program.set({
       ...program.data,
       days: program.data.days.map((d) =>
@@ -67,10 +66,11 @@ export default function WorkoutPage() {
     );
   }
 
+  const done = doneToday(day);
   const today = todayIso();
-  const done = day.exercises.filter((exercise) =>
-    exercise.logs.some((log) => localDateOf(log.completedAt) === today),
-  ).length;
+  const nextUp = day.exercises.find(
+    (exercise) => !exercise.logs.some((log) => localDateOf(log.completedAt) === today),
+  )?.id;
   const pct = day.exercises.length === 0 ? 0 : (done / day.exercises.length) * 100;
 
   return (
@@ -94,7 +94,7 @@ export default function WorkoutPage() {
                   onClick={() => setDayId(option.id)}
                   aria-pressed={selected}
                   className={cn(
-                    'shrink-0 rounded-full px-4 py-2 text-[13.5px] font-semibold transition-colors',
+                    'min-h-11 shrink-0 rounded-full px-4 text-[13.5px] font-semibold transition-colors',
                     selected
                       ? 'bg-accent-pressed text-white'
                       : 'bg-surface text-text-muted hover:text-text',
@@ -133,6 +133,7 @@ export default function WorkoutPage() {
               key={exercise.id}
               index={index + 1}
               exercise={exercise}
+              primary={exercise.id === nextUp}
               onLogged={onLogged}
             />
           ))}

@@ -11,6 +11,7 @@ import { Num } from '@/components/ui/Num';
 import { GhostPill, PillField, PillTextArea, PrimaryPill } from '@/components/ui/PillField';
 import { useToast } from '@/components/ui/Toast';
 import { ApiError, api } from '@/lib/api';
+import { nameError, phoneError, rangeError } from '@/lib/clientForm';
 import { todayIso } from '@/lib/format';
 
 const STEP_LABELS = ['بيانات أساسية', 'بيانات جسدية', 'الهدف'];
@@ -75,13 +76,11 @@ export default function AddClientPage() {
     const found: Errors = {};
 
     if (target >= 1) {
-      if (form.name.trim().length < 2) found.name = 'الاسم مطلوب';
+      found.name = nameError(form.name);
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
         found.email = 'صيغة البريد الإلكتروني غير صحيحة';
       }
-      if (form.phone.trim() && !/^[+0-9\s()-]{7,20}$/.test(form.phone.trim())) {
-        found.phone = 'رقم الهاتف غير صالح';
-      }
+      found.phone = phoneError(form.phone);
     }
 
     if (target >= 2) {
@@ -195,7 +194,7 @@ export default function AddClientPage() {
       <div>
         <Link
           href="/trainer"
-          className="inline-block pb-2 text-[14px] font-semibold text-text-muted transition-colors hover:text-accent-pressed"
+          className="flex min-h-11 w-fit items-center text-[14px] font-semibold text-text-muted transition-colors hover:text-accent-pressed"
         >
           ← رجوع للمتدربين
         </Link>
@@ -345,24 +344,10 @@ export default function AddClientPage() {
           )}
 
           <PrimaryPill type="submit" disabled={saving}>
-            {saving ? 'جارٍ الإنشاء…' : step === 3 ? 'إنشاء الحساب وإشعار المتدرب' : 'التالي'}
+            {saving ? 'جارٍ الإنشاء…' : step === 3 ? 'إنشاء الحساب ورابط الدعوة' : 'التالي'}
           </PrimaryPill>
         </div>
       </form>
     </div>
   );
-}
-
-/** Shared numeric-range check; returns undefined when the value is fine or blank. */
-function rangeError(
-  raw: string,
-  min: number,
-  max: number,
-  label: string,
-): string | undefined {
-  if (!raw.trim()) return undefined;
-  const value = Number(raw);
-  if (!Number.isFinite(value)) return `${label} يجب أن يكون رقمًا`;
-  if (value < min || value > max) return `${label} يجب أن يكون بين ${min} و ${max}`;
-  return undefined;
 }

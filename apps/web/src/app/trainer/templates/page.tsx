@@ -3,16 +3,17 @@
 import type { ProgramTemplateSummary } from '@wizzapp/shared';
 import Link from 'next/link';
 import { useState } from 'react';
+import { ApplyTemplateDialog } from '@/components/trainer/ApplyTemplateDialog';
 import { EmptyState, ErrorNote, Loading } from '@/components/ui/Feedback';
-import { Num } from '@/components/ui/Num';
 import { useToast } from '@/components/ui/Toast';
 import { ApiError, api } from '@/lib/api';
-import { longDate } from '@/lib/format';
+import { counted, longDate } from '@/lib/format';
 import { useApi } from '@/lib/useApi';
 
 export default function TemplatesPage() {
   const { notify } = useToast();
   const [busy, setBusy] = useState<string | null>(null);
+  const [applying, setApplying] = useState<ProgramTemplateSummary | null>(null);
 
   const templates = useApi<ProgramTemplateSummary[]>(
     (signal) => api.get<ProgramTemplateSummary[]>('/templates', undefined, signal),
@@ -67,7 +68,7 @@ export default function TemplatesPage() {
           action={
             <Link
               href="/trainer/templates/new"
-              className="flex h-[46px] items-center rounded-full bg-accent px-5 font-[family-name:var(--font-display)] text-[16px] font-bold text-accent-ink transition-colors hover:bg-accent-hover"
+              className="flex h-[46px] items-center rounded-full bg-accent-pressed px-5 font-[family-name:var(--font-display)] text-[16px] font-bold text-white transition-colors hover:bg-brand-ink"
             >
               إنشاء أول جدول
             </Link>
@@ -85,7 +86,19 @@ export default function TemplatesPage() {
                   {template.title}
                 </h2>
                 <p className="mt-1 text-[13px] text-text-muted">
-                  <Num>{template.dayCount}</Num> أيام · <Num>{template.exerciseCount}</Num> تمرين
+                  {counted(template.dayCount, {
+                    one: 'يوم واحد',
+                    two: 'يومان',
+                    few: '# أيام',
+                    many: '# يومًا',
+                  })}{' '}
+                  ·{' '}
+                  {counted(template.exerciseCount, {
+                    one: 'تمرين واحد',
+                    two: 'تمرينان',
+                    few: '# تمارين',
+                    many: '# تمرينًا',
+                  })}
                 </p>
               </div>
 
@@ -100,16 +113,22 @@ export default function TemplatesPage() {
               </p>
 
               <div className="mt-auto flex flex-wrap gap-2 pt-1">
+                <button
+                  onClick={() => setApplying(template)}
+                  className="h-11 rounded-full bg-accent-pressed px-4 text-[13.5px] font-bold text-white transition-colors hover:bg-brand-ink"
+                >
+                  تطبيق على متدرب
+                </button>
                 <Link
                   href={`/trainer/templates/${template.id}`}
-                  className="flex h-10 items-center rounded-full bg-accent-pressed px-4 text-[13.5px] font-bold text-white transition-colors hover:bg-brand-ink"
+                  className="flex h-11 items-center rounded-full border border-border px-4 text-[13.5px] font-semibold transition-colors hover:bg-surface-alt"
                 >
                   تعديل
                 </Link>
                 <button
                   onClick={() => remove(template)}
                   disabled={busy === template.id}
-                  className="h-10 rounded-full border border-bad/40 px-4 text-[13.5px] font-semibold text-bad transition-colors hover:bg-bad-ghost disabled:opacity-50"
+                  className="h-11 rounded-full border border-bad/40 px-4 text-[13.5px] font-semibold text-bad transition-colors hover:bg-bad-ghost disabled:opacity-50"
                 >
                   حذف
                 </button>
@@ -117,6 +136,10 @@ export default function TemplatesPage() {
             </li>
           ))}
         </ul>
+      )}
+
+      {applying && (
+        <ApplyTemplateDialog template={applying} onClose={() => setApplying(null)} />
       )}
     </div>
   );

@@ -1,43 +1,47 @@
 import type { WorkoutProgramView } from '@wizzapp/shared';
+import { todayIso } from './format';
+
+type Day = WorkoutProgramView['days'][number];
 
 /**
  * Which training day to show "today".
  *
  * The backend deliberately gives a WorkoutDay no date — just a label and an
- * order — so this is the app's decision, not a lookup. We remember the day the
- * client last logged against and suggest the next one in the cycle; they can
- * always pick a different one.
+ * order — so this is the app's decision, not a lookup. It is read off the
+ * exercise logs themselves, which puts it right on every device and lets it
+ * tell a session under way from one finished on an earlier day:
+ *
+ * - something logged today → that day, however much of it is left;
+ * - otherwise → the day after the one trained most recently.
+ *
+ * The client can always pick a different one.
  */
-const KEY = 'wizzapp.lastDay';
-
-export function readLastDay(programId: string): string | null {
-  try {
-    const raw = window.localStorage.getItem(KEY);
-    return raw ? ((JSON.parse(raw) as Record<string, string>)[programId] ?? null) : null;
-  } catch {
-    return null;
-  }
-}
-
-export function writeLastDay(programId: string, dayId: string): void {
-  try {
-    const raw = window.localStorage.getItem(KEY);
-    const map = raw ? (JSON.parse(raw) as Record<string, string>) : {};
-    map[programId] = dayId;
-    window.localStorage.setItem(KEY, JSON.stringify(map));
-  } catch {
-    /* the suggestion is a convenience — losing it costs nothing */
-  }
-}
-
-/** The day after the one last completed, or the first day for a fresh start. */
-export function suggestedDay(program: WorkoutProgramView): WorkoutProgramView['days'][number] | null {
+export function suggestedDay(program: WorkoutProgramView, today = todayIso()): Day | null {
   const days = program.days;
   if (days.length === 0) return null;
 
-  const last = readLastDay(program.id);
-  const index = days.findIndex((day) => day.id === last);
-  return index >= 0 ? days[(index + 1) % days.length] : days[0];
+  let last = -1;
+  let lastAt = '';
+  days.forEach((day, index) => {
+    for (const exercise of day.exercises) {
+      for (const log of exercise.logs) {
+        if (log.completedAt > lastAt) {
+          lastAt = log.completedAt;
+          last = index;
+        }
+      }
+    }
+  });
+
+  if (last < 0) return days[0];
+  return localDateOf(lastAt) === today ? days[last] : days[(last + 1) % days.length];
+}
+
+/** How many of the day's exercises have been logged today. */
+export function doneToday(day: Day, today = todayIso()): number {
+  return day.exercises.filter((exercise) =>
+    exercise.logs.some((log) => localDateOf(log.completedAt) === today),
+  ).length;
 }
 
 /** Local calendar date of a log timestamp, for "did this happen today?". */

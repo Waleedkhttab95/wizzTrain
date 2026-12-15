@@ -18,7 +18,7 @@ export function ClientCard({ client }: { client: ClientSummary }) {
     >
       <div className="flex w-full items-center gap-3">
         <div
-          className="grid size-[54px] flex-none place-items-center rounded-full text-[17px] font-bold text-text"
+          className="grid size-[54px] flex-none place-items-center rounded-full text-[17px] font-bold text-white"
           style={{ background: avatarColor(client.id) }}
         >
           {initials(client.name)}

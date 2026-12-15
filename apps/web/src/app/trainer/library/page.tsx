@@ -17,24 +17,25 @@ import { useToast } from '@/components/ui/Toast';
 import { cn } from '@/components/ui/cn';
 import { ApiError, api } from '@/lib/api';
 import { MUSCLE_GROUP_LABELS, searchLibrary } from '@/lib/exerciseLibrary';
+import { counted } from '@/lib/format';
 
 /** `null` means "add a new one"; an item means "edit this one". */
 type Editing = ExerciseLibraryItemView | null;
 
 /**
- * Arabic counts the noun by the number: singular for one, dual for two, plural
- * for three to ten, and singular again from eleven. "4 تمرين" is wrong in a way
- * a trainer notices immediately.
+ * `counted` carries the agreement rule — see `lib/format.ts`. This site only
+ * names the copy: `في` governs the genitive, so the dual is `تمرينين`, and a
+ * library can outgrow a hundred entries, which is why `other` is spelled out.
  */
 function usageLabel(count: number) {
-  if (count === 0) return <>ما استُخدم بعد</>;
-  if (count === 1) return <>في تمرين واحد</>;
-  if (count === 2) return <>في تمرينين</>;
-  return (
-    <>
-      في <Num>{count}</Num> {count <= 10 ? 'تمارين' : 'تمرين'}
-    </>
-  );
+  return counted(count, {
+    zero: 'ما استُخدم بعد',
+    one: 'في تمرين واحد',
+    two: 'في تمرينين',
+    few: 'في # تمارين',
+    many: 'في # تمرينًا',
+    other: 'في # تمرين',
+  });
 }
 
 export default function ExerciseLibraryPage() {
@@ -157,7 +158,7 @@ export default function ExerciseLibraryPage() {
               : 'أضف تمرينًا الآن، أو ابنِ برنامجًا — كل تمرين تكتبه ينحفظ هنا تلقائيًا.'
           }
           action={
-            <Button variant="accent" onClick={() => open(null)}>
+            <Button variant="solid" onClick={() => open(null)}>
               إضافة تمرين
             </Button>
           }
@@ -245,6 +246,7 @@ function LibraryItemDialog({
   const { notify } = useToast();
 
   const [name, setName] = useState('');
+  const [nameError, setNameError] = useState<string>();
   const [group, setGroup] = useState<MuscleGroup>('OTHER');
   const [equipment, setEquipment] = useState('');
   const [videoUrl, setVideoUrl] = useState('');
@@ -257,6 +259,7 @@ function LibraryItemDialog({
   if (key !== loadedFor) {
     setLoadedFor(key);
     setName(item?.name ?? '');
+    setNameError(undefined);
     setGroup(item?.muscleGroup ?? 'OTHER');
     setEquipment(item?.equipment ?? '');
     setVideoUrl(item?.videoUrl ?? '');
@@ -265,6 +268,10 @@ function LibraryItemDialog({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (name.trim().length < 2) {
+      setNameError('اسم التمرين مطلوب');
+      return;
+    }
     setSaving(true);
 
     // Empty strings rather than undefined: this is how the trainer clears a
@@ -315,7 +322,7 @@ function LibraryItemDialog({
         </>
       }
     >
-      <form onSubmit={submit} className="flex flex-col gap-4">
+      <form onSubmit={submit} noValidate className="flex flex-col gap-4">
         <Field
           label="اسم التمرين"
           placeholder="بنش برس"
@@ -325,7 +332,11 @@ function LibraryItemDialog({
               : undefined
           }
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          error={nameError}
+          onChange={(e) => {
+            setName(e.target.value);
+            setNameError(undefined);
+          }}
           required
         />
         <div className="grid gap-4 sm:grid-cols-2">

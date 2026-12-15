@@ -49,7 +49,7 @@ export const FIELDS: FieldSpec[] = [
 
 export const NOTE_CHIPS = ['نمت متأخر', 'التمرين كان ثقيل', 'أكلت خارج البيت', 'كل شي تمام'];
 
-/** Sensible starting values when there is nothing to carry over. */
+/** Where the stepper starts when there is no history to start from. */
 const FALLBACK: Record<Exclude<FieldKey, 'note'>, number> = {
   weight: 80,
   kcal: 2000,
@@ -69,10 +69,10 @@ export function hintFor(spec: FieldSpec, plan: NutritionPlanView | null): string
 
   const targets: Partial<Record<FieldKey, string>> = {
     kcal: `الهدف ${plan.dailyCalories.toLocaleString('en-US')}`,
-    protein: `الهدف ${plan.proteinG} g`,
-    carb: `الهدف ${plan.carbsG} g`,
-    fat: `الهدف ${plan.fatG} g`,
-    fiber: plan.fiberMinG ? `حد أدنى ${plan.fiberMinG} g` : '',
+    protein: `الهدف ${plan.proteinG} جم`,
+    carb: `الهدف ${plan.carbsG} جم`,
+    fat: `الهدف ${plan.fatG} جم`,
+    fiber: plan.fiberMinG ? `حد أدنى ${plan.fiberMinG} جم` : '',
     water: plan.waterMinL ? `حد أدنى ${plan.waterMinL} لتر` : '',
     steps: plan.stepsMin ? `حد أدنى ${plan.stepsMin.toLocaleString('en-US')}` : '',
   };
@@ -83,30 +83,74 @@ export function hintFor(spec: FieldSpec, plan: NutritionPlanView | null): string
 export type Values = Partial<Record<FieldKey, number>>;
 
 /**
- * Seeds the wizard. A field the client already filled in for this date wins;
- * otherwise it carries over their previous entry so the steppers start near
- * the right number rather than at an arbitrary default.
+ * What the client has already recorded for this date, and nothing else.
+ *
+ * An earlier day's numbers and the stock defaults are never put in as values:
+ * whatever is in here gets sent, so a client tapping straight through would
+ * report a day that never happened. Those numbers are offered instead — see
+ * `previousValue` and `nudge`.
  */
-export function seedValues(existing: DailyLogView | null, previous: DailyLogView | null): Values {
+export function seedValues(existing: DailyLogView | null): Values {
   const values: Values = {};
 
   for (const spec of FIELDS) {
     if (spec.field === null) continue;
-
-    const fromToday = existing?.[spec.field];
-    if (typeof fromToday === 'number') {
-      values[spec.key] = fromToday;
-      continue;
-    }
-
-    const fromPrevious = previous?.[spec.field];
-    values[spec.key] =
-      typeof fromPrevious === 'number'
-        ? fromPrevious
-        : FALLBACK[spec.key as Exclude<FieldKey, 'note'>];
+    const stored = existing?.[spec.field];
+    if (typeof stored === 'number') values[spec.key] = stored;
   }
 
   return values;
+}
+
+/** The client's last reading for this field, to offer rather than assume. */
+export function previousValue(spec: FieldSpec, previous: DailyLogView | null): number | null {
+  if (!previous || spec.field === null) return null;
+  const value = previous[spec.field];
+  return typeof value === 'number' ? value : null;
+}
+
+/**
+ * A stepper press. On an empty field it works from the last reading; with no
+ * history it lands on a plausible starting figure, which the client can see
+ * and correct before moving on.
+ */
+export function nudge(
+  spec: FieldSpec,
+  current: number | undefined,
+  delta: number,
+  previous: DailyLogView | null,
+): number {
+  if (current !== undefined) return adjust(spec, current, delta);
+  const last = previousValue(spec, previous);
+  if (last !== null) return adjust(spec, last, delta);
+  return FALLBACK[spec.key as Exclude<FieldKey, 'note'>];
+}
+
+/**
+ * Reads a typed figure: Arabic or Western digits, either decimal mark, and
+ * grouping commas in whole-number fields. Null when it is not a number.
+ */
+export function parseEntry(spec: FieldSpec, raw: string): number | null {
+  const western = raw
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/٫/g, '.')
+    .replace(/[\s٬]/g, '')
+    .replace(/[,،]/g, spec.decimals === 0 ? '' : '.');
+
+  if (!/^\d+\.?\d*$/.test(western)) return null;
+  return Number(Number(western).toFixed(spec.decimals));
+}
+
+/** Why a figure can't be accepted, or null when it is fine. */
+export function rangeProblem(spec: FieldSpec, value: number): string | null {
+  if (value >= spec.min && value <= spec.max) return null;
+  return `اكتب رقمًا بين ${spec.min.toLocaleString('en-US')} و ${spec.max.toLocaleString('en-US')}`;
+}
+
+/** Whether a request body carries anything beyond the date itself. */
+export function isEmptyPayload(body: Record<string, unknown>): boolean {
+  return Object.keys(body).every((key) => key === 'logDate');
 }
 
 /** Rounds to the field's precision and clamps to its range. */
@@ -129,16 +173,8 @@ export function formatValue(spec: FieldSpec, value: number): string {
   });
 }
 
-/** "آخر تسجيل: 95.4" under the stepper, or empty when there is no history. */
-export function compareLine(spec: FieldSpec, previous: DailyLogView | null): string {
-  if (!previous || spec.field === null) return '';
-  const value = previous[spec.field];
-  if (typeof value !== 'number') return '';
-  return `آخر تسجيل: ${formatValue(spec, value)}`;
-}
-
 /**
- * The request body. Only fields the client actually visited are sent — and
+ * The request body. Only fields the client actually filled in are sent — and
  * because the API replaces the whole day, anything skipped this time but
  * present on the stored record is carried through so it isn't wiped.
  */

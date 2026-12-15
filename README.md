@@ -135,7 +135,8 @@ If port 3000 is taken, move the web app and tell the API about the new origin �
 it rejects any origin it was not given:
 
 ```bash
-WEB_PORT=3001 npm run dev:web     # then add http://localhost:3001 to CORS_ORIGINS
+WEB_PORT=3001 npm run dev:web     # then, in .env: add http://localhost:3001 to CORS_ORIGINS
+                                  # and set WEB_BASE_URL to it, or invite links go to port 3000
 ```
 
 ---
@@ -165,6 +166,14 @@ roster colours by, so the dashboard is not a wall of one status:
 All three clients use their email above with `SEED_DEMO_PASSWORD`. The API
 routes you to the trainer console or the client app based on the role in the
 JWT — same login screen for both.
+
+**A trainer who forgot their password.** Clients get a new one from their
+trainer, but nobody in the app can reset the trainer, and the platform sends no
+email. Whoever runs the server does it, with the same `DATABASE_URL` as the API:
+
+```bash
+npm run trainer:password -- trainer@wizzapp.local     # asks for the new password
+```
 
 The seed is idempotent. Re-running it updates the trainer and rebuilds each
 demo client from scratch rather than stacking a second program onto the same
@@ -450,9 +459,13 @@ has to be edited alongside it.
    `Escape`; the template editor's own row navigation gets them back as soon as
    the list closes.
 3. **The client picks their workout day.** `WorkoutDay` carries a label and an
-   order but no weekday, so the backend cannot say which day is "today". The app
-   remembers the last day logged (in `localStorage`, per program) and opens on
-   the next one in the cycle — a suggestion the client can always override.
+   order but no weekday, so the backend cannot say which day is "today".
+   `lib/workoutDay.ts` reads it off the exercise logs instead: something logged
+   today opens that day however much of it is left, otherwise it opens the one
+   after whatever was trained most recently. Reading the logs rather than
+   `localStorage` is what makes the suggestion survive a second device, and
+   what lets it tell a session still under way from one finished yesterday. It
+   is a suggestion either way — the client can always pick another day.
 
 **Auth.** The API issues Bearer tokens and the web app is a static client, so the
 token lives in `localStorage` and every request carries it. A 401 from anywhere

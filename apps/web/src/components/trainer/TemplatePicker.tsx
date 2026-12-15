@@ -4,12 +4,11 @@ import type { ProgramTemplateSummary } from '@wizzapp/shared';
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import { ErrorNote, Loading } from '@/components/ui/Feedback';
-import { Num } from '@/components/ui/Num';
 import { PillField } from '@/components/ui/PillField';
 import { cn } from '@/components/ui/cn';
 import { useToast } from '@/components/ui/Toast';
 import { ApiError, api } from '@/lib/api';
-import { todayIso } from '@/lib/format';
+import { counted, todayIso } from '@/lib/format';
 import { useApi } from '@/lib/useApi';
 
 /**
@@ -49,6 +48,10 @@ export function TemplatePicker({
       setError('عنوان البرنامج مطلوب');
       return;
     }
+    if (!startDate) {
+      setError('تاريخ البداية مطلوب');
+      return;
+    }
     if (mode === 'template' && !selected) {
       setError('اختر جدولًا أو ابدأ من الصفر');
       return;
@@ -77,7 +80,7 @@ export function TemplatePicker({
   }
 
   return (
-    <form onSubmit={create} className="flex flex-col gap-5">
+    <form onSubmit={create} noValidate className="flex flex-col gap-5">
       <div role="group" aria-label="طريقة البدء" className="flex gap-1 self-start rounded-full bg-surface-alt p-1">
         {(
           [
@@ -91,7 +94,7 @@ export function TemplatePicker({
             onClick={() => setMode(option.value)}
             aria-pressed={mode === option.value}
             className={cn(
-              'rounded-full px-5 py-2.5 text-[14px] font-semibold transition-colors',
+              'min-h-11 rounded-full px-5 text-[14px] font-semibold transition-colors',
               mode === option.value ? 'bg-accent-pressed text-white' : 'text-text-muted hover:text-text',
             )}
           >
@@ -112,7 +115,7 @@ export function TemplatePicker({
             </p>
             <Link
               href="/trainer/templates/new"
-              className="rounded-full bg-accent-pressed px-5 py-2.5 text-[14px] font-bold text-white transition-colors hover:bg-brand-ink"
+              className="flex min-h-11 items-center rounded-full bg-accent-pressed px-5 text-[14px] font-bold text-white transition-colors hover:bg-brand-ink"
             >
               إنشاء جدول
             </Link>
@@ -148,7 +151,19 @@ export function TemplatePicker({
                       {template.title}
                     </span>
                     <span className="text-[13px] text-text-muted">
-                      <Num>{template.dayCount}</Num> أيام · <Num>{template.exerciseCount}</Num> تمرين
+                      {counted(template.dayCount, {
+                        one: 'يوم واحد',
+                        two: 'يومان',
+                        few: '# أيام',
+                        many: '# يومًا',
+                      })}{' '}
+                      ·{' '}
+                      {counted(template.exerciseCount, {
+                        one: 'تمرين واحد',
+                        two: 'تمرينان',
+                        few: '# تمارين',
+                        many: '# تمرينًا',
+                      })}
                     </span>
                     {template.notes && (
                       <span className="line-clamp-2 text-[12.5px] text-text-faint">

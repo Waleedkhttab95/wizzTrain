@@ -112,6 +112,11 @@ export class ClientsService {
     await this.clients.update(id, { passwordHash: await this.passwords.hash(password) });
   }
 
+  /**
+   * Corrects a client's details. An absent field is left alone; an explicit
+   * null clears it, which is why `startDate` can't go straight to `new Date`
+   * (that would file them as having started in 1970).
+   */
   async update(trainerId: string, id: string, dto: UpdateClientDto): Promise<ClientProfile> {
     await this.getOwnedOrThrow(id, trainerId);
 
@@ -119,7 +124,9 @@ export class ClientsService {
       ...(dto.name !== undefined && { name: dto.name }),
       ...(dto.heightCm !== undefined && { heightCm: dto.heightCm }),
       ...(dto.age !== undefined && { age: dto.age }),
-      ...(dto.startDate !== undefined && { startDate: new Date(dto.startDate) }),
+      ...(dto.startDate !== undefined && {
+        startDate: dto.startDate ? new Date(dto.startDate) : null,
+      }),
       ...(dto.phone !== undefined && { phone: dto.phone }),
       ...(dto.startWeightKg !== undefined && { startWeightKg: dto.startWeightKg }),
       ...(dto.goalWeightKg !== undefined && { goalWeightKg: dto.goalWeightKg }),

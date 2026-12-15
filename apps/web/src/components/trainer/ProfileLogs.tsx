@@ -45,7 +45,7 @@ export function ProfileLogs({ clientId }: { clientId: string }) {
               onClick={() => setDays(range.days)}
               aria-pressed={on}
               className={cn(
-                'rounded-full px-4 py-2 text-[13.5px] font-semibold transition-colors duration-150',
+                'min-h-11 rounded-full px-4 text-[13.5px] font-semibold transition-colors duration-150',
                 on ? 'bg-accent-pressed text-white' : 'text-text-muted hover:text-text',
               )}
             >

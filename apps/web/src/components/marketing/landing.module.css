@@ -189,21 +189,6 @@
   gap: 8px;
 }
 
-/* The quiet half of the nav pair. */
-.navLink {
-  font-size: 15px;
-  font-weight: 500;
-  color: var(--tm-ink);
-  padding: 10px 16px;
-  min-height: 44px;
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-}
-.navLink:hover {
-  color: var(--tm-navy);
-}
-
 /* Header CTA: still an outline, so it does not compete with the hero's lime
    primary — the one lime button per screen. */
 .btnHeader {
@@ -1664,29 +1649,11 @@
   justify-content: center;
 }
 
-.btnGhost {
-  color: var(--tm-ink);
-  background: var(--tm-white);
-  border: 1.5px solid var(--tm-ink);
-}
-.btnGhost:hover {
-  color: var(--tm-ink);
-}
-
-.btnFullLime {
-  color: var(--tm-navy);
-  background: var(--tm-lime);
-}
-.btnFullLime:hover {
-  color: var(--tm-navy);
-}
-
-.btnFullNavy {
-  color: var(--tm-white);
-  background: var(--tm-navy);
-}
-.btnFullNavy:hover {
-  color: var(--tm-white);
+/* A plan nobody can buy yet: a label the size of a button, not a button. */
+.btnSoon {
+  color: inherit;
+  border: 1.5px dashed currentColor;
+  opacity: 0.75;
 }
 
 /* ═══ FAQ ══════════════════════════════════════════════════════════════ */
@@ -2118,6 +2085,16 @@
 }
 
 @media (max-width: 760px) {
+  /* Finger-sized links; the row height replaces the gap between them. */
+  .footerNav {
+    gap: 0;
+  }
+  .footerNav a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
   .nav {
     display: none;
   }

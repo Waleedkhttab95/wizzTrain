@@ -54,9 +54,9 @@ export function ErrorNote({ message, onRetry }: { message: string; onRetry?: () 
       {onRetry && (
         <button
           onClick={onRetry}
-          className="micro rounded-lg border border-bad/40 px-3 py-1.5 text-bad transition-colors hover:bg-bad/10"
+          className="min-h-11 rounded-full border border-bad/40 px-4 text-[13.5px] font-semibold text-bad transition-colors hover:bg-bad/10"
         >
-          RETRY
+          إعادة المحاولة
         </button>
       )}
     </div>

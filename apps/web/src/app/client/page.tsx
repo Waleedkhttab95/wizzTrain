@@ -11,10 +11,11 @@ import { useMemo, useState } from 'react';
 import { ErrorNote, Loading } from '@/components/ui/Feedback';
 import { Num } from '@/components/ui/Num';
 import { ApiError, api } from '@/lib/api';
-import { addDaysIso, decimal, initials, longDate, num, todayIso } from '@/lib/format';
+import { addDaysIso, counted, decimal, initials, longDate, num, todayIso } from '@/lib/format';
 import { computeStreak, logFor } from '@/lib/streak';
 import { useApi } from '@/lib/useApi';
-import { suggestedDay } from '@/lib/workoutDay';
+import { movedTowardGoal } from '@/lib/weightProgress';
+import { doneToday, suggestedDay } from '@/lib/workoutDay';
 import { palette } from '@/lib/palette';
 import { AccountMenu } from '@/components/client/AccountMenu';
 
@@ -49,6 +50,7 @@ export default function HomePage() {
 
   const streak = useMemo(() => computeStreak(logs.data ?? [], today), [logs.data, today]);
   const day = useMemo(() => (program.data ? suggestedDay(program.data) : null), [program.data]);
+  const doneCount = day ? doneToday(day) : 0;
 
   const yesterday = addDaysIso(today, -1);
   const yesterdayLog = logFor(logs.data ?? [], yesterday);
@@ -60,6 +62,12 @@ export default function HomePage() {
   const latestWeight = weighIns[0]?.weightKg ?? null;
   const weightDelta =
     weighIns.length >= 2 ? (weighIns[0].weightKg as number) - (weighIns[1].weightKg as number) : null;
+
+  const weightGood = movedTowardGoal(
+    weighIns[1]?.weightKg ?? null,
+    latestWeight,
+    me.data?.goalWeightKg ?? null,
+  );
 
   if (me.loading || logs.loading) return <Loading />;
   if (me.error) return <div className="p-5"><ErrorNote message={me.error.message} onRetry={me.reload} /></div>;
@@ -89,10 +97,16 @@ export default function HomePage() {
               سجّلت اليوم، يعطيك العافية
             </p>
             <p className="text-[13.5px] text-good-ink">
-              <Num>{streak.length}</Num> أيام متتابعة بدون انقطاع
+              {counted(streak.length, {
+                one: 'يوم واحد متتابع',
+                two: 'يومان متتابعان',
+                few: '# أيام متتابعة',
+                many: '# يومًا متتابعًا',
+              })}{' '}
+              بدون انقطاع
             </p>
           </div>
-          <Link href="/client/log" className="p-1.5 text-[13.5px] font-bold text-good-strong">
+          <Link href="/client/log" className="flex min-h-11 items-center px-3 text-[13.5px] font-bold text-accent-pressed">
             تعديل
           </Link>
         </div>
@@ -125,7 +139,12 @@ export default function HomePage() {
               تمرين اليوم
             </span>
             <span className="text-[13px] text-text-muted">
-              <Num>{day.exercises.length}</Num> تمارين
+              {counted(day.exercises.length, {
+                one: 'تمرين واحد',
+                two: 'تمرينان',
+                few: '# تمارين',
+                many: '# تمرينًا',
+              })}
             </span>
           </div>
           <h2 className="font-[family-name:var(--font-display)] text-[26px] leading-[1.2] font-bold">
@@ -145,7 +164,11 @@ export default function HomePage() {
             href="/client/workout"
             className="grid h-[54px] place-items-center rounded-full bg-accent-pressed font-[family-name:var(--font-display)] text-[19px] font-bold text-white transition-colors hover:bg-brand-ink"
           >
-            ابدأ التمرين
+            {doneCount === 0
+              ? 'ابدأ التمرين'
+              : doneCount < (day?.exercises.length ?? 0)
+                ? 'كمّل التمرين'
+                : 'خلّصت تمرين اليوم ✓'}
           </Link>
         </section>
         ) : (
@@ -167,7 +190,7 @@ export default function HomePage() {
             // Only the figure goes inside the isolate. Pulling "كجم" in with
             // it puts the unit on the wrong side of the number.
             <p
-              className={`text-[13px] font-bold ${weightDelta <= 0 ? 'text-good-strong' : 'text-warn'}`}
+              className={`text-[13px] font-bold ${weightGood === null ? 'text-text-muted' : weightGood ? 'text-good-strong' : 'text-warn'}`}
             >
               <Num>{`${weightDelta > 0 ? '+' : ''}${decimal(weightDelta)}`}</Num> كجم
             </p>

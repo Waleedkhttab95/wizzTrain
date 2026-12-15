@@ -6,11 +6,12 @@ import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState, type KeyboardEvent } from 'react';
 import { ExerciseNameCombobox } from '@/components/trainer/ExerciseNameCombobox';
 import { ErrorNote, Loading } from '@/components/ui/Feedback';
-import { Num } from '@/components/ui/Num';
 import { PillField, PillTextArea } from '@/components/ui/PillField';
 import { cn } from '@/components/ui/cn';
 import { useToast } from '@/components/ui/Toast';
 import { ApiError, api } from '@/lib/api';
+import { counted } from '@/lib/format';
+import { useUnsavedGuard } from '@/lib/useUnsavedGuard';
 import {
   emptyDay,
   emptyExercise,
@@ -34,6 +35,9 @@ export default function TemplateEditorPage() {
   const isNew = id === 'new';
 
   const [draft, setDraft] = useState<TemplateDraft>(() => toDraft(null));
+  // What is on the server, as the request body it would take to write it.
+  const [saved, setSaved] = useState(() => JSON.stringify(toPayload(draft)));
+  const dirty = JSON.stringify(toPayload(draft)) !== saved;
   const [loading, setLoading] = useState(!isNew);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -46,7 +50,7 @@ export default function TemplateEditorPage() {
     api
       .get<ProgramTemplateView>(`/templates/${id}`, undefined, controller.signal)
       .then((template) => {
-        if (!controller.signal.aborted) setDraft(toDraft(template));
+        if (!controller.signal.aborted) load(template);
       })
       .catch((caught: unknown) => {
         if (!controller.signal.aborted) {
@@ -59,6 +63,15 @@ export default function TemplateEditorPage() {
 
     return () => controller.abort();
   }, [id, isNew]);
+
+  useUnsavedGuard(dirty);
+
+  /** Show what the server holds, and measure further edits against it. */
+  function load(template: ProgramTemplateView) {
+    const next = toDraft(template);
+    setDraft(next);
+    setSaved(JSON.stringify(toPayload(next)));
+  }
 
   // Focus after commit, so a row added with Enter actually receives the caret.
   useEffect(() => {
@@ -111,13 +124,13 @@ export default function TemplateEditorPage() {
     setError(null);
     try {
       const body = toPayload(draft);
-      const saved = isNew
+      const stored = isNew
         ? await api.post<ProgramTemplateView>('/templates', body)
         : await api.put<ProgramTemplateView>(`/templates/${id}`, body);
 
       notify(isNew ? 'تم إنشاء الجدول' : 'تم حفظ الجدول');
-      router.push(`/trainer/templates/${saved.id}`);
-      setDraft(toDraft(saved));
+      load(stored);
+      router.push(`/trainer/templates/${stored.id}`);
     } catch (caught) {
       const message =
         caught instanceof ApiError ? (caught.fieldMessages[0] ?? caught.message) : 'تعذّر الحفظ';
@@ -135,7 +148,7 @@ export default function TemplateEditorPage() {
       <div>
         <Link
           href="/trainer/templates"
-          className="inline-block pb-2 text-[14px] font-semibold text-text-muted transition-colors hover:text-accent-pressed"
+          className="flex min-h-11 w-fit items-center text-[14px] font-semibold text-text-muted transition-colors hover:text-accent-pressed"
         >
           ← رجوع للجداول
         </Link>
@@ -143,6 +156,12 @@ export default function TemplateEditorPage() {
           <h1 className="font-[family-name:var(--font-display)] text-[36px] font-bold">
             {isNew ? 'جدول جديد' : draft.title || 'تعديل الجدول'}
           </h1>
+          <div className="flex flex-wrap items-center gap-3">
+          {dirty && (
+            <span className="rounded-full bg-accent-tint px-3 py-1.5 text-[12.5px] font-semibold text-accent-tint-ink">
+              تغييرات غير محفوظة
+            </span>
+          )}
           <button
             onClick={save}
             disabled={saving}
@@ -150,9 +169,22 @@ export default function TemplateEditorPage() {
           >
             {saving ? 'جارٍ الحفظ…' : 'حفظ الجدول'}
           </button>
+          </div>
         </div>
         <p className="mt-1.5 text-[13.5px] text-text-muted">
-          <Num>{draft.days.length}</Num> أيام · <Num>{exerciseCount(draft)}</Num> تمرين
+          {counted(draft.days.length, {
+            one: 'يوم واحد',
+            two: 'يومان',
+            few: '# أيام',
+            many: '# يومًا',
+          })}{' '}
+          ·{' '}
+          {counted(exerciseCount(draft), {
+            one: 'تمرين واحد',
+            two: 'تمرينان',
+            few: '# تمارين',
+            many: '# تمرينًا',
+          })}
         </p>
       </div>
 
@@ -192,11 +224,16 @@ export default function TemplateEditorPage() {
               )}
             />
             <span className="text-[13px] font-semibold text-text-muted">
-              <Num>{day.exercises.filter((e) => e.name.trim()).length}</Num> تمارين
+              {counted(day.exercises.filter((e) => e.name.trim()).length, {
+                one: 'تمرين واحد',
+                two: 'تمرينان',
+                few: '# تمارين',
+                many: '# تمرينًا',
+              })}
             </span>
             <button
               onClick={() => setDraft((c) => ({ ...c, days: c.days.filter((d) => d.key !== day.key) }))}
-              className="rounded-full border border-border px-4 py-[9px] text-[13.5px] font-semibold text-accent-pressed transition-colors hover:bg-accent-tint"
+              className="h-11 rounded-full border border-bad/40 px-4 text-[13.5px] font-semibold text-bad transition-colors hover:bg-bad-ghost"
             >
               حذف اليوم
             </button>
@@ -275,7 +312,7 @@ export default function TemplateEditorPage() {
                   }
                   title="حذف التمرين"
                   aria-label={`حذف ${exercise.name || 'التمرين'}`}
-                  className="grid size-10 flex-none place-items-center rounded-full bg-surface-alt text-[18px] text-accent-pressed transition-colors hover:bg-accent-tint-2"
+                  className="grid size-11 flex-none place-items-center rounded-full bg-surface-alt text-[18px] text-accent-pressed transition-colors hover:bg-bad-ghost hover:text-bad"
                 >
                   ×
                 </button>

@@ -1,14 +1,19 @@
 'use client';
 
-import { ApiRoutes, type ClientProfile, type WorkoutProgramView } from '@wizzapp/shared';
+import {
+  ApiRoutes,
+  type ClientProfile,
+  type ExerciseVideo,
+  type WorkoutProgramView,
+} from '@wizzapp/shared';
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { ErrorNote } from '@/components/ui/Feedback';
-import { Num } from '@/components/ui/Num';
 import { PillField } from '@/components/ui/PillField';
 import { useToast } from '@/components/ui/Toast';
 import { cn } from '@/components/ui/cn';
 import { ApiError, api } from '@/lib/api';
-import { todayIso } from '@/lib/format';
+import { counted, todayIso } from '@/lib/format';
+import { useUnsavedGuard } from '@/lib/useUnsavedGuard';
 import {
   emptyDay,
   emptyExercise,
@@ -20,6 +25,7 @@ import {
 } from './programDraft';
 import { ExerciseNameCombobox } from './ExerciseNameCombobox';
 import { ExerciseVideoField } from './ExerciseVideoField';
+import { SaveAsTemplateDialog } from './SaveAsTemplateDialog';
 import { ProgramStatusBadge } from './ProgramStatusBadge';
 import { TemplatePicker } from './TemplatePicker';
 import { saveProgram } from './programSave';
@@ -42,6 +48,7 @@ export function ProgramBuilderScreen({
   const [draft, setDraft] = useState<Draft>(() => seed(program));
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [templating, setTemplating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
   /** Row to focus once React has committed it — set when Enter adds a row. */
@@ -87,21 +94,46 @@ export function ProgramBuilderScreen({
     }
   }
 
-  /** The video the server currently holds for a saved exercise. */
-  const videoFor = (exerciseId: string | null) =>
-    exerciseId
-      ? (program?.days
-          .flatMap((d) => d.exercises)
-          .find((e) => e.id === exerciseId)?.video ?? null)
-      : null;
+  /** A draft nobody has trained on can go without taking any history with it. */
+  const discardable =
+    program?.status === 'DRAFT' &&
+    program.days.every((day) => day.exercises.every((exercise) => exercise.logs.length === 0));
 
-  // Warn before losing edits to a browser navigation.
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
+  async function discard() {
+    if (!window.confirm('حذف هذه المسودة نهائيًا؟ لو كان للمتدرب برنامج منشور يرجع هو الظاهر هنا.')) {
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      await api.del(ApiRoutes.programs.byId(program!.id));
+      notify('تم حذف المسودة');
+      onSaved();
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : 'تعذّر حذف المسودة');
+      setSaving(false);
+    }
+  }
+
+  /**
+   * Videos changed since the programme was loaded. They save on their own, so
+   * the result is kept here: reloading the client to pick one up would remount
+   * this screen and throw away every other edit still in the draft.
+   */
+  const [videos, setVideos] = useState<Record<string, ExerciseVideo | null>>({});
+
+  /** The video the server currently holds for a saved exercise. */
+  const videoFor = (exerciseId: string | null) => {
+    if (!exerciseId) return null;
+    if (exerciseId in videos) return videos[exerciseId];
+    return (
+      program?.days.flatMap((d) => d.exercises).find((e) => e.id === exerciseId)?.video ?? null
+    );
+  };
+
+  // With no programme yet the template picker is on screen instead, and the
+  // placeholder draft behind it is not the trainer's work.
+  useUnsavedGuard(program !== null && dirty);
 
   const mutateDay = useCallback(
     (dayKey: string, change: (day: Draft['days'][number]) => Draft['days'][number]) => {
@@ -204,14 +236,16 @@ export function ProgramBuilderScreen({
               تغييرات غير محفوظة
             </span>
           )}
-          {!published && blocker && (
+          {blocker && (!published || dirty) && (
             <span className="text-[12.5px] text-text-muted">{blocker}</span>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             onClick={() => setStatus(published ? 'DRAFT' : 'PUBLISHED')}
-            disabled={publishing || saving || (!published && blocker !== null)}
+            // Changing the status reloads the programme, so it waits for a save in
+            // either direction.
+            disabled={publishing || saving || dirty || (!published && blocker !== null)}
             className={cn(
               'flex h-[50px] items-center rounded-full px-[22px] font-[family-name:var(--font-display)] text-[16px] font-bold transition-colors',
               'disabled:cursor-not-allowed disabled:opacity-45',
@@ -285,10 +319,27 @@ export function ProgramBuilderScreen({
                   }
                 }}
                 aria-label={`ترتيب ${day.name} — استخدم الأسهم للتحريك`}
-                className="cursor-grab px-1 text-[18px] tracking-[2px] text-placeholder active:cursor-grabbing"
+                className="hidden size-11 cursor-grab place-items-center rounded-full text-[18px] tracking-[2px] text-text-faint transition-colors hover:bg-surface-alt active:cursor-grabbing md:grid"
               >
                 ⋮⋮
               </button>
+              {/* Dragging needs a mouse, so a phone gets arrows instead. */}
+              <div className="flex gap-1 md:hidden">
+                {(['up', 'down'] as const).map((direction) => {
+                  const to = dayIndex + (direction === 'up' ? -1 : 1);
+                  return (
+                    <button
+                      key={direction}
+                      onClick={() => moveDay(dayIndex, to)}
+                      disabled={to < 0 || to >= draft.days.length}
+                      aria-label={`${direction === 'up' ? 'تقديم' : 'تأخير'} ${day.name || 'اليوم'}`}
+                      className="grid size-11 place-items-center rounded-full bg-surface-alt text-[17px] transition-colors disabled:opacity-40"
+                    >
+                      {direction === 'up' ? '↑' : '↓'}
+                    </button>
+                  );
+                })}
+              </div>
 
               <input
                 value={day.name}
@@ -303,14 +354,19 @@ export function ProgramBuilderScreen({
               />
 
               <span className="text-[13px] font-semibold text-text-muted">
-                <Num>{filled}</Num> تمارين
+                {counted(filled, {
+                  one: 'تمرين واحد',
+                  two: 'تمرينان',
+                  few: '# تمارين',
+                  many: '# تمرينًا',
+                })}
               </span>
 
               <button
                 onClick={() =>
                   setDraft((c) => ({ ...c, days: c.days.filter((d) => d.key !== day.key) }))
                 }
-                className="rounded-full border border-border px-4 py-[9px] text-[13.5px] font-semibold text-accent-pressed transition-colors hover:bg-accent-tint"
+                className="h-11 rounded-full border border-bad/40 px-4 text-[13.5px] font-semibold text-bad transition-colors hover:bg-bad-ghost"
               >
                 حذف اليوم
               </button>
@@ -377,7 +433,7 @@ export function ProgramBuilderScreen({
                     }
                     title="حذف التمرين"
                     aria-label={`حذف ${exercise.name || 'التمرين'}`}
-                    className="grid size-10 flex-none place-items-center rounded-full bg-surface-alt text-[18px] text-accent-pressed transition-colors hover:bg-accent-tint-2"
+                    className="grid size-11 flex-none place-items-center rounded-full bg-surface-alt text-[18px] text-accent-pressed transition-colors hover:bg-bad-ghost hover:text-bad"
                   >
                     ×
                   </button>
@@ -388,7 +444,10 @@ export function ProgramBuilderScreen({
                     <ExerciseVideoField
                       exerciseId={exercise.id}
                       video={videoFor(exercise.id)}
-                      onChanged={onSaved}
+                      onChanged={(video) => {
+                        const { id } = exercise;
+                        if (id) setVideos((current) => ({ ...current, [id]: video }));
+                      }}
                     />
                   </div>
                 </div>
@@ -411,6 +470,34 @@ export function ProgramBuilderScreen({
       >
         + إضافة يوم تمرين
       </button>
+
+      <div className="flex flex-wrap items-center gap-2.5 border-t border-line pt-5">
+        <button
+          onClick={() => setTemplating(true)}
+          disabled={dirty || saving || !hasExercise}
+          className="h-11 rounded-full border border-border px-5 text-[14px] font-semibold transition-colors hover:bg-surface-alt disabled:cursor-not-allowed disabled:opacity-45"
+        >
+          احفظه كجدول جاهز
+        </button>
+        {discardable && (
+          <button
+            onClick={discard}
+            disabled={saving || publishing}
+            className="h-11 rounded-full border border-bad/40 px-5 text-[14px] font-semibold text-bad transition-colors hover:bg-bad-ghost disabled:opacity-45"
+          >
+            حذف المسودة
+          </button>
+        )}
+        {(dirty || !hasExercise) && (
+          <span className="text-[12.5px] text-text-muted">
+            {dirty ? 'احفظ التغييرات قبل حفظه كجدول جاهز' : 'أضف تمرينًا قبل حفظه كجدول جاهز'}
+          </span>
+        )}
+      </div>
+
+      {templating && (
+        <SaveAsTemplateDialog program={program} onClose={() => setTemplating(false)} />
+      )}
     </div>
   );
 }

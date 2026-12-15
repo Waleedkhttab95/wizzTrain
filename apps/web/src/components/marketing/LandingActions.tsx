@@ -35,8 +35,8 @@ export function AuthLink({
 }
 
 /**
- * Nav pair: a quiet sign-in text link beside the header's outline button. The
- * outline is deliberate — the hero below carries the page's one lime primary,
+ * One button. There is no self-service sign-up, so a "start free" beside it
+ * would only be a second door to the same sign-in form. The outline is deliberate — the hero below carries the page's one lime primary,
  * and a second filled button on the top bar would compete with it.
  */
 export function NavActions() {
@@ -51,13 +51,8 @@ export function NavActions() {
   }
 
   return (
-    <>
-      <Link href="/login" className={styles.navLink}>
-        تسجيل دخول
-      </Link>
-      <Link href="/login" className={`${styles.btn} ${styles.btnHeader}`}>
-        ابدأ مجانًا
-      </Link>
-    </>
+    <Link href="/login" className={`${styles.btn} ${styles.btnHeader}`}>
+      تسجيل دخول
+    </Link>
   );
 }

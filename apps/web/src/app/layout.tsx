@@ -12,7 +12,14 @@ import './globals.css';
  * through to Tajawal — the single stack the brand book specifies.
  *
  * Weight 300 is reserved for the wordmark, which ships as an image, so it is
- * not loaded. The previous identity's Brando Arabic and IBM Plex are gone
+ * not loaded.
+ *
+ * Urbanist must not get the fallback face Next generates (Arial under another
+ * name). Arial covers Arabic, so sitting ahead of Tajawal in the chain it set
+ * every Arabic word in the app. `adjustFontFallback: false` is the documented
+ * switch, but Turbopack ignores it and only an explicit `fallback` stops it.
+ *
+ * The previous identity's Brando Arabic and IBM Plex are gone
  * with it; the .otf files stay in src/fonts untouched, unloaded.
  */
 const tajawal = Tajawal({
@@ -27,6 +34,8 @@ const urbanist = Urbanist({
   weight: ['400', '600', '700', '800'],
   variable: '--font-urbanist',
   display: 'swap',
+  adjustFontFallback: false,
+  fallback: ['Tajawal'],
 });
 
 export const metadata: Metadata = {

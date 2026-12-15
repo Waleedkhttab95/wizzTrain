@@ -1,10 +1,15 @@
 'use client';
 
 import { useEffect, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 /**
  * A dialog anchored to the bottom on phones and centred on desktop — the
  * trainer adds clients and exercises from both.
+ *
+ * Rendered into `body`. Both shells give their content its own stacking
+ * context, so a dialog left in place sits *under* the phone tab bar and the
+ * sidebar whatever its z-index — the tab bar was covering the save button.
  */
 export function Modal({
   open,
@@ -43,7 +48,7 @@ export function Modal({
 
   if (!open) return null;
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
       role="dialog"
@@ -59,12 +64,12 @@ export function Modal({
         ref={panelRef}
         className="rise relative flex max-h-[92dvh] w-full flex-col overflow-hidden border border-line bg-surface sm:max-w-lg sm:rounded-[12px] rounded-t-[18px]"
       >
-        <div className="flex items-center justify-between gap-3 border-b border-line-soft px-5 py-4">
+        <div className="flex items-center justify-between gap-3 border-b border-line-soft px-5 py-2.5">
           <h2 className="text-[16px] font-bold">{title}</h2>
           <button
             onClick={onClose}
             aria-label="إغلاق"
-            className="grid size-8 place-items-center rounded-lg text-faint transition-colors hover:bg-surface-alt hover:text-text"
+            className="-me-2 grid size-11 place-items-center rounded-full text-faint transition-colors hover:bg-surface-alt hover:text-text"
           >
             <svg viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M5 5l10 10M15 5L5 15" strokeLinecap="round" />
@@ -80,6 +85,7 @@ export function Modal({
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

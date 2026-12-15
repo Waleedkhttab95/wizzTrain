@@ -79,8 +79,8 @@ export function HaveGoal({ have, goal, unit }: { have: number | null; goal: numb
   // Both sides go through the same formatter, so a four-digit goal doesn't
   // appear without the separator its "have" already has.
   return (
-    <Num className="text-[12.5px] text-text-muted">
-      {`${decimal(have)} / ${decimal(goal)} ${unit}`.trim()}
-    </Num>
+    <span className="text-[12.5px] text-text-muted">
+      <Num>{`${decimal(have)} / ${decimal(goal)}`}</Num> {unit}
+    </span>
   );
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import { ApiRoutes } from '@wizzapp/shared';
+import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Brand } from '@/components/shell/Brand';
@@ -106,8 +107,14 @@ export default function InvitePage() {
           <div className="flex flex-col gap-4 rounded-[24px] border border-line-soft bg-surface p-6 text-center shadow-[0_22px_40px_-26px_rgba(11,16,51,.45)]">
             <ErrorNote message={lookupError} />
             <p className="text-[13.5px] leading-relaxed text-text-muted">
-              اطلب من مدربك رابطًا جديدًا.
+              فعّلت حسابك من قبل؟ سجّل دخولك مباشرة.
             </p>
+            <Link
+              href="/login"
+              className="grid h-13 place-items-center rounded-full bg-accent text-[15px] font-bold text-accent-ink transition-colors hover:bg-accent-hover"
+            >
+              تسجيل دخول
+            </Link>
           </div>
         ) : clientName === null ? (
           <div className="grid place-items-center py-10">

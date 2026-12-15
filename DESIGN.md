@@ -145,6 +145,9 @@ Urbanist, and Arabic falls through to Tajawal because Urbanist has no Arabic
 coverage. That is the single stack the brand book specifies — do not split it
 into two families by hand.
 
+Urbanist is given an explicit `fallback`. Without it Next inserts a renamed Arial
+between the two, and Arial has Arabic letters, so Tajawal never gets used.
+
 Both load through `next/font/google` in `app/layout.tsx`. Weight 300 belongs to
 the wordmark, which ships as an image, so it is not loaded.
 
@@ -190,9 +193,29 @@ Forward is **leftward**: button arrows point left, and the hover nudge is
 
 **Counting in Arabic is not `${n} noun`.** The noun agrees with the number:
 singular at one, dual at two, plural from three to ten, singular again from
-eleven. `4 تمرين` reads as a bug to anyone fluent. The exercise library's
-`usageLabel` in `app/trainer/library/page.tsx` is the pattern to copy. Most of
-the app predates this rule — see Known gaps.
+eleven. `4 تمرين` and `1 أيام` both read as a bug to anyone fluent.
+
+`counted` in `lib/format.ts` holds the rule, and no screen writes a fixed noun
+beside a count. A call site names the forms and nothing else; `#` marks where
+the digits belong and becomes a `Num`, so the isolate still wraps the digits
+alone:
+
+```tsx
+{counted(days.length, {
+  one: 'يوم واحد',
+  two: 'يومان',
+  few: '# أيام',
+  many: '# يومًا',
+})}
+```
+
+The copy stays at the call site because the dual moves with its position in
+the sentence: a bare count reads `يومان`, but `من` or `آخر` in front of it
+makes that `يومين`. A form with no `#` renders as plain text, which is what
+the singular and the dual usually want — Arabic says `تمرين واحد`, not
+`1 تمرين`. Zero falls back to the plural (`0 أيام`) unless a caller gives it
+copy of its own, and the optional `other` covers the round hundreds, which take
+the singular without the tanween `many` carries: `100 يوم`, not `100 يومًا`.
 
 ---
 
@@ -204,6 +227,7 @@ Buttons are always full pills.
 **Spacing** — the 4px grid: 4, 8, 12, 16, 24, 32, 48, 64.
 
 **Touch targets** — 44×44 minimum, including the nav links on the landing page.
+Where desktop wants something tighter, write `min-h-11 md:min-h-9`.
 
 ### Buttons (`components/ui/Button.tsx`)
 
@@ -216,6 +240,9 @@ Buttons are always full pills.
 
 Outside `Button`, a hand-rolled secondary is
 `bg-accent-pressed text-white hover:bg-brand-ink`.
+
+Anything that deletes is red: `border-bad/40 text-bad hover:bg-bad-ghost`, or for a
+bare ×, red on hover.
 
 ### Form fields (`components/ui/Field.tsx`)
 
@@ -326,10 +353,6 @@ Recorded honestly rather than quietly:
   owner, before any accessibility audit.
 - **Placeholder contrast is 3.33:1**, for the reason given above. Mitigated by
   every field having a real label.
-- **Arabic plural agreement is inconsistent.** Twelve call sites still write
-  `<Num>{n}</Num> تمرين` / `أيام` with a fixed noun, so they read wrong at one,
-  two and eleven. The exercise library does it correctly; the rest need a
-  shared helper rather than twelve fixes.
 
 ---
 

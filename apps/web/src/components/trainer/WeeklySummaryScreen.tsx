@@ -6,8 +6,9 @@ import { ErrorNote, Loading } from '@/components/ui/Feedback';
 import { Num } from '@/components/ui/Num';
 import { cn } from '@/components/ui/cn';
 import { api } from '@/lib/api';
-import { decimal, isoWeekOf, longDate, num, shiftIsoWeek, todayIso } from '@/lib/format';
+import { counted, decimal, isoWeekOf, longDate, num, shiftIsoWeek, todayIso } from '@/lib/format';
 import { useApi } from '@/lib/useApi';
+import { movedTowardGoal } from '@/lib/weightProgress';
 import { TREND_WEEKS, buildTrend, trendGeometry, trendWeeks } from './weeklyTrend';
 import { palette } from '@/lib/palette';
 
@@ -43,7 +44,7 @@ export function WeeklySummaryScreen({ client }: { client: ClientProfile }) {
   return (
     <div className="flex flex-col gap-[22px]">
       {/* Week switcher. In RTL the arrow glyphs are reversed: → steps back. */}
-      <div className="flex items-center gap-3 self-start rounded-full bg-surface-alt px-3 py-2">
+      <div className="flex max-w-full items-center gap-3 self-start rounded-full bg-surface-alt px-3 py-2">
         <ArrowButton
           onClick={() => setWeek((w) => shiftIsoWeek(w, -1))}
           disabled={atOldest}
@@ -52,7 +53,7 @@ export function WeeklySummaryScreen({ client }: { client: ClientProfile }) {
           &#8594;
         </ArrowButton>
 
-        <div className="min-w-[210px] text-center">
+        <div className="min-w-0 flex-1 text-center sm:min-w-[210px]">
           <p className="font-[family-name:var(--font-display)] text-[19px] font-bold">
             {summary.data ? weekTitle(summary.data.week) : '—'}
           </p>
@@ -85,7 +86,11 @@ export function WeeklySummaryScreen({ client }: { client: ClientProfile }) {
         />
       ) : (
         <>
-          <SummaryCards summary={summary.data} plan={client.activeNutritionPlan} />
+          <SummaryCards
+            summary={summary.data}
+            plan={client.activeNutritionPlan}
+            goalWeightKg={client.goalWeightKg}
+          />
 
           <section className="flex flex-col gap-4 rounded-[16px] bg-surface p-6">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -93,7 +98,13 @@ export function WeeklySummaryScreen({ client }: { client: ClientProfile }) {
                 تطور الوزن
               </h2>
               <p className="text-[13px] text-text-muted">
-                كجم · آخر <Num>{TREND_WEEKS}</Num> أسابيع
+                كجم · آخر{' '}
+                {counted(TREND_WEEKS, {
+                  one: 'أسبوع',
+                  two: 'أسبوعين',
+                  few: '# أسابيع',
+                  many: '# أسبوعًا',
+                })}
               </p>
             </div>
             {trendLogs.loading && !trendLogs.data ? (
@@ -120,12 +131,20 @@ export function WeeklySummaryScreen({ client }: { client: ClientProfile }) {
 function SummaryCards({
   summary,
   plan,
+  goalWeightKg,
 }: {
   summary: WeeklySummaryView;
   plan: ClientProfile['activeNutritionPlan'];
+  goalWeightKg: number | null;
 }) {
   const kcalAverage = summary.nutrition.calories.dailyAverage;
   const kcalGap = kcalAverage !== null && plan ? kcalAverage - plan.dailyCalories : null;
+
+  const trend = summary.weightTrend;
+  const weightGood =
+    trend.length < 2
+      ? null
+      : movedTowardGoal(trend[0].weightKg, trend[trend.length - 1].weightKg, goalWeightKg);
 
   const sleepGap =
     summary.averageSleepHours !== null && summary.previousWeek.averageSleepHours !== null
@@ -149,8 +168,7 @@ function SummaryCards({
             : `${arrow(summary.weightChangeKg)} ${decimal(Math.abs(summary.weightChangeKg))}`
         }
         deltaText="كجم خلال الأسبوع"
-        // Losing weight is the usual goal, so a fall reads as progress.
-        good={summary.weightChangeKg === null ? null : summary.weightChangeKg < 0}
+        good={weightGood}
       />
 
       <Card
@@ -162,6 +180,7 @@ function SummaryCards({
         deltaText={
           kcalGap === null ? 'لا يوجد هدف محدد' : kcalGap < 0 ? 'تحت الهدف' : 'فوق الهدف'
         }
+        sameText="على الهدف تمامًا"
         good={kcalGap === null ? null : kcalGap <= 0}
       />
 
@@ -202,6 +221,7 @@ function Card({
   unit,
   deltaValue,
   deltaText,
+  sameText,
   good,
   tone = 'plain',
 }: {
@@ -212,9 +232,13 @@ function Card({
   deltaValue: string | null;
   /** The Arabic tail, left in the document's own right-to-left flow. */
   deltaText: string;
+  /** What to say when the difference is zero. */
+  sameText?: string;
   good: boolean | null;
   tone?: 'plain' | 'good' | 'accent';
 }) {
+  // "↑ 0" in green reads as an improvement that did not happen.
+  const unchanged = deltaValue !== null && !/[1-9]/.test(deltaValue);
   const bg = { plain: 'bg-surface', good: 'bg-accent-tint', accent: 'bg-accent-tint-2' }[tone];
 
   return (
@@ -227,7 +251,7 @@ function Card({
       <p
         className={cn(
           'text-[13px] font-semibold',
-          good === null ? 'text-text-faint' : good ? 'text-good-strong' : 'text-warn',
+          good === null || unchanged ? 'text-text-faint' : good ? 'text-good-strong' : 'text-warn',
         )}
       >
         {deltaValue === null ? (
@@ -236,6 +260,8 @@ function Card({
           ) : (
             'لا مقارنة'
           )
+        ) : unchanged ? (
+          (sameText ?? 'بدون تغيير')
         ) : (
           <>
             <Num>{deltaValue}</Num> {deltaText}
@@ -337,9 +363,9 @@ function MacroBars({
   // says which macro it is, so every bar shares one hue for magnitude and
   // the green is kept for the single meaning of "target reached".
   const bars = [
-    { label: 'بروتين', have: summary.nutrition.protein.dailyAverage, goal: plan?.proteinG ?? null, unit: 'g' },
-    { label: 'كارب', have: summary.nutrition.carbs.dailyAverage, goal: plan?.carbsG ?? null, unit: 'g' },
-    { label: 'فات', have: summary.nutrition.fat.dailyAverage, goal: plan?.fatG ?? null, unit: 'g' },
+    { label: 'بروتين', have: summary.nutrition.protein.dailyAverage, goal: plan?.proteinG ?? null, unit: 'جم' },
+    { label: 'كارب', have: summary.nutrition.carbs.dailyAverage, goal: plan?.carbsG ?? null, unit: 'جم' },
+    { label: 'فات', have: summary.nutrition.fat.dailyAverage, goal: plan?.fatG ?? null, unit: 'جم' },
     { label: 'ماء', have: summary.nutrition.waterL.dailyAverage, goal: plan?.waterMinL ?? null, unit: 'لتر' },
   ];
 
@@ -361,9 +387,9 @@ function MacroBars({
                 {bar.label}
                 {reached && <span className="text-good"> ✓ تحقّق</span>}
               </span>
-              <Num className="text-text-muted">
-                {bar.have === null ? '—' : decimal(bar.have)} / {bar.goal ?? '—'} {bar.unit}
-              </Num>
+              <span className="text-text-muted">
+                <Num>{`${decimal(bar.have)} / ${decimal(bar.goal)}`}</Num> {bar.unit}
+              </span>
             </div>
             <div className="h-3 overflow-hidden rounded-full bg-surface-alt">
               <div
@@ -411,7 +437,13 @@ function AdherenceCard({ summary }: { summary: WeeklySummaryView }) {
               {`${done}/${days.length}`}
             </Num>
             <span className="text-[15px] font-semibold text-text-muted">
-              من <Num>{days.length}</Num> أيام مجدولة
+              من{' '}
+              {counted(days.length, {
+                one: 'يوم واحد مجدول',
+                two: 'يومين مجدولين',
+                few: '# أيام مجدولة',
+                many: '# يومًا مجدولًا',
+              })}
             </span>
           </div>
 

@@ -5,9 +5,13 @@ import {
   adjust,
   buildPayload,
   clampTo,
-  compareLine,
   formatValue,
   hintFor,
+  isEmptyPayload,
+  nudge,
+  parseEntry,
+  previousValue,
+  rangeProblem,
   seedValues,
   type FieldKey,
 } from './logWizard';
@@ -120,43 +124,64 @@ describe('formatValue', () => {
 });
 
 describe('seedValues', () => {
-  it("carries over the client's previous entry", () => {
-    const values = seedValues(null, log({ weightKg: 95.4, caloriesActual: 2240 }));
-
-    expect(values.weight).toBe(95.4);
-    expect(values.kcal).toBe(2240);
+  it('brings back what is stored for the day being edited', () => {
+    expect(seedValues(log({ weightKg: 94, stepsActual: 0 }))).toEqual({ weight: 94, steps: 0 });
   });
 
-  it('prefers what is already stored for the day being edited', () => {
-    const values = seedValues(log({ weightKg: 94 }), log({ weightKg: 95.4 }));
-
-    expect(values.weight).toBe(94);
+  it('puts in nothing the client did not record', () => {
+    expect(seedValues(null)).toEqual({});
   });
 
-  it('falls back to a sane default when there is no history at all', () => {
-    const values = seedValues(null, null);
+  it('sends nothing when the client taps through without entering a thing', () => {
+    const body = buildPayload('2026-09-11', seedValues(null), '', new Set(), null);
+    expect(isEmptyPayload(body)).toBe(true);
+  });
+});
 
-    expect(values.weight).toBe(80);
-    expect(values.steps).toBe(8000);
+describe('nudge', () => {
+  it('steps from the entered value', () => {
+    expect(nudge(spec('weight'), 94, 0.5, log({ weightKg: 80 }))).toBe(94.5);
   });
 
-  it('falls back per field, not all-or-nothing', () => {
-    // Previous day recorded weight but never touched steps.
-    const values = seedValues(null, log({ weightKg: 95.4 }));
-
-    expect(values.weight).toBe(95.4);
-    expect(values.steps).toBe(8000);
+  it('steps from the last reading when the field is empty', () => {
+    expect(nudge(spec('weight'), undefined, -0.2, log({ weightKg: 95.4 }))).toBe(95.2);
   });
 
-  it('does not seed the note step', () => {
-    expect(seedValues(null, null)).not.toHaveProperty('note');
+  it('lands on a starting figure when there is no history', () => {
+    expect(nudge(spec('kcal'), undefined, 50, null)).toBe(2000);
+    expect(nudge(spec('kcal'), undefined, 50, log({ weightKg: 90 }))).toBe(2000);
+  });
+});
+
+describe('parseEntry', () => {
+  it.each([
+    ['weight', '70.5', 70.5],
+    ['weight', '٧٠٫٥', 70.5],
+    ['weight', '70,5', 70.5],
+    ['weight', '70.', 70],
+    ['weight', '70.46', 70.5],
+    ['kcal', '2,100', 2100],
+    ['steps', '٨٠٠٠', 8000],
+  ] as [FieldKey, string, number][])('%s reads %s as %d', (key, raw, value) => {
+    expect(parseEntry(spec(key), raw)).toBe(value);
+  });
+
+  it.each(['', 'abc', '-5', '1.2.3', '.'])('rejects %j', (raw) => {
+    expect(parseEntry(spec('weight'), raw)).toBeNull();
+  });
+});
+
+describe('rangeProblem', () => {
+  it('names the range instead of quietly changing the number', () => {
+    expect(rangeProblem(spec('weight'), 7)).toBe('اكتب رقمًا بين 30 و 300');
+    expect(rangeProblem(spec('weight'), 70)).toBeNull();
   });
 });
 
 describe('hintFor', () => {
   it('fills the target from the plan', () => {
     expect(hintFor(spec('kcal'), plan)).toBe('الهدف 2,200');
-    expect(hintFor(spec('protein'), plan)).toBe('الهدف 170 g');
+    expect(hintFor(spec('protein'), plan)).toBe('الهدف 170 جم');
   });
 
   it('keeps a fixed hint that does not depend on the plan', () => {
@@ -172,17 +197,11 @@ describe('hintFor', () => {
   });
 });
 
-describe('compareLine', () => {
-  it('shows the previous value for that field', () => {
-    expect(compareLine(spec('weight'), log({ weightKg: 95.4 }))).toBe('آخر تسجيل: 95.4');
-  });
-
-  it('is empty when the previous day left the field blank', () => {
-    expect(compareLine(spec('weight'), log())).toBe('');
-  });
-
-  it('is empty when there is no previous log', () => {
-    expect(compareLine(spec('weight'), null)).toBe('');
+describe('previousValue', () => {
+  it('is the last reading for that field, or null', () => {
+    expect(previousValue(spec('weight'), log({ weightKg: 95.4 }))).toBe(95.4);
+    expect(previousValue(spec('weight'), log())).toBeNull();
+    expect(previousValue(spec('weight'), null)).toBeNull();
   });
 });
 

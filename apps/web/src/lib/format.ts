@@ -1,4 +1,6 @@
+import { Fragment, createElement, type ReactNode } from 'react';
 import { formatWeekId, shiftWeekId } from '@wizzapp/shared';
+import { Num } from '@/components/ui/Num';
 
 /**
  * Display helpers.
@@ -119,4 +121,83 @@ export function initials(name: string): string {
     .slice(0, 2)
     .map((part) => part[0] ?? '')
     .join('');
+}
+
+/**
+ * Arabic agrees a counted noun with its number: singular at one, dual at two,
+ * plural from three to ten, and singular again from eleven. `4 تمرين` and
+ * `1 أيام` both read as bugs to anyone fluent, so no screen writes a fixed
+ * noun beside a count — it names the forms and lets this pick between them.
+ *
+ * Each form is the finished phrase. `#` marks where the digits belong and is
+ * replaced by a `Num`, so the isolate that stops bidi from scrambling the run
+ * wraps the digits alone and never the Arabic word next to them (DESIGN.md,
+ * "Right-to-left"). A form without a `#` renders as plain text, which is what
+ * the singular and the dual usually want: Arabic says `تمرين واحد`, not
+ * `1 تمرين`.
+ *
+ *     counted(n, {
+ *       one: 'تمرين واحد',
+ *       two: 'تمرينان',
+ *       few: '# تمارين',
+ *       many: '# تمرينًا',
+ *     })
+ *
+ * The dual is the form that moves with its position in the sentence: a bare
+ * count reads `يومان`, but after a preposition it is `من يومين`. That is the
+ * caller's call, which is why the copy stays at the call site.
+ */
+export type CountedForms = {
+  /**
+   * Zero falls back to the plural (`0 أيام`, which is correct) — give this
+   * only to say something better, like "nothing yet".
+   */
+  zero?: string;
+  /** 1 */
+  one: string;
+  /** 2 */
+  two: string;
+  /** 3-10, and 103-110: the plural. */
+  few: string;
+  /** 11-99: singular again, with the accusative tanween — `11 يومًا`. */
+  many: string;
+  /**
+   * 100, 101, 200, 1,000: singular with no tanween — `100 يوم`. Worth giving
+   * only where a count can actually reach a round hundred; `many` stands in
+   * otherwise, and its noun is already singular.
+   */
+  other?: string;
+};
+
+const COUNT_SLOT = '#';
+
+/** CLDR's Arabic plural categories, which hold past the first hundred. */
+function countedForm(value: number, forms: CountedForms): string {
+  const count = Math.abs(Math.trunc(value));
+  if (count === 0) return forms.zero ?? forms.few;
+  if (count === 1) return forms.one;
+  if (count === 2) return forms.two;
+
+  const within = count % 100;
+  if (within >= 3 && within <= 10) return forms.few;
+  if (within >= 11) return forms.many;
+  // A round hundred (and 101, 102) takes the genitive singular, not the
+  // accusative one 11-99 takes — a different ending on the same noun.
+  return forms.other ?? forms.many;
+}
+
+/** The counted phrase for `value`, digits isolated. See {@link CountedForms}. */
+export function counted(value: number, forms: CountedForms): ReactNode {
+  const phrase = countedForm(value, forms);
+  if (!phrase.includes(COUNT_SLOT)) return phrase;
+
+  const digits = num(value);
+  const children: ReactNode[] = phrase
+    .split(COUNT_SLOT)
+    .flatMap((part, index) =>
+      index === 0 ? [part] : [createElement(Num, { key: index, children: digits }), part],
+    )
+    .filter((child) => child !== '');
+
+  return createElement(Fragment, null, ...children);
 }

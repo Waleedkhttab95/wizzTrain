@@ -25,10 +25,10 @@ export interface FieldSpec {
 }
 
 export const FIELDS: FieldSpec[] = [
-  { key: 'protein', label: 'بروتين (g)', hint: '≈ 2 g لكل كجم', step: 5, max: 1000, decimals: 0 },
-  { key: 'carb', label: 'كارب (g)', hint: 'قبل التمرين أعلى', step: 5, max: 2000, decimals: 0 },
-  { key: 'fat', label: 'فات (g)', hint: 'حد أدنى 55', step: 5, max: 1000, decimals: 0 },
-  { key: 'fiber', label: 'ألياف (g) — حد أدنى', hint: 'من الخضار والفواكه', step: 1, max: 300, decimals: 0 },
+  { key: 'protein', label: 'بروتين (جم)', hint: '≈ 2 جم لكل كجم', step: 5, max: 1000, decimals: 0 },
+  { key: 'carb', label: 'كارب (جم)', hint: 'قبل التمرين أعلى', step: 5, max: 2000, decimals: 0 },
+  { key: 'fat', label: 'فات (جم)', hint: 'حد أدنى 55', step: 5, max: 1000, decimals: 0 },
+  { key: 'fiber', label: 'ألياف (جم) — حد أدنى', hint: 'من الخضار والفواكه', step: 1, max: 300, decimals: 0 },
   { key: 'water', label: 'ماء (لتر) — حد أدنى', hint: 'زوّدها بأيام التمرين', step: 1, max: 20, decimals: 2 },
   { key: 'steps', label: 'خطوات — حد أدنى', hint: 'نشاط يومي خارج التمرين', step: 500, max: 100_000, decimals: 0 },
 ];

@@ -283,10 +283,10 @@ const todayMock = [
 
 /** A bar that reaches its goal earns the "تحقّق" badge; all of them are lime. */
 const macros = [
-  { label: 'بروتين', now: 165, goal: 180, unit: 'g' },
-  { label: 'كارب', now: 272, goal: 280, unit: 'g' },
-  { label: 'دهون', now: 75, goal: 75, unit: 'g' },
-  { label: 'ماء', now: 2.8, goal: 3.5, unit: 'L' },
+  { label: 'بروتين', now: 165, goal: 180, unit: 'جم' },
+  { label: 'كارب', now: 272, goal: 280, unit: 'جم' },
+  { label: 'دهون', now: 75, goal: 75, unit: 'جم' },
+  { label: 'ماء', now: 2.8, goal: 3.5, unit: 'لتر' },
   { label: 'خطوات', now: 8200, goal: 9000, unit: '' },
 ];
 
@@ -314,8 +314,6 @@ const plans: {
   price: number;
   picked?: boolean;
   features: ReactNode[];
-  cta: string;
-  ctaTone: 'ghost' | 'lime' | 'navy';
 }[] = [
   {
     name: 'Starter',
@@ -329,8 +327,6 @@ const plans: {
       'تسجيل يومي وملخص أسبوعي',
       'روابط فيديو للتمارين',
     ],
-    cta: 'ابدأ مجانًا',
-    ctaTone: 'ghost',
   },
   {
     name: 'Pro',
@@ -347,8 +343,6 @@ const plans: {
       </>,
       'نسخ احتياطي يومي',
     ],
-    cta: 'جرّب 14 يومًا مجانًا',
-    ctaTone: 'lime',
   },
   {
     name: 'Studio',
@@ -360,8 +354,6 @@ const plans: {
       'تصدير بيانات المتدربين',
       'دعم عبر واتساب',
     ],
-    cta: 'تواصل معنا',
-    ctaTone: 'navy',
   },
 ];
 
@@ -383,13 +375,16 @@ const faqs = [
     q: 'هل أستطيع رفع فيديوهات التمارين؟',
     a: 'في Starter تضيف روابط فيديو للتمارين، وفي Pro ترفع فيديوهات حتى 50 ميجابايت.',
   },
-  { q: 'هل أستطيع تغيير الباقة لاحقًا؟', a: 'نعم، تغيّر الباقة متى شئت.' },
+  {
+    q: 'كيف أحصل على حساب؟',
+    a: 'المتدرب يصله رابط دعوة من مدربه ويختار كلمة مروره بنفسه. أما تسجيل المدربين الذاتي فلم يُفتح بعد.',
+  },
 ];
 
 /* The hero card's own two bars. */
 const heroBars = [
-  { label: 'بروتين', value: '165 / 180 g', pct: 92 },
-  { label: 'التزام التمارين', value: '3 / 4', pct: 75 },
+  { label: 'بروتين', value: '165 / 180', unit: 'جم', pct: 92 },
+  { label: 'التزام التمارين', value: '3 / 4', unit: '', pct: 75 },
 ];
 
 /** Six of the seven days logged, the fourth missed. */
@@ -472,7 +467,7 @@ export function Landing() {
             <div className={`${styles.heroActions} ${styles.in} ${styles.d4}`}>
               <AuthLink
                 className={`${styles.btn} ${styles.btnLime}`}
-                label="ابدأ تجربة 14 يومًا"
+                label="تسجيل دخول"
                 signedInLabel="افتح لوحتي"
               >
                 <Ic name="arrowLeft" stroke={NAVY} className={styles.arrow} />
@@ -482,7 +477,7 @@ export function Landing() {
               </a>
             </div>
             <div className={`${styles.heroChecks} ${styles.in} ${styles.d5}`}>
-              {['تطبيق المتدرب مجاني دائمًا', 'عربي بالكامل', 'غيّر الباقة متى شئت'].map(
+              {['تطبيق المتدرب مجاني دائمًا', 'عربي بالكامل'].map(
                 (text) => (
                   <span key={text}>
                     <span className={styles.checkDot}>
@@ -529,16 +524,19 @@ export function Landing() {
                     <span className={styles.heroCardNote}>محسوب من تسجيلات المتدرب</span>
                   </span>
                 </span>
-                <span className={styles.weekTag}>WEEK 37</span>
+                <span className={styles.weekTag}>أسبوع <N>37</N></span>
               </div>
 
               <div className={styles.heroStats}>
                 <div className={styles.statTile}>
                   <span className={styles.statLabel}>الوزن الحالي</span>
-                  <span className={`${styles.statBig} ${styles.ltrEnd}`}>
-                    82.6<span className={styles.statUnit}> kg</span>
+                  <span className={styles.statBig}>
+                    <N>82.6</N>
+                    <span className={styles.statUnit}> كجم</span>
                   </span>
-                  <span className={`${styles.statNote} ${styles.ltrEnd}`}>−3.3 · W30</span>
+                  <span className={styles.statNote}>
+                    <N>−3.3</N> منذ أسبوع <N>30</N>
+                  </span>
                 </div>
                 <div className={styles.statTile}>
                   <span className={styles.statLabel}>أيام سجّلها</span>
@@ -564,7 +562,9 @@ export function Landing() {
                   <div key={bar.label} className={styles.barRow}>
                     <div className={styles.barHead}>
                       <span>{bar.label}</span>
-                      <span className={`${styles.barValue} ${styles.ltr}`}>{bar.value}</span>
+                      <span className={styles.barValue}>
+                        <N>{bar.value}</N> {bar.unit}
+                      </span>
                     </div>
                     <div className={styles.barTrack}>
                       <div
@@ -611,7 +611,7 @@ export function Landing() {
               المتدرب ملكه، تعدّلها دون أن تمسّ الجدول الأصلي.
             </p>
           </div>
-          <AuthLink className={styles.moreLink} label="كل البرامج">
+          <AuthLink className={styles.moreLink} label="سجّل دخولك لجداولك" signedInLabel="افتح لوحتي">
             <Ic name="arrowLeft" size={18} />
           </AuthLink>
         </div>
@@ -844,7 +844,9 @@ export function Landing() {
                 </div>
                 <div className={styles.miniTile}>
                   <span className={styles.miniLabel}>ماء</span>
-                  <span className={`${styles.miniValue} ${styles.ltrEnd}`}>2.8 L</span>
+                  <span className={styles.miniValue}>
+                    <N>2.8</N> لتر
+                  </span>
                 </div>
               </div>
               {/* A picture of the app's primary action, not a control. */}
@@ -873,7 +875,9 @@ export function Landing() {
               <span className={styles.chartTitle}>
                 تطوّر الوزن · آخر <N>8</N> أسابيع
               </span>
-              <span className={`${styles.chartRange} ${styles.ltr}`}>85.9 → 82.6 kg</span>
+              <span className={styles.chartRange}>
+                <N>85.9 → 82.6</N> كجم
+              </span>
             </div>
             <div className={styles.chartBox}>
               <svg
@@ -961,7 +965,9 @@ export function Landing() {
               <div className={styles.tile}>
                 <span className={styles.tileLabelSm}>الوزن الحالي</span>
                 <span className={`${styles.tileValue} ${styles.ltrEnd}`}>82.6</span>
-                <span className={`${styles.tileNote} ${styles.ltrEnd}`}>−3.3 · W30</span>
+                <span className={styles.tileNote}>
+                  <N>−3.3</N> منذ أسبوع <N>30</N>
+                </span>
               </div>
               <div className={styles.tile}>
                 <span className={styles.tileLabelSm}>أيام سجّلها</span>
@@ -988,8 +994,8 @@ export function Landing() {
                       {macro.label}
                       {met && <span className={styles.okChip}>تحقّق</span>}
                     </span>
-                    <span className={`${styles.barValue} ${styles.ltr}`}>
-                      {macro.now.toLocaleString('en-US')} / {macro.goal.toLocaleString('en-US')}
+                    <span className={styles.barValue}>
+                      <N>{`${macro.now.toLocaleString('en-US')} / ${macro.goal.toLocaleString('en-US')}`}</N>
                       {macro.unit && ` ${macro.unit}`}
                     </span>
                   </div>
@@ -1043,7 +1049,8 @@ export function Landing() {
           <span className={styles.eyebrow}>07 · PLANS</span>
           <h2 className={styles.h2}>الباقات</h2>
           <p className={styles.lede}>
-            تطبيق المتدرب مجاني دائمًا. الاشتراك على المدرب وحده، وتغيّر الباقة متى شئت.
+            تطبيق المتدرب مجاني دائمًا، والاشتراك على المدرب وحده. الاشتراك الذاتي لم يُفتح بعد —
+            هذه الباقات القادمة.
           </p>
         </div>
         <div className={styles.gridPlans}>
@@ -1076,17 +1083,7 @@ export function Landing() {
                   </li>
                 ))}
               </ul>
-              <AuthLink
-                className={`${styles.btn} ${styles.btnFull} ${
-                  plan.ctaTone === 'lime'
-                    ? styles.btnFullLime
-                    : plan.ctaTone === 'navy'
-                      ? styles.btnFullNavy
-                      : styles.btnGhost
-                }`}
-                label={plan.cta}
-                signedInLabel="افتح لوحتي"
-              />
+              <span className={`${styles.btnFull} ${styles.btnSoon}`}>قريبًا</span>
             </div>
           ))}
         </div>
@@ -1134,7 +1131,7 @@ export function Landing() {
           </div>
           <AuthLink
             className={`${styles.btn} ${styles.btnCta}`}
-            label="ابدأ الآن مجانًا"
+            label="تسجيل دخول"
             signedInLabel="افتح لوحتي"
           >
             <Ic name="arrowLeft" stroke={NAVY} className={styles.arrow} />
@@ -1166,7 +1163,6 @@ export function Landing() {
             <nav className={styles.footerNav} aria-label="روابط الحساب">
               <span className={styles.footerNavTitle}>الحساب</span>
               <Link href="/login">تسجيل دخول</Link>
-              <a href="#start">ابدأ مجانًا</a>
               <a href="#faq">الأسئلة الشائعة</a>
             </nav>
           </div>

@@ -8,15 +8,18 @@ import { Num } from '@/components/ui/Num';
 import { cn } from '@/components/ui/cn';
 import { useToast } from '@/components/ui/Toast';
 import { ApiError, api } from '@/lib/api';
-import { addDaysIso, longDate, todayIso } from '@/lib/format';
+import { addDaysIso, counted, longDate, todayIso } from '@/lib/format';
 import {
   FIELDS,
   NOTE_CHIPS,
-  adjust,
   buildPayload,
-  compareLine,
   formatValue,
   hintFor,
+  isEmptyPayload,
+  nudge,
+  parseEntry,
+  previousValue,
+  rangeProblem,
   seedValues,
   type FieldKey,
   type Values,
@@ -36,6 +39,8 @@ export default function LogWizardPage() {
   const [step, setStep] = useState(0);
   const [phase, setPhase] = useState<Phase>('steps');
   const [values, setValues] = useState<Values>({});
+  /** What is being typed right now; null once it has settled into `values`. */
+  const [raw, setRaw] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [skipped, setSkipped] = useState<Set<FieldKey>>(new Set());
   const [saving, setSaving] = useState(false);
@@ -65,39 +70,90 @@ export default function LogWizardPage() {
     if (!logs.data) return;
     if (seededFor.current === date) return;
     seededFor.current = date;
-    setValues(seedValues(existing, previous));
+    setValues(seedValues(existing));
+    setRaw(null);
     setNote(existing?.notes ?? '');
     setSkipped(new Set());
     startedAt.current = Date.now();
-  }, [logs.data, date, existing, previous]);
+  }, [logs.data, date, existing]);
 
   const spec = FIELDS[step];
   const isNote = spec.key === 'note';
   const total = FIELDS.length;
 
+  const value = values[spec.key];
+  const last = previousValue(spec, previous);
+
+  function goTo(next: number) {
+    setRaw(null);
+    setError(null);
+    setStep(next);
+  }
+
   function back() {
-    if (step === 0) return;
-    setStep(step - 1);
+    if (step > 0) goTo(step - 1);
+  }
+
+  /** Switching day swaps every value, so it starts from the first question. */
+  function pickDate(next: string) {
+    if (next === date) return;
+    setDate(next);
+    goTo(0);
+  }
+
+  function put(next: number) {
+    setRaw(null);
+    setError(null);
+    setValues((current) => ({ ...current, [spec.key]: next }));
+  }
+
+  function type(text: string) {
+    setRaw(text);
+    setError(null);
+    const parsed = parseEntry(spec, text);
+    setValues((current) => ({ ...current, [spec.key]: parsed ?? undefined }));
   }
 
   function skip() {
-    setSkipped((current) => new Set(current).add(spec.key));
-    advance();
+    const next = new Set(skipped).add(spec.key);
+    setSkipped(next);
+    proceed(next);
   }
 
   function advance() {
-    if (step < total - 1) {
-      setStep(step + 1);
-      return;
+    if (!isNote) {
+      // Nothing is assumed: a step is passed by answering it or skipping it.
+      const problem = value === undefined ? 'اكتب رقمًا صحيحًا، أو تخطَّ هذا الحقل' : rangeProblem(spec, value);
+      if (problem) {
+        setError(problem);
+        return;
+      }
     }
-    void submit();
+    // Answering a field that was skipped earlier un-skips it.
+    const next = new Set(skipped);
+    next.delete(spec.key);
+    setSkipped(next);
+    proceed(next);
   }
 
-  async function submit() {
+  function proceed(nextSkipped: Set<FieldKey>) {
+    if (step < total - 1) {
+      goTo(step + 1);
+      return;
+    }
+    void submit(nextSkipped);
+  }
+
+  async function submit(finalSkipped: Set<FieldKey>) {
+    const body = buildPayload(date, values, note, finalSkipped, existing);
+    if (isEmptyPayload(body)) {
+      setError('ما سجّلت أي رقم بعد — ارجع وعبّي خانة واحدة على الأقل.');
+      return;
+    }
+
     setSaving(true);
     setError(null);
     try {
-      const body = buildPayload(date, values, note, skipped, existing);
       await api.post<DailyLogView>('/daily-logs', body);
       setSeconds(Math.max(1, Math.round((Date.now() - startedAt.current) / 1000)));
       setPhase('done');
@@ -114,7 +170,7 @@ export default function LogWizardPage() {
 
   function restart() {
     setPhase('steps');
-    setStep(0);
+    goTo(0);
     seededFor.current = null;
     startedAt.current = Date.now();
   }
@@ -124,8 +180,6 @@ export default function LogWizardPage() {
   if (phase === 'done') {
     return <DoneScreen logs={logs.data ?? []} seconds={seconds} onEdit={restart} />;
   }
-
-  const value = values[spec.key] ?? 0;
 
   return (
     // The wizard asks one number at a time; widening it would only push the
@@ -166,10 +220,10 @@ export default function LogWizardPage() {
             ].map((option) => (
               <button
                 key={option.value}
-                onClick={() => setDate(option.value)}
+                onClick={() => pickDate(option.value)}
                 aria-pressed={date === option.value}
                 className={cn(
-                  'rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors',
+                  'min-h-11 rounded-full px-4 text-[13px] font-semibold transition-colors',
                   date === option.value ? 'bg-accent-pressed text-white' : 'text-text-muted',
                 )}
               >
@@ -208,7 +262,7 @@ export default function LogWizardPage() {
                 <button
                   key={chip}
                   onClick={() => setNote((current) => (current ? `${current}، ${chip}` : chip))}
-                  className="rounded-full border border-border bg-surface px-4 py-2.5 text-[14px] font-semibold text-text-2 transition-colors hover:border-accent-tint-3 hover:bg-accent-tint"
+                  className="rounded-full border border-border bg-surface min-h-11 px-4 text-[14px] font-semibold text-text-2 transition-colors hover:border-accent-tint-3 hover:bg-accent-tint"
                 >
                   {chip}
                 </button>
@@ -219,24 +273,35 @@ export default function LogWizardPage() {
           <div className="flex flex-col items-center gap-4.5">
             <div className="flex w-full items-center justify-center gap-3.5">
               <StepButton
-                onClick={() => setValues((v) => ({ ...v, [spec.key]: adjust(spec, value, -spec.step) }))}
+                onClick={() => put(nudge(spec, value, -spec.step, previous))}
                 label={`إنقاص ${spec.question}`}
               >
                 −
               </StepButton>
 
               <div className="flex min-w-0 flex-1 flex-col items-center">
-                <Num
-                  className="font-[family-name:var(--font-display)] text-[62px] leading-none font-bold"
-                  aria-live="polite"
-                >
-                  {formatValue(spec, value)}
-                </Num>
+                <input
+                  dir="ltr"
+                  inputMode={spec.decimals === 0 ? 'numeric' : 'decimal'}
+                  enterKeyHint="next"
+                  autoComplete="off"
+                  aria-label={spec.question}
+                  placeholder="—"
+                  value={raw ?? (value === undefined ? '' : formatValue(spec, value))}
+                  onChange={(e) => type(e.target.value)}
+                  onBlur={() => {
+                    if (value !== undefined) setRaw(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') advance();
+                  }}
+                  className="w-full rounded-[14px] bg-transparent text-center font-[family-name:var(--font-display)] text-[62px] leading-[1.15] font-bold tabular-nums placeholder:text-placeholder focus:bg-surface focus:outline-none"
+                />
                 <span className="mt-1 text-[15px] font-semibold text-text-muted">{spec.unit}</span>
               </div>
 
               <StepButton
-                onClick={() => setValues((v) => ({ ...v, [spec.key]: adjust(spec, value, spec.step) }))}
+                onClick={() => put(nudge(spec, value, spec.step, previous))}
                 label={`زيادة ${spec.question}`}
               >
                 +
@@ -248,32 +313,47 @@ export default function LogWizardPage() {
                 <button
                   key={delta}
                   dir="ltr"
-                  onClick={() => setValues((v) => ({ ...v, [spec.key]: adjust(spec, value, delta) }))}
-                  className="rounded-full border border-border bg-surface px-4.5 py-2.5 text-[14.5px] font-semibold text-text-2 tabular-nums transition-colors hover:border-accent-tint-3 hover:bg-accent-tint"
+                  onClick={() => put(nudge(spec, value, delta, previous))}
+                  className="rounded-full border border-border bg-surface min-h-11 px-4.5 text-[14.5px] font-semibold text-text-2 tabular-nums transition-colors hover:border-accent-tint-3 hover:bg-accent-tint"
                 >
                   {delta > 0 ? `+${delta}` : delta}
                 </button>
               ))}
             </div>
 
-            <p className="text-[12.5px] text-text-faint">
-              <Num>{compareLine(spec, previous)}</Num>
-            </p>
+            {/* The last reading is offered, never filled in: sending it has to
+                be the client's own choice. */}
+            {last === null ? (
+              value === undefined && (
+                <p className="text-[12.5px] text-text-faint">اكتب الرقم أو استخدم + و −</p>
+              )
+            ) : value === undefined ? (
+              <button
+                onClick={() => put(last)}
+                className="min-h-11 rounded-full px-4 text-[13.5px] font-semibold text-accent-pressed underline underline-offset-4 transition-colors hover:bg-surface-alt"
+              >
+                نفس آخر تسجيل: <Num>{formatValue(spec, last)}</Num>
+              </button>
+            ) : (
+              <p className="text-[12.5px] text-text-faint">
+                آخر تسجيل: <Num>{formatValue(spec, last)}</Num>
+              </p>
+            )}
           </div>
         )}
 
         <div className="flex flex-col gap-2.5">
           <button
             onClick={advance}
-            disabled={saving}
-            className="h-[60px] rounded-full bg-accent font-[family-name:var(--font-display)] text-[20px] font-bold text-accent-ink shadow-[0_10px_24px_-12px_rgba(11,16,51,.45)] transition-colors hover:bg-accent-hover active:translate-y-px disabled:opacity-60"
+            disabled={saving || (!isNote && value === undefined && !raw)}
+            className="h-[60px] rounded-full bg-accent font-[family-name:var(--font-display)] text-[20px] font-bold text-accent-ink shadow-[0_10px_24px_-12px_rgba(11,16,51,.45)] transition-colors hover:bg-accent-hover active:translate-y-px disabled:cursor-not-allowed disabled:opacity-45"
           >
             {saving ? 'جارٍ الإرسال…' : step === total - 1 ? 'خلّصنا — أرسل لمدربي' : 'التالي'}
           </button>
           <button
             onClick={skip}
             disabled={saving}
-            className="p-2 text-[14px] font-semibold text-text-muted transition-colors hover:text-accent-pressed"
+            className="min-h-11 text-[14px] font-semibold text-text-muted transition-colors hover:text-accent-pressed"
           >
             تخطّي هذا الحقل
           </button>
@@ -332,7 +412,14 @@ function DoneScreen({
         {streak.length > 1 && (
           <>
             {' '}
-            سلسلتك صارت <Num>{streak.length}</Num> أيام متتابعة.
+            سلسلتك صارت{' '}
+            {counted(streak.length, {
+              one: 'يومًا واحدًا متتابعًا',
+              two: 'يومين متتابعين',
+              few: '# أيام متتابعة',
+              many: '# يومًا متتابعًا',
+            })}
+            .
           </>
         )}
       </p>

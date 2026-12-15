@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import type { ReactNode } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import {
   addDaysIso,
+  counted,
   decimal,
   initials,
   isoWeekOf,
@@ -10,6 +13,15 @@ import {
   signed,
   weekLabel,
 } from './format';
+
+/**
+ * `counted` returns a node because the digits carry a bidi isolate. Rendering
+ * it and dropping the tags gives the phrase as a reader sees it, which is the
+ * thing under test; the markup itself is asserted separately below.
+ */
+function phrase(node: ReactNode): string {
+  return renderToStaticMarkup(node).replace(/<[^>]*>/g, '');
+}
 
 describe('num / decimal — null means "no data", never zero', () => {
   it.each([null, undefined, NaN, Infinity])('renders %p as an em dash', (value) => {
@@ -131,5 +143,64 @@ describe('initials', () => {
 
   it('returns nothing for an empty name rather than throwing', () => {
     expect(initials('')).toBe('');
+  });
+});
+
+describe('counted — Arabic agrees the noun with the number', () => {
+  // The exercise library's own copy, which is the pattern the rest copies.
+  const EXERCISES = {
+    one: 'تمرين واحد',
+    two: 'تمرينان',
+    few: '# تمارين',
+    many: '# تمرينًا',
+    other: '# تمرين',
+  };
+
+  it.each([
+    [0, '0 تمارين'], //   plural, and never "0 تمرين"
+    [1, 'تمرين واحد'], // singular, with no digits at all
+    [2, 'تمرينان'], //    dual, likewise
+    [3, '3 تمارين'], //   plural starts
+    [10, '10 تمارين'], // and ends at ten
+    [11, '11 تمرينًا'], // singular again, accusative
+    [100, '100 تمرين'], // singular, genitive — a round hundred drops the tanween
+  ])('reads %i as "%s"', (count, expected) => {
+    expect(phrase(counted(count, EXERCISES))).toBe(expected);
+  });
+
+  it('keeps the plural past the hundred, where Arabic does', () => {
+    // 103 is 3 again: "مئة وثلاثة تمارين".
+    expect(phrase(counted(103, EXERCISES))).toBe('103 تمارين');
+    expect(phrase(counted(111, EXERCISES))).toBe('111 تمرينًا');
+    expect(phrase(counted(200, EXERCISES))).toBe('200 تمرين');
+  });
+
+  it('falls back to the singular of `many` when a caller omits `other`', () => {
+    const { other: _omitted, ...withoutOther } = EXERCISES;
+    expect(phrase(counted(100, withoutOther))).toBe('100 تمرينًا');
+  });
+
+  it('prefers a caller\'s own copy for zero over "0 تمارين"', () => {
+    expect(phrase(counted(0, { ...EXERCISES, zero: 'ما استُخدم بعد' }))).toBe('ما استُخدم بعد');
+  });
+
+  it('isolates the digits and nothing else, so bidi cannot reorder the unit', () => {
+    const markup = renderToStaticMarkup(counted(4, EXERCISES));
+    expect(markup).toContain('dir="ltr"');
+    // The digits are inside the isolate; the Arabic noun is outside it.
+    expect(markup).toMatch(/>4<\/span> تمارين$/);
+  });
+
+  it('renders a form with no slot as bare text, with no stray isolate', () => {
+    expect(renderToStaticMarkup(counted(1, EXERCISES))).toBe('تمرين واحد');
+  });
+
+  it('separates thousands, so a long streak stays readable', () => {
+    expect(phrase(counted(1200, { ...EXERCISES, other: '# تمرين' }))).toBe('1,200 تمرين');
+  });
+
+  it('places the digits wherever the form puts them', () => {
+    const forms = { one: 'في تمرين واحد', two: 'في تمرينين', few: 'في # تمارين', many: 'في # تمرينًا' };
+    expect(phrase(counted(5, forms))).toBe('في 5 تمارين');
   });
 });

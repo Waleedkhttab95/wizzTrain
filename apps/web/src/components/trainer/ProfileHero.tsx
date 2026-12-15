@@ -6,6 +6,8 @@ import { Num } from '@/components/ui/Num';
 import { useToast } from '@/components/ui/Toast';
 import { ApiError, api } from '@/lib/api';
 import { decimal, initials, longDate } from '@/lib/format';
+import { EditClientDialog } from './EditClientDialog';
+import { InvitePanel } from './InvitePanel';
 import { ResetClientPasswordDialog } from './ResetClientPasswordDialog';
 import { avatarColor, lastLogLabel } from './clientStatus';
 
@@ -25,8 +27,26 @@ export function ProfileHero({
   // sign-up so the tile is never blank for a client who hasn't logged yet.
   const current = client.latestWeightKg ?? client.startWeightKg;
   const [resetOpen, setResetOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const archived = client.archivedAt !== null;
+  // Held here, not refetched: the raw link exists only in this response.
+  const [inviteUrl, setInviteUrl] = useState<string | null>(null);
+  const invited = client.inviteStatus === 'INVITED' && !archived;
+
+  async function renewInvite() {
+    setBusy(true);
+    try {
+      const { inviteUrl: url } = await api.post<{ inviteUrl: string }>(
+        ApiRoutes.clients.invite(client.id),
+      );
+      setInviteUrl(url);
+    } catch (caught) {
+      notify(caught instanceof ApiError ? caught.message : 'تعذّر إنشاء الرابط', 'bad');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function toggleArchive() {
     const route = ApiRoutes.clients.archive(client.id);
@@ -56,7 +76,7 @@ export function ProfileHero({
         </p>
       )}
       <div
-        className="grid size-21 flex-none place-items-center rounded-full text-[26px] font-bold text-text"
+        className="grid size-21 flex-none place-items-center rounded-full text-[26px] font-bold text-white"
         style={{ background: avatarColor(client.id) }}
       >
         {initials(client.name)}
@@ -71,11 +91,37 @@ export function ProfileHero({
           {' · '}
           آخر تسجيل {lastLogLabel(client.lastLogDate)}
         </p>
-        <div className="mt-1.5 flex flex-wrap items-center gap-4">
+        <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[13.5px]">
+          <a href={`mailto:${client.email}`} dir="ltr" className="text-text-muted hover:underline">
+            {client.email}
+          </a>
+          {client.phone && (
+            <a
+              href={`tel:${client.phone.replace(/[^+0-9]/g, '')}`}
+              dir="ltr"
+              className="font-semibold hover:underline"
+            >
+              {client.phone}
+            </a>
+          )}
+        </p>
+        {client.goalNote && (
+          <p className="mt-2 max-w-[60ch] text-[14px] leading-relaxed whitespace-pre-line text-text-2">
+            <span className="font-semibold">الهدف:</span> {client.goalNote}
+          </p>
+        )}
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setEditOpen(true)}
+            className="min-h-11 rounded-full border border-border bg-surface px-4 text-[13px] font-semibold transition-colors hover:bg-accent-tint-2 md:min-h-9"
+          >
+            تعديل البيانات
+          </button>
           <button
             type="button"
             onClick={() => setResetOpen(true)}
-            className="text-[13px] font-semibold text-text-muted underline-offset-4 transition-colors hover:text-accent-hover hover:underline"
+            className="min-h-11 rounded-full border border-border bg-surface px-4 text-[13px] font-semibold transition-colors hover:bg-accent-tint-2 md:min-h-9"
           >
             تعيين كلمة مرور جديدة
           </button>
@@ -83,7 +129,7 @@ export function ProfileHero({
             type="button"
             onClick={toggleArchive}
             disabled={busy}
-            className="text-[13px] font-semibold text-text-muted underline-offset-4 transition-colors hover:text-accent-hover hover:underline disabled:opacity-50"
+            className="min-h-11 rounded-full border border-border bg-surface px-4 text-[13px] font-semibold transition-colors hover:bg-accent-tint-2 md:min-h-9 disabled:opacity-50"
           >
             {archived ? 'إرجاع للوحة المتدربين' : 'أرشفة المتدرب'}
           </button>
@@ -95,6 +141,33 @@ export function ProfileHero({
         <Tile label="العمر" value={client.age ? `${client.age} سنة` : '—'} />
         <WeightTile current={current} goal={client.goalWeightKg} />
       </div>
+
+      {invited &&
+        (inviteUrl ? (
+          <InvitePanel url={inviteUrl} className="w-full" />
+        ) : (
+          <div className="flex w-full flex-wrap items-center justify-between gap-3 rounded-[12px] border border-line bg-surface px-4 py-3">
+            <p className="min-w-[220px] flex-1 text-[13.5px] leading-relaxed text-text-muted">
+              <strong className="font-bold text-text">ما فعّل حسابه بعد.</strong> أنشئ رابط دعوة
+              جديدًا وأرسله له — الرابط السابق يتوقف مباشرة.
+            </p>
+            <button
+              type="button"
+              onClick={renewInvite}
+              disabled={busy}
+              className="h-11 rounded-full bg-accent-pressed px-5 text-[14px] font-bold text-white transition-colors hover:bg-brand-ink disabled:opacity-50"
+            >
+              رابط دعوة جديد
+            </button>
+          </div>
+        ))}
+
+      <EditClientDialog
+        open={editOpen}
+        client={client}
+        onClose={() => setEditOpen(false)}
+        onSaved={() => onChanged?.()}
+      />
 
       <ResetClientPasswordDialog
         open={resetOpen}

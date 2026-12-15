@@ -1,7 +1,7 @@
 import type { ClientProfile } from '@wizzapp/shared';
 import Link from 'next/link';
 import { Num } from '@/components/ui/Num';
-import { longDate } from '@/lib/format';
+import { counted, longDate } from '@/lib/format';
 import { palette } from '@/lib/palette';
 
 /**
@@ -42,8 +42,20 @@ function ProgramCard({ client }: { client: ClientProfile }) {
         {program.title}
       </h3>
       <p className="text-[14px] text-text-muted">
-        <Num>{program.days.length}</Num> أيام بالأسبوع · <Num>{totalExercises}</Num> تمرين · بدأ{' '}
-        {longDate(program.startDate)}
+        {counted(program.days.length, {
+          one: 'يوم واحد',
+          two: 'يومان',
+          few: '# أيام',
+          many: '# يومًا',
+        })}{' '}
+        بالأسبوع ·{' '}
+        {counted(totalExercises, {
+          one: 'تمرين واحد',
+          two: 'تمرينان',
+          few: '# تمارين',
+          many: '# تمرينًا',
+        })}{' '}
+        · بدأ {longDate(program.startDate)}
       </p>
 
       <ul className="mt-1 flex flex-col gap-2">
@@ -54,7 +66,12 @@ function ProgramCard({ client }: { client: ClientProfile }) {
           >
             <span className="truncate font-semibold">{day.dayLabel}</span>
             <span className="flex-none text-text-muted">
-              <Num>{day.exercises.length}</Num> تمارين
+              {counted(day.exercises.length, {
+                one: 'تمرين واحد',
+                two: 'تمرينان',
+                few: '# تمارين',
+                many: '# تمرينًا',
+              })}
             </span>
           </li>
         ))}

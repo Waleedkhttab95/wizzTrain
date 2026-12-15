@@ -7,6 +7,7 @@ import { Num } from '@/components/ui/Num';
 import { cn } from '@/components/ui/cn';
 import { useToast } from '@/components/ui/Toast';
 import { ApiError, api } from '@/lib/api';
+import { useUnsavedGuard } from '@/lib/useUnsavedGuard';
 import {
   FIELDS,
   KCAL_FLOOR,
@@ -48,12 +49,10 @@ export function NutritionPlanScreen({
 
   const dirty = hasChanges(plan, draft);
 
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
+  // A first plan is savable as it stands, so `dirty` starts true. Only ask
+  // about leaving once the trainer has changed something.
+  const [untouched] = useState(() => JSON.stringify(draft));
+  useUnsavedGuard(dirty && JSON.stringify(draft) !== untouched);
 
   function setValue(key: FieldKey, value: number) {
     setDraft((current) => ({ ...current, values: { ...current.values, [key]: value } }));
@@ -148,7 +147,7 @@ export function NutritionPlanScreen({
             <div key={macro.key} className="min-w-[110px] rounded-[14px] bg-surface px-[18px] py-3.5">
               <p className="text-[13px] font-semibold text-text-muted">{macro.label}</p>
               <p className="font-[family-name:var(--font-display)] text-[24px] font-bold">
-                <Num>{draft.values[macro.key]}</Num> g
+                <Num>{draft.values[macro.key]}</Num> جم
               </p>
               <p className="text-[12px] text-text-faint">
                 <Num>{macroPercent(draft.values[macro.key], macro.kcalPerGram, draft.kcal)}%</Num> من
@@ -214,7 +213,7 @@ export function NutritionPlanScreen({
               }
               title="حذف الوجبة"
               aria-label={`حذف ${meal.name || `الوجبة ${index + 1}`}`}
-              className="grid size-10 flex-none place-items-center rounded-full bg-surface-alt text-[18px] text-accent-pressed transition-colors hover:bg-accent-tint-2"
+              className="grid size-11 flex-none place-items-center rounded-full bg-surface-alt text-[18px] text-accent-pressed transition-colors hover:bg-bad-ghost hover:text-bad"
             >
               ×
             </button>
@@ -229,7 +228,7 @@ export function NutritionPlanScreen({
 
         <button
           onClick={() => setDraft((c) => ({ ...c, meals: [...c.meals, newMeal()] }))}
-          className="h-[46px] self-start rounded-full border border-dashed border-border-dashed px-[22px] text-[15px] font-semibold text-good-strong transition-colors hover:bg-good-ghost-2"
+          className="h-[46px] self-start rounded-full border border-dashed border-border-dashed px-[22px] text-[15px] font-semibold text-text-muted transition-colors hover:bg-surface hover:text-accent-pressed"
         >
           + إضافة وجبة
         </button>
@@ -282,7 +281,7 @@ function StepperButton({
   onClick,
   disabled,
   label,
-  size = 40,
+  size = 44,
   tone = 'plain',
 }: {
   children: React.ReactNode;

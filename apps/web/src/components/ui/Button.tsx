@@ -19,9 +19,9 @@ const VARIANTS: Record<Variant, string> = {
 };
 
 const SIZES: Record<Size, string> = {
-  sm: 'h-9 px-3 text-[13px] gap-1.5 rounded-lg',
-  md: 'h-11 px-5 text-[14px] gap-2 rounded-xl',
-  lg: 'h-13 px-7 text-[15px] gap-2 rounded-xl',
+  sm: 'h-11 px-4 md:h-9 text-[13px] gap-1.5 rounded-full',
+  md: 'h-11 px-5 text-[14px] gap-2 rounded-full',
+  lg: 'h-13 px-7 text-[15px] gap-2 rounded-full',
 };
 
 interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {

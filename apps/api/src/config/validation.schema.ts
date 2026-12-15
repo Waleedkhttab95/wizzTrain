@@ -25,7 +25,8 @@ export const validationSchema = Joi.object({
     })
     .messages({ 'any.invalid': 'APP_TIMEZONE must be an IANA timezone, e.g. Asia/Riyadh' }),
 
-  // v0.5 §F12: the origin invite links are built against.
+  // v0.5 §F12: the origin invite links are built against. The default only
+  // suits a web app on port 3000 — anywhere else, set it or the links are dead.
   WEB_BASE_URL: Joi.string().uri().default('http://localhost:3000'),
 
   DATABASE_URL: Joi.string()

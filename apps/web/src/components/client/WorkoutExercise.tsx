@@ -20,10 +20,13 @@ const INPUT =
 export function WorkoutExercise({
   index,
   exercise,
+  primary,
   onLogged,
 }: {
   index: number;
   exercise: ExerciseItemView;
+  /** The next one to do. Only it wears the lime; the rest wait in navy. */
+  primary: boolean;
   onLogged: (updated: ExerciseItemView) => void;
 }) {
   const { notify } = useToast();
@@ -167,7 +170,9 @@ export function WorkoutExercise({
           'transition-colors disabled:opacity-60',
           done
             ? 'bg-good-ghost-2 text-good-ink'
-            : 'bg-accent text-accent-ink hover:bg-accent-hover',
+            : primary
+              ? 'bg-accent text-accent-ink hover:bg-accent-hover'
+              : 'bg-accent-pressed text-white hover:bg-brand-ink',
         )}
       >
         {saving ? '…' : done ? 'تم التسجيل — تعديل' : 'سجّل التمرين'}

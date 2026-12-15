@@ -102,7 +102,9 @@ export default function LoginPage() {
 
           {/* The backend has no password-reset route, so we don't promise one. */}
           <p className="text-center text-[12.5px] leading-relaxed text-faint">
-            نسيت كلمة المرور؟ تواصل مع مدربك — هو من ينشئ الحسابات.
+            نسيت كلمة المرور؟ مدربك يعطيك كلمة جديدة من ملفك.
+            <br />
+            إذا كنت المدرب، اطلبها ممن يدير المنصة.
           </p>
         </form>
       </div>

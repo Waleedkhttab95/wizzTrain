@@ -8,7 +8,7 @@ export default function NotFound() {
         <h1 className="text-[19px] font-bold">الصفحة غير موجودة</h1>
         <Link
           href="/"
-          className="rounded-xl border border-line bg-surface-alt px-5 py-2.5 text-[14px] font-semibold transition-colors hover:bg-surface-3"
+          className="flex min-h-11 items-center rounded-full border border-line bg-surface-alt px-5 text-[14px] font-semibold transition-colors hover:bg-surface-3"
         >
           العودة للرئيسية
         </Link>

@@ -39,6 +39,10 @@ export function ChangePasswordDialog({ open, onClose }: { open: boolean; onClose
     event.preventDefault();
     setError(null);
 
+    if (!current) {
+      setError('اكتب كلمة المرور الحالية');
+      return;
+    }
     if (next.length < 8) {
       setError('كلمة المرور الجديدة يجب ألا تقل عن 8 أحرف');
       return;
@@ -65,7 +69,7 @@ export function ChangePasswordDialog({ open, onClose }: { open: boolean; onClose
 
   return (
     <Modal open={open} onClose={onClose} title="تغيير كلمة المرور">
-      <form onSubmit={onSubmit} className="flex flex-col gap-4">
+      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
         <Field
           label="كلمة المرور الحالية"
           type="password"

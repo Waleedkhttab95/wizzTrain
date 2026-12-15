@@ -131,7 +131,7 @@ export default function ClientsPage() {
                 <button
                   type="button"
                   onClick={() => setFilter(null)}
-                  className="flex h-[46px] items-center rounded-full bg-accent px-5 font-[family-name:var(--font-display)] text-[16px] font-bold text-accent-ink transition-colors hover:bg-accent-hover"
+                  className="flex h-[46px] items-center rounded-full bg-accent-pressed px-5 font-[family-name:var(--font-display)] text-[16px] font-bold text-white transition-colors hover:bg-brand-ink"
                 >
                   رجوع للمتدربين
                 </button>
@@ -144,7 +144,7 @@ export default function ClientsPage() {
               action={
                 <Link
                   href="/trainer/add"
-                  className="flex h-[46px] items-center rounded-full bg-accent px-5 font-[family-name:var(--font-display)] text-[16px] font-bold text-accent-ink transition-colors hover:bg-accent-hover"
+                  className="flex h-[46px] items-center rounded-full bg-accent-pressed px-5 font-[family-name:var(--font-display)] text-[16px] font-bold text-white transition-colors hover:bg-brand-ink"
                 >
                   إضافة أول متدرب
                 </Link>
@@ -175,7 +175,7 @@ export default function ClientsPage() {
                         onClick={() => setFilter(option.value)}
                         aria-pressed={on}
                         className={cn(
-                          'rounded-full px-4 py-2.5 text-[13.5px] font-semibold transition-colors duration-150',
+                          'min-h-11 rounded-full px-4 text-[13.5px] font-semibold transition-colors duration-150',
                           on ? 'bg-accent-pressed text-white' : 'text-text-muted hover:text-text',
                         )}
                       >

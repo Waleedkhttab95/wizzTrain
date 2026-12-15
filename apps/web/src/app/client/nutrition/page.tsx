@@ -58,13 +58,13 @@ export default function ClientNutritionPage() {
   // met. Three warm hues of equal lightness would be indistinguishable to a
   // red-blind reader anyway.
   const rings = [
-    { label: 'بروتين', have: log.data?.proteinGActual ?? null, goal: p.proteinG, unit: 'g' },
-    { label: 'كارب', have: log.data?.carbsGActual ?? null, goal: p.carbsG, unit: 'g' },
-    { label: 'فات', have: log.data?.fatGActual ?? null, goal: p.fatG, unit: 'g' },
+    { label: 'بروتين', have: log.data?.proteinGActual ?? null, goal: p.proteinG, unit: 'جم' },
+    { label: 'كارب', have: log.data?.carbsGActual ?? null, goal: p.carbsG, unit: 'جم' },
+    { label: 'فات', have: log.data?.fatGActual ?? null, goal: p.fatG, unit: 'جم' },
   ];
 
   const minimums = [
-    { label: 'ألياف', have: log.data?.fiberGActual ?? null, goal: p.fiberMinG, unit: 'g' },
+    { label: 'ألياف', have: log.data?.fiberGActual ?? null, goal: p.fiberMinG, unit: 'جم' },
     { label: 'ماء', have: log.data?.waterLActual ?? null, goal: p.waterMinL, unit: 'لتر' },
     { label: 'خطوات', have: log.data?.stepsActual ?? null, goal: p.stepsMin, unit: '' },
   ].filter((bar) => bar.goal !== null);
@@ -146,9 +146,9 @@ export default function ClientNutritionPage() {
                     {bar.label}
                     {pct >= 100 && <span className="text-good"> ✓ تحقّق</span>}
                   </span>
-                  <Num className="text-text-muted">
-                    {`${bar.have === null ? '—' : decimal(bar.have)} / ${decimal(bar.goal)} ${bar.unit}`.trim()}
-                  </Num>
+                  <span className="text-text-muted">
+                    <Num>{`${decimal(bar.have)} / ${decimal(bar.goal)}`}</Num> {bar.unit}
+                  </span>
                 </div>
                 <div className="h-2.5 overflow-hidden rounded-full bg-surface-alt">
                   <div

@@ -2,10 +2,11 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChangePasswordDialog } from '@/components/ui/ChangePasswordDialog';
 import { cn } from '@/components/ui/cn';
 import { useAuth } from '@/lib/auth';
+import { confirmLeave } from '@/lib/useUnsavedGuard';
 import { initials } from '@/lib/format';
 import { Brand } from './Brand';
 import { Glow } from './Glow';
@@ -43,6 +44,18 @@ export function TrainerShell({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
   const [passwordOpen, setPasswordOpen] = useState(false);
   const pathname = usePathname();
+  const phoneNav = useRef<HTMLElement>(null);
+
+  // Eight sections don't fit a phone's width; bring the current one into view.
+  useEffect(() => {
+    phoneNav.current
+      ?.querySelector('[aria-current]')
+      ?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  }, [pathname]);
+
+  const leave = () => {
+    if (confirmLeave()) logout();
+  };
 
   const isActive = (item: NavItem) =>
     item.prefix ? pathname.startsWith(item.href) : pathname === item.href;
@@ -93,7 +106,7 @@ export function TrainerShell({ children }: { children: ReactNode }) {
           </p>
           <Link
             href="/trainer"
-            className="mt-1 self-start rounded-full border border-line px-4 py-2 text-[13.5px] font-semibold transition-colors hover:bg-surface-alt"
+            className="mt-1 flex min-h-10 items-center self-start rounded-full border border-line px-4 text-[13.5px] font-semibold transition-colors hover:bg-surface-alt"
           >
             شوفهم
           </Link>
@@ -114,13 +127,13 @@ export function TrainerShell({ children }: { children: ReactNode }) {
           <div className="flex items-center gap-4">
             <button
               onClick={() => setPasswordOpen(true)}
-              className="text-[13px] font-semibold text-text-muted transition-colors hover:text-accent-pressed"
+              className="min-h-10 text-[13px] font-semibold text-text-muted transition-colors hover:text-accent-pressed"
             >
               كلمة المرور
             </button>
             <button
-              onClick={logout}
-              className="text-[13px] font-semibold text-text-muted transition-colors hover:text-accent-pressed"
+              onClick={leave}
+              className="min-h-10 text-[13px] font-semibold text-text-muted transition-colors hover:text-accent-pressed"
             >
               خروج
             </button>
@@ -133,23 +146,32 @@ export function TrainerShell({ children }: { children: ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-border bg-bg/90 px-4 py-3 backdrop-blur md:hidden">
           <Brand size={30} markOnly />
-          <button
-            onClick={logout}
-            className="rounded-full border border-line px-3.5 py-1.5 text-[13px] font-semibold text-text-muted"
-          >
-            خروج
-          </button>
+          <div className="flex gap-2">
+            <button
+              onClick={() => setPasswordOpen(true)}
+              className="min-h-11 rounded-full px-3.5 text-[13px] font-semibold text-text-muted"
+            >
+              كلمة المرور
+            </button>
+            <button
+              onClick={leave}
+              className="min-h-11 rounded-full border border-line px-3.5 text-[13px] font-semibold text-text-muted"
+            >
+              خروج
+            </button>
+          </div>
         </header>
 
-        <nav className="flex gap-2 overflow-x-auto border-b border-border px-4 py-2.5 md:hidden">
+        <nav ref={phoneNav} className="relative z-1 flex gap-2 overflow-x-auto border-b border-border px-4 py-2.5 md:hidden">
           {NAV.map((item) => (
             <Link
               key={item.href}
               href={item.href}
+              aria-current={isActive(item) ? 'page' : undefined}
               className={cn(
-                'flex shrink-0 items-center gap-2 rounded-full px-3.5 py-2 text-[13.5px] font-semibold transition-colors',
+                'flex min-h-11 shrink-0 items-center gap-2 rounded-full px-3.5 text-[13.5px] font-semibold transition-colors',
                 isActive(item)
-                  ? 'bg-accent-tint text-accent-pressed'
+                  ? 'bg-accent-tint-2 text-accent-pressed'
                   : 'text-text-muted',
               )}
             >
