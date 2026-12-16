@@ -23,6 +23,18 @@ enum MuscleGroup {
   OTHER
 }
 
+/// v0.5 F9: what a check-in question asks for, and so how its answer is
+/// stored and validated. `TEXT`, `NUMBER` and `SINGLE_CHOICE` carry most
+/// weekly check-ins; `SCALE` and `MULTI_CHOICE` are here because adding a
+/// variant to a live enum is cheap only before there are answers to migrate.
+enum QuestionType {
+  TEXT
+  NUMBER
+  SCALE
+  SINGLE_CHOICE
+  MULTI_CHOICE
+}
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -39,9 +51,22 @@ model Trainer {
   passwordHash String
   createdAt    DateTime @default(now())
 
+  /// Which day this trainer's training week begins: 1 = Monday … 7 = Sunday
+  /// (ISO numbering). Not a global constant, because the trainer is the one
+  /// who knows when their weekly review happens — in this region usually
+  /// Saturday or Sunday, and the spec's ISO default is only a default.
+  ///
+  /// It decides two things that must never disagree: which days the weekly
+  /// summary adds up, and the `periodStart` a check-in submission is filed
+  /// under. Changing it re-slices past weeks on the summary, which is
+  /// harmless, but check-in submissions keep the `periodStart` they were
+  /// written with — so a change is a change from now on, not a rewrite.
+  weekStartDay Int @default(1)
+
   clients      Client[]
   templates    ProgramTemplate[]
   libraryItems ExerciseLibraryItem[]
+  checkInForms CheckInForm[]
 
   @@map("trainers")
 }
@@ -129,6 +154,9 @@ model Client {
   workoutPrograms WorkoutProgram[]
   nutritionPlans  NutritionPlan[]
   dailyLogs       DailyLog[]
+
+  checkInAssignments CheckInAssignment[]
+  checkInSubmissions CheckInSubmission[]
 
   @@index([trainerId])
   @@index([trainerId, archivedAt])
@@ -300,4 +328,132 @@ model DailyLog {
   @@unique([clientId, logDate])
   @@index([clientId, logDate])
   @@map("daily_logs")
+}
+
+/// v0.5 F9: a set of questions the trainer asks week after week.
+///
+/// A form is the trainer's, not the client's — one form is assigned to many
+/// clients, so editing it changes what everyone is asked next week. That is
+/// the point, and it is also why a question that already has answers can no
+/// longer change its meaning: see `CheckInQuestion`.
+model CheckInForm {
+  id          String  @id @default(uuid())
+  trainerId   String
+  trainer     Trainer @relation(fields: [trainerId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+
+  /// Retired rather than deleted once it has submissions, so past weeks keep
+  /// the form they were actually answered against.
+  isArchived Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  questions   CheckInQuestion[]
+  assignments CheckInAssignment[]
+  submissions CheckInSubmission[]
+
+  @@index([trainerId, isArchived])
+  @@map("checkin_forms")
+}
+
+/// One question on a form.
+///
+/// **Once a question has answers it is effectively frozen**: only
+/// `isRequired`, `orderIndex` and `isArchived` may still change, and deleting
+/// it archives instead. Editing the prompt, the type or the options would
+/// silently rewrite what past answers meant — last month's "7" would start
+/// reading against a different scale. The API enforces this with a 409; the
+/// foreign keys below cascade so that deleting a *trainer* still works.
+model CheckInQuestion {
+  id     String      @id @default(uuid())
+  formId String
+  form   CheckInForm @relation(fields: [formId], references: [id], onDelete: Cascade)
+
+  prompt     String
+  type       QuestionType
+  isRequired Boolean      @default(true)
+  /// Position on the form, ascending. Not unique: reordering swaps values and
+  /// a unique constraint would make that a two-step dance for no gain.
+  orderIndex Int
+  isArchived Boolean      @default(false)
+
+  /// `SINGLE_CHOICE` and `MULTI_CHOICE` only; empty for every other type.
+  options  String[]
+  /// `SCALE` only. Inclusive bounds — a 1–5 scale stores 1 and 5.
+  scaleMin Int?
+  scaleMax Int?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  answers CheckInAnswer[]
+
+  @@index([formId, orderIndex])
+  @@map("checkin_questions")
+}
+
+/// Which form a client is expected to fill in, and on which day.
+model CheckInAssignment {
+  id       String      @id @default(uuid())
+  clientId String
+  client   Client      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  formId   String
+  form     CheckInForm @relation(fields: [formId], references: [id], onDelete: Cascade)
+
+  /// ISO day number: 1 = Monday … 7 = Sunday. The day the trainer expects the
+  /// answers, which is what turns a pending check-in from UPCOMING to DUE.
+  dueDayOfWeek Int
+  /// Cleared instead of deleted, so past submissions keep their context.
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([clientId, formId])
+  @@index([clientId, isActive])
+  @@map("checkin_assignments")
+}
+
+/// One client's answers to one form for one week.
+///
+/// `periodStart` is the week's first day in `APP_TIMEZONE`, from the single
+/// `WEEK_START_DAY` constant the weekly summary also uses — storing the key
+/// rather than computing it on read is what keeps the two features agreeing
+/// after someone changes that constant.
+model CheckInSubmission {
+  id       String      @id @default(uuid())
+  clientId String
+  client   Client      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  formId   String
+  form     CheckInForm @relation(fields: [formId], references: [id], onDelete: Cascade)
+
+  periodStart DateTime @db.Date
+  submittedAt DateTime @default(now())
+
+  answers CheckInAnswer[]
+
+  /// One submission per client, per form, per week: re-submitting replaces
+  /// the answers rather than filing a second week.
+  @@unique([clientId, formId, periodStart])
+  @@index([clientId, periodStart])
+  @@map("checkin_submissions")
+}
+
+/// One answer. Exactly one of the three value columns is filled, chosen by
+/// the question's type — `TEXT` writes `textValue`, `NUMBER` and `SCALE`
+/// write `numberValue`, the two choice types write `choiceValues`.
+model CheckInAnswer {
+  id           String            @id @default(uuid())
+  submissionId String
+  submission   CheckInSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  questionId   String
+  question     CheckInQuestion   @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  textValue    String?
+  numberValue  Float?
+  choiceValues String[]
+
+  @@unique([submissionId, questionId])
+  @@index([questionId])
+  @@map("checkin_answers")
 }

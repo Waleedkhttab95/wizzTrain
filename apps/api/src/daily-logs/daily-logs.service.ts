@@ -1,11 +1,12 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import type { AuthenticatedUser, ClientDailyLogView, DailyLogView } from '@wizzapp/shared';
 import { ClientAccessService } from '../clients/client-access.service';
-import { addDays, parseIsoDate, startOfUtcDay, toIsoDate } from '../common/utils/date.util';
+import { addDays, parseIsoDate, toIsoDate } from '../common/utils/date.util';
 import { toDailyLogView } from './daily-logs.mapper';
 import { DailyLogsRepository } from './daily-logs.repository';
 import { DailyLogRangeDto } from './dto/daily-log-range.dto';
 import { UpsertDailyLogDto } from './dto/upsert-daily-log.dto';
+import { ClockService } from '../common/clock/clock.service';
 
 /** Default window for the trainer's log view when no range is supplied. */
 const DEFAULT_RANGE_DAYS = 30;
@@ -17,6 +18,7 @@ export class DailyLogsService {
   constructor(
     private readonly logs: DailyLogsRepository,
     private readonly access: ClientAccessService,
+    private readonly clock: ClockService,
   ) {}
 
   /** `POST /daily-logs` — the client submits (or re-submits) one day. */
@@ -24,7 +26,10 @@ export class DailyLogsService {
     const logDate = parseIsoDate(dto.logDate);
 
     // A log dated in the future is almost always a typo in the date field.
-    if (logDate.getTime() > addDays(startOfUtcDay(new Date()), 1).getTime()) {
+    // Tomorrow is still allowed: the trainee's device decides what day it is
+    // for them, and refusing their own "today" because the server had not
+    // reached it yet would be the rudest possible way to be right.
+    if (logDate.getTime() > addDays(this.clock.today(), 1).getTime()) {
       throw new BadRequestException('لا يمكن تسجيل بيانات لتاريخ في المستقبل');
     }
 
@@ -52,7 +57,7 @@ export class DailyLogsService {
   ): Promise<DailyLogView[]> {
     await this.access.assertCanAccess(user, clientId);
 
-    const { from, toExclusive } = resolveRange(range);
+    const { from, toExclusive } = resolveRange(range, this.clock.today());
     const rows = await this.logs.findRange(clientId, from, toExclusive);
     return rows.map(toDailyLogView);
   }
@@ -68,7 +73,7 @@ export class DailyLogsService {
   ): Promise<ClientDailyLogView[]> {
     await this.access.assertCanAccess(user, clientId);
 
-    const { from, toExclusive } = resolveRange(range);
+    const { from, toExclusive } = resolveRange(range, this.clock.today());
     const [rows, workoutDates] = await Promise.all([
       this.logs.findRange(clientId, from, toExclusive),
       this.logs.findWorkoutDates(clientId, from, toExclusive),
@@ -89,9 +94,16 @@ export class DailyLogsService {
   }
 }
 
-/** Resolves an optional `from`/`to` pair into a half-open `[from, toExclusive)` window. */
-export function resolveRange(range: DailyLogRangeDto): { from: Date; toExclusive: Date } {
-  const to = range.to ? parseIsoDate(range.to) : startOfUtcDay(new Date());
+/**
+ * Resolves an optional `from`/`to` pair into a half-open `[from, toExclusive)`
+ * window. `today` is passed in rather than read here so the default end of the
+ * range is the same day the rest of the app means — see `ClockService`.
+ */
+export function resolveRange(
+  range: DailyLogRangeDto,
+  today: Date,
+): { from: Date; toExclusive: Date } {
+  const to = range.to ? parseIsoDate(range.to) : today;
   const from = range.from ? parseIsoDate(range.from) : addDays(to, -(DEFAULT_RANGE_DAYS - 1));
 
   if (from.getTime() > to.getTime()) {

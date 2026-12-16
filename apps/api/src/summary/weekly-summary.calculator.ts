@@ -69,7 +69,14 @@ export interface WeeklyInputs {
  *    metric, not by 7. A client who logs weight on 3 days gets the average of
  *    those 3 days, rather than an average diluted by 4 blank days.
  */
-export function computeWeeklySummary(input: WeeklyInputs): WeeklySummaryView {
+/**
+ * Everything the summary computes from logs. Check-ins are not computed from
+ * anything — they are the client's own words, read and passed through — so
+ * the service attaches them rather than routing them through the arithmetic.
+ */
+export type ComputedWeeklySummary = Omit<WeeklySummaryView, 'checkIns'>;
+
+export function computeWeeklySummary(input: WeeklyInputs): ComputedWeeklySummary {
   const { range, logs, targets, adherence, adherenceDays, previous } = input;
 
   const weightTrend = buildWeightTrend(logs);

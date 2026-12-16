@@ -1,4 +1,5 @@
 import type { Role } from './roles';
+import type { WeekStartDay } from './week';
 
 /** `POST /auth/login` */
 export interface LoginResponse {
@@ -288,11 +289,14 @@ export interface WeekComparison {
 
 /** `GET /clients/:id/weekly-summary?week=YYYY-Www` */
 export interface WeeklySummaryView {
-  /** ISO week identifier, e.g. `2026-W35`. */
+  /** Week identifier, e.g. `2026-W35`. */
   week: string;
-  /** Monday of the ISO week, `YYYY-MM-DD`. */
+  /**
+   * First day of the week, `YYYY-MM-DD`. Which weekday that is depends on the
+   * trainer's `weekStartDay`, so do not assume Monday — read it from here.
+   */
   weekStart: string;
-  /** Sunday of the ISO week, `YYYY-MM-DD`. */
+  /** Last day of the week, `YYYY-MM-DD`, inclusive. */
   weekEnd: string;
   daysLogged: number;
   averageWeightKg: number | null;
@@ -310,6 +314,11 @@ export interface WeeklySummaryView {
   averageSleepHours: number | null;
   adherence: WeeklyAdherence;
   previousWeek: WeekComparison;
+  /**
+   * The week's check-ins, so the trainer reads what the client said beside
+   * what the numbers did. Empty when nothing was assigned that week.
+   */
+  checkIns: WeeklyCheckInView[];
 }
 
 /** Unified error body produced by the global exception filter. */
@@ -375,3 +384,175 @@ export interface ExerciseLibraryItemView {
  * read, not scrolled — past twenty rows the trainer should type another letter.
  */
 export const EXERCISE_LIBRARY_SEARCH_LIMIT = 20;
+
+/* ------------------------------------------------------------------ *
+ * v0.5 F9 — weekly check-ins
+ * ------------------------------------------------------------------ */
+
+/** What a check-in question asks for, and so how its answer is stored. */
+export type QuestionType = 'TEXT' | 'NUMBER' | 'SCALE' | 'SINGLE_CHOICE' | 'MULTI_CHOICE';
+
+/** Display order for the question-type picker: plainest first. */
+export const QUESTION_TYPES: readonly QuestionType[] = [
+  'TEXT',
+  'NUMBER',
+  'SCALE',
+  'SINGLE_CHOICE',
+  'MULTI_CHOICE',
+];
+
+/** The two types whose answers come from a fixed list. */
+export const CHOICE_QUESTION_TYPES: readonly QuestionType[] = ['SINGLE_CHOICE', 'MULTI_CHOICE'];
+
+export interface CheckInQuestionView {
+  id: string;
+  prompt: string;
+  type: QuestionType;
+  isRequired: boolean;
+  orderIndex: number;
+  isArchived: boolean;
+  /** Non-empty only for the choice types. */
+  options: string[];
+  /** Inclusive bounds, `SCALE` only. */
+  scaleMin: number | null;
+  scaleMax: number | null;
+  /**
+   * True once somebody has answered it. The editor uses this to grey out the
+   * prompt, the type and the options — changing those would rewrite what past
+   * answers meant, so the API refuses with a 409.
+   */
+  hasAnswers: boolean;
+}
+
+export interface CheckInFormView {
+  id: string;
+  title: string;
+  description: string | null;
+  isArchived: boolean;
+  questions: CheckInQuestionView[];
+  /** How many clients are currently assigned this form. */
+  assignedCount: number;
+  updatedAt: string;
+}
+
+/**
+ * A form is read week after week on a phone, so it stays short on purpose:
+ * the spec makes submission rate a success metric, and long forms are how
+ * that metric dies.
+ */
+export const CHECKIN_MAX_QUESTIONS = 7;
+
+/** Bounds a `SCALE` question's own bounds must sit inside. */
+export const CHECKIN_SCALE_LIMITS = { min: 0, max: 10 } as const;
+
+/** A choice question needs at least this many options to be worth asking. */
+export const CHECKIN_MIN_OPTIONS = 2;
+export const CHECKIN_MAX_OPTIONS = 8;
+
+/**
+ * The handful of choices that belong to the trainer rather than to any one
+ * client. Small on purpose — a settings screen nobody opens is worse than no
+ * settings screen.
+ */
+export interface TrainerSettingsView {
+  /**
+   * Which day this trainer's week begins: 1 = Monday … 7 = Sunday. It decides
+   * which days the weekly summary adds up and the period a check-in is filed
+   * under, so the two can never drift apart.
+   */
+  weekStartDay: WeekStartDay;
+}
+
+/** A form a client is expected to fill in, and when. */
+export interface CheckInAssignmentView {
+  formId: string;
+  title: string;
+  /** ISO day: 1 = Monday … 7 = Sunday. */
+  dueDayOfWeek: number;
+  isActive: boolean;
+  /** True once the form itself has been retired. */
+  isFormArchived: boolean;
+}
+
+/**
+ * Where a check-in stands this week, relative to the day it is expected.
+ * There is no `DONE`: `submittedAt` says whether it has been answered, and
+ * keeping the two apart means a late submission still reads as late.
+ */
+export type CheckInStatus = 'UPCOMING' | 'DUE' | 'OVERDUE';
+
+/** A question as the client sees it — no editing metadata. */
+export interface ClientQuestionView {
+  id: string;
+  prompt: string;
+  type: QuestionType;
+  isRequired: boolean;
+  options: string[];
+  scaleMin: number | null;
+  scaleMax: number | null;
+}
+
+/** One check-in the client owes this week. */
+export interface PendingCheckInView {
+  formId: string;
+  title: string;
+  description: string | null;
+  /** First day of the week this is filed under, `YYYY-MM-DD`. */
+  periodStart: string;
+  /** The calendar date the answers are expected, `YYYY-MM-DD`. */
+  dueDate: string;
+  status: CheckInStatus;
+  /** Null until they answer it this week. */
+  submittedAt: string | null;
+  questionCount: number;
+}
+
+/** A check-in opened for answering. */
+export interface ClientCheckInView extends PendingCheckInView {
+  questions: ClientQuestionView[];
+  /** What they already sent this week, so re-opening it is an edit. */
+  answers: CheckInAnswerInput[];
+}
+
+/**
+ * One answer on the way in. Exactly one field is filled, chosen by the
+ * question's type: `TEXT` sends `text`, `NUMBER` and `SCALE` send `number`,
+ * the two choice types send `choices`.
+ */
+export interface CheckInAnswerInput {
+  questionId: string;
+  text?: string;
+  number?: number;
+  choices?: string[];
+}
+
+export const CHECKIN_TEXT_MAX = 1000;
+
+/** One answer as the trainer reads it, carrying the question it answers. */
+export interface CheckInAnswerView {
+  questionId: string;
+  prompt: string;
+  type: QuestionType;
+  text: string | null;
+  number: number | null;
+  choices: string[];
+  /** Only set on a SCALE question — a bare 4 does not say 4 out of what. */
+  scaleMin: number | null;
+  scaleMax: number | null;
+  /** True when the question was answered; a skipped optional one is false. */
+  answered: boolean;
+}
+
+/**
+ * A check-in as it appears beside the week's numbers.
+ *
+ * `submittedAt: null` with no answers is a week the client did not check in —
+ * which is the thing the trainer most needs to see, so it is a row rather
+ * than an absence.
+ */
+export interface WeeklyCheckInView {
+  formId: string;
+  title: string;
+  submittedAt: string | null;
+  answers: CheckInAnswerView[];
+}

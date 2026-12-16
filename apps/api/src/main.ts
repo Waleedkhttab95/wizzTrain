@@ -1,10 +1,11 @@
-import { Logger, ValidationPipe, VersioningType } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import helmet from 'helmet';
 import { resolve } from 'node:path';
 import { AppModule } from './app.module';
+import { configureApp } from './configure-app';
 import type { AppConfig } from './config/app.config';
 import { setupSwagger } from './swagger';
 
@@ -18,8 +19,7 @@ async function bootstrap(): Promise<void> {
   const config = app.get(ConfigService).getOrThrow<AppConfig>('app');
   const logger = new Logger('Bootstrap');
 
-  app.setGlobalPrefix(config.apiPrefix);
-  app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
+  configureApp(app, { apiPrefix: config.apiPrefix, corsOrigins: config.corsOrigins });
 
   // Uploaded videos are served from disk. `crossOriginResourcePolicy` is
   // relaxed because the web app runs on a different origin and would otherwise
@@ -37,23 +37,6 @@ async function bootstrap(): Promise<void> {
   // Behind Nginx/Caddy in production (spec §11): without this the rate limiter
   // sees the proxy's IP for every request.
   app.set('trust proxy', 1);
-
-  app.enableCors({
-    origin: config.corsOrigins,
-    credentials: true,
-    methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
-  });
-
-  app.useGlobalPipes(
-    new ValidationPipe({
-      // Strip unknown properties and reject them outright, so a client cannot
-      // smuggle fields like `trainerId` into a DTO.
-      whitelist: true,
-      forbidNonWhitelisted: true,
-      transform: true,
-      transformOptions: { enableImplicitConversion: false },
-    }),
-  );
 
   // Registered after the pipes and versioning above so the generated schema
   // reflects the routes as they are actually served.

@@ -13,11 +13,9 @@ export const appConfig = registerAs('app', () => ({
   /**
    * The zone "today" and week boundaries are resolved in (v0.5 §5).
    *
-   * Nothing reads it yet: every date in the app is still UTC, which is correct
-   * for a `@db.Date` column but three hours out for a trainee logging between
-   * midnight and 03:00 in Riyadh. It is wired through now so F9's check-in
-   * period has one place to read, and the day-boundary change lands with the
-   * feature that can test it end to end.
+   * Read through `ClockService`, which is the only thing in the API that
+   * should be asking what day it is. Calling `new Date()` and taking its UTC
+   * date is wrong for the first three hours of every local day in Riyadh.
    */
   timezone: process.env.APP_TIMEZONE ?? 'Asia/Riyadh',
   /** Origin the invite links in v0.5 §F12 are built against. */

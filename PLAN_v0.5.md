@@ -7,9 +7,16 @@ Everything below was checked against the code as it stands on `main`, not
 against the v0 spec — in several places we have already gone past v0, and in
 one place we built something v0.5 defers.
 
-**Progress:** Phases 0, 1, 2 and 3 are done and on `main`. Phase 4 (F9 weekly
-check-ins) is next, and is blocked on Decisions B and C in §2 — which day the
-week starts, and what the first check-in form asks.
+**Progress:** Phases 0–3 are done and on `main`; **4a** (the five check-in
+tables and form/question CRUD) and **4b** (assignment, the trainer's week, and
+the trainer UI for both) are built. **Phase 4c** — the client's side — is next.
+
+**Decision B is settled, by making it the trainer's.** The week start is no
+longer a constant: `Trainer.weekStartDay` is chosen on the check-in screen,
+and the weekly summary slices by it. `WEEK_START_DAY` in
+`packages/shared/src/week.ts` is now only the default for a new trainer.
+**Decision C** is only needed to seed a default form in Phase 5 — the trainer
+builds their own form in the UI today.
 
 ---
 

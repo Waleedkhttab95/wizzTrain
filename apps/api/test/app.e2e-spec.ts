@@ -1,7 +1,12 @@
 import type { INestApplication } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import request from 'supertest';
-import { EXERCISE_LIBRARY_SEARCH_LIMIT } from '@wizzapp/shared';
+import {
+  CHECKIN_MAX_QUESTIONS,
+  EXERCISE_LIBRARY_SEARCH_LIMIT,
+  createWeekMath,
+} from '@wizzapp/shared';
+import { calendarDateIn, toIsoDate } from '../src/common/utils/date.util';
 import type { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp, uniqueEmail } from './setup';
 
@@ -1147,6 +1152,640 @@ describe('Personal Training Platform (e2e)', () => {
 
     it('is closed to clients', () =>
       http.get(`${API}/exercise-library`).set(asClient()).expect(403));
+  });
+
+  describe('F9 (v0.5) — check-in forms', () => {
+    let formId: string;
+
+    it('starts a form with no questions on it', async () => {
+      const { body } = await http
+        .post(`${API}/checkin-forms`)
+        .set(asTrainer())
+        .send({ title: 'مراجعة الأسبوع', description: 'ثلاثة أسئلة كل أحد' })
+        .expect(201);
+
+      expect(body).toMatchObject({ title: 'مراجعة الأسبوع', isArchived: false, questions: [] });
+      formId = body.id;
+    });
+
+    it('keeps a question to the shape its type implies', async () => {
+      const text = await http
+        .post(`${API}/checkin-forms/${formId}/questions`)
+        .set(asTrainer())
+        .send({ prompt: 'كيف كان أسبوعك؟', type: 'TEXT', options: ['تمام'] })
+        .expect(201);
+      // The options were dropped: a TEXT question has none.
+      expect(text.body).toMatchObject({ type: 'TEXT', options: [], scaleMin: null });
+
+      const scale = await http
+        .post(`${API}/checkin-forms/${formId}/questions`)
+        .set(asTrainer())
+        .send({ prompt: 'نومك من ١ إلى ٥؟', type: 'SCALE', scaleMin: 1, scaleMax: 5 })
+        .expect(201);
+      expect(scale.body).toMatchObject({ scaleMin: 1, scaleMax: 5, options: [] });
+
+      const choice = await http
+        .post(`${API}/checkin-forms/${formId}/questions`)
+        .set(asTrainer())
+        .send({
+          prompt: 'التزامك بالخطة؟',
+          type: 'SINGLE_CHOICE',
+          options: ['تمام', 'متوسط', 'ضعيف'],
+        })
+        .expect(201);
+      expect(choice.body.options).toEqual(['تمام', 'متوسط', 'ضعيف']);
+    });
+
+    it('refuses a question that could not be answered', async () => {
+      await http
+        .post(`${API}/checkin-forms/${formId}/questions`)
+        .set(asTrainer())
+        .send({ prompt: 'اختر', type: 'SINGLE_CHOICE' })
+        .expect(400);
+
+      await http
+        .post(`${API}/checkin-forms/${formId}/questions`)
+        .set(asTrainer())
+        .send({ prompt: 'من ٥ إلى ٥؟', type: 'SCALE', scaleMin: 5, scaleMax: 5 })
+        .expect(400);
+    });
+
+    it('stops the form growing past seven questions', async () => {
+      const { body: before } = await http
+        .get(`${API}/checkin-forms/${formId}`)
+        .set(asTrainer())
+        .expect(200);
+
+      for (let i = before.questions.length; i < CHECKIN_MAX_QUESTIONS; i += 1) {
+        await http
+          .post(`${API}/checkin-forms/${formId}/questions`)
+          .set(asTrainer())
+          .send({ prompt: `سؤال رقم ${i}`, type: 'TEXT' })
+          .expect(201);
+      }
+
+      await http
+        .post(`${API}/checkin-forms/${formId}/questions`)
+        .set(asTrainer())
+        .send({ prompt: 'سؤال زائد', type: 'TEXT' })
+        .expect(409);
+    });
+
+    it('deletes a question nobody has answered', async () => {
+      const { body: form } = await http
+        .get(`${API}/checkin-forms/${formId}`)
+        .set(asTrainer())
+        .expect(200);
+      const spare = form.questions[form.questions.length - 1];
+
+      const { body } = await http
+        .delete(`${API}/checkin-forms/${formId}/questions/${spare.id}`)
+        .set(asTrainer())
+        .expect(200);
+
+      expect(body).toEqual({ archived: false });
+    });
+
+    describe('once a question has been answered', () => {
+      let answeredId: string;
+
+      beforeAll(async () => {
+        const { body } = await http
+          .get(`${API}/checkin-forms/${formId}`)
+          .set(asTrainer())
+          .expect(200);
+        answeredId = body.questions.find((q: { type: string }) => q.type === 'SCALE').id;
+
+        // 4a has no submit route yet, so the answer is written directly — the
+        // rule under test is about answers existing, not about how they got in.
+        await prisma.checkInSubmission.create({
+          data: {
+            clientId,
+            formId,
+            periodStart: new Date('2026-12-14T00:00:00.000Z'),
+            answers: { create: [{ questionId: answeredId, numberValue: 4 }] },
+          },
+        });
+      });
+
+      it('reports it as answered, so the editor can grey it out', async () => {
+        const { body } = await http
+          .get(`${API}/checkin-forms/${formId}`)
+          .set(asTrainer())
+          .expect(200);
+
+        const question = body.questions.find((q: { id: string }) => q.id === answeredId);
+        expect(question.hasAnswers).toBe(true);
+      });
+
+      it('refuses to change what it means', async () => {
+        await http
+          .patch(`${API}/checkin-forms/${formId}/questions/${answeredId}`)
+          .set(asTrainer())
+          .send({ prompt: 'سؤال مختلف تمامًا' })
+          .expect(409);
+
+        await http
+          .patch(`${API}/checkin-forms/${formId}/questions/${answeredId}`)
+          .set(asTrainer())
+          .send({ scaleMin: 0, scaleMax: 10 })
+          .expect(409);
+      });
+
+      it('still lets it be reordered, made optional, or archived', async () => {
+        await http
+          .patch(`${API}/checkin-forms/${formId}/questions/${answeredId}`)
+          .set(asTrainer())
+          .send({ isRequired: false, orderIndex: 0 })
+          .expect(200);
+
+        const { body } = await http
+          .delete(`${API}/checkin-forms/${formId}/questions/${answeredId}`)
+          .set(asTrainer())
+          .expect(200);
+        expect(body).toEqual({ archived: true });
+      });
+
+      it('archives the form instead of deleting it', async () => {
+        const { body } = await http
+          .delete(`${API}/checkin-forms/${formId}`)
+          .set(asTrainer())
+          .expect(200);
+        expect(body).toEqual({ archived: true });
+
+        // Gone from the working shelf, still there when asked for.
+        const shelf = await http.get(`${API}/checkin-forms`).set(asTrainer()).expect(200);
+        expect(shelf.body.map((f: { id: string }) => f.id)).not.toContain(formId);
+
+        const all = await http
+          .get(`${API}/checkin-forms?includeArchived=true`)
+          .set(asTrainer())
+          .expect(200);
+        expect(all.body.map((f: { id: string }) => f.id)).toContain(formId);
+      });
+    });
+
+    it('is closed to clients', async () => {
+      await http.get(`${API}/checkin-forms`).set(asClient()).expect(403);
+      await http.post(`${API}/checkin-forms`).set(asClient()).send({ title: 'نموذجي' }).expect(403);
+    });
+  });
+
+  describe('F9 (v0.5) — the trainer’s week, and assigning a form', () => {
+    let assignableId: string;
+
+    beforeAll(async () => {
+      const { body } = await http
+        .post(`${API}/checkin-forms`)
+        .set(asTrainer())
+        .send({ title: 'مراجعة قابلة للإسناد' })
+        .expect(201);
+      assignableId = body.id;
+
+      await http
+        .post(`${API}/checkin-forms/${assignableId}/questions`)
+        .set(asTrainer())
+        .send({ prompt: 'كيف كان أسبوعك؟', type: 'TEXT' })
+        .expect(201);
+    });
+
+    it('starts the trainer on ISO Monday until they say otherwise', async () => {
+      const { body } = await http.get(`${API}/trainer/settings`).set(asTrainer()).expect(200);
+      expect(body).toEqual({ weekStartDay: 1 });
+    });
+
+    it('lets the trainer move their week to Sunday', async () => {
+      const { body } = await http
+        .patch(`${API}/trainer/settings`)
+        .set(asTrainer())
+        .send({ weekStartDay: 7 })
+        .expect(200);
+      expect(body).toEqual({ weekStartDay: 7 });
+    });
+
+    it('slices the weekly summary by the day the trainer chose', async () => {
+      const sunday = await http
+        .get(`${API}/clients/${clientId}/weekly-summary`)
+        .set(asTrainer())
+        .expect(200);
+
+      await http.patch(`${API}/trainer/settings`).set(asTrainer()).send({ weekStartDay: 1 });
+      const monday = await http
+        .get(`${API}/clients/${clientId}/weekly-summary`)
+        .set(asTrainer())
+        .expect(200);
+
+      // Same moment in time, two different seven-day windows.
+      expect(sunday.body.weekStart).not.toEqual(monday.body.weekStart);
+    });
+
+    /**
+     * The contract between the two apps, not the behaviour of one of them.
+     *
+     * Two bugs in v0.5 had the same shape: a value both sides agreed on the
+     * *form* of and disagreed on the *meaning* of, with green tests on each
+     * side because each half was self-consistent. `PUT` was refused by CORS
+     * while supertest, which never sends a preflight, passed. And a week
+     * identifier computed on the ISO calendar was resolved on the trainer's,
+     * so the web app asked for one week and was answered about another.
+     *
+     * This asserts the thing neither side can check alone: that the
+     * identifier a client computes for today is the one the server calls
+     * today, and that resolving it gives back the week the server reported.
+     */
+    it('agrees with a client about which week it is', async () => {
+      await http
+        .patch(`${API}/trainer/settings`)
+        .set(asTrainer())
+        .send({ weekStartDay: 7 })
+        .expect(200);
+
+      const { body } = await http
+        .get(`${API}/clients/${clientId}/weekly-summary`)
+        .set(asTrainer())
+        .expect(200);
+
+      // Exactly what a client does: build the math from the trainer's setting.
+      const weeks = createWeekMath(7);
+      const today = calendarDateIn(process.env.APP_TIMEZONE ?? 'Asia/Riyadh');
+
+      expect(body.week).toBe(weeks.formatWeekId(today));
+
+      const range = weeks.parseWeekId(body.week);
+      expect(body.weekStart).toBe(toIsoDate(range.start));
+      expect(body.weekEnd).toBe(toIsoDate(range.end));
+
+      // The week contains today. An off-by-one week would not, which is
+      // precisely what the trainer's screen was showing.
+      expect(range.start.getTime()).toBeLessThanOrEqual(today.getTime());
+      expect(range.end.getTime()).toBeGreaterThanOrEqual(today.getTime());
+
+      // And it begins on the day the trainer actually chose.
+      expect(((range.start.getUTCDay() + 6) % 7) + 1).toBe(7);
+    });
+
+    it('still agrees after the trainer moves their week', async () => {
+      await http
+        .patch(`${API}/trainer/settings`)
+        .set(asTrainer())
+        .send({ weekStartDay: 3 })
+        .expect(200);
+
+      const { body } = await http
+        .get(`${API}/clients/${clientId}/weekly-summary`)
+        .set(asTrainer())
+        .expect(200);
+
+      const weeks = createWeekMath(3);
+      expect(body.week).toBe(
+        weeks.formatWeekId(calendarDateIn(process.env.APP_TIMEZONE ?? 'Asia/Riyadh')),
+      );
+      expect(((weeks.parseWeekId(body.week).start.getUTCDay() + 6) % 7) + 1).toBe(3);
+
+      // Leave the trainer where the other cases expect to find them.
+      await http.patch(`${API}/trainer/settings`).set(asTrainer()).send({ weekStartDay: 1 });
+    });
+
+    it('refuses a day that is not a day of the week', async () => {
+      await http
+        .patch(`${API}/trainer/settings`)
+        .set(asTrainer())
+        .send({ weekStartDay: 0 })
+        .expect(400);
+      await http
+        .patch(`${API}/trainer/settings`)
+        .set(asTrainer())
+        .send({ weekStartDay: 8 })
+        .expect(400);
+    });
+
+    it('is the trainer’s own setting, not the client’s', async () => {
+      await http.get(`${API}/trainer/settings`).set(asClient()).expect(403);
+    });
+
+    it('assigns the form to a client on a chosen day', async () => {
+      const { body } = await http
+        .put(`${API}/clients/${clientId}/checkin-assignments`)
+        .set(asTrainer())
+        .send({ formId: assignableId, dueDayOfWeek: 7 })
+        .expect(200);
+
+      expect(body).toMatchObject({ formId: assignableId, dueDayOfWeek: 7, isActive: true });
+    });
+
+    it('moves the day instead of filing a second check-in', async () => {
+      await http
+        .put(`${API}/clients/${clientId}/checkin-assignments`)
+        .set(asTrainer())
+        .send({ formId: assignableId, dueDayOfWeek: 5 })
+        .expect(200);
+
+      const { body } = await http
+        .get(`${API}/clients/${clientId}/checkin-assignments`)
+        .set(asTrainer())
+        .expect(200);
+
+      const mine = body.filter((a: { formId: string }) => a.formId === assignableId);
+      expect(mine).toHaveLength(1);
+      expect(mine[0].dueDayOfWeek).toBe(5);
+    });
+
+    it('refuses to assign a form with nothing on it to answer', async () => {
+      const { body: empty } = await http
+        .post(`${API}/checkin-forms`)
+        .set(asTrainer())
+        .send({ title: 'نموذج فارغ' })
+        .expect(201);
+
+      await http
+        .put(`${API}/clients/${clientId}/checkin-assignments`)
+        .set(asTrainer())
+        .send({ formId: empty.id, dueDayOfWeek: 7 })
+        .expect(409);
+    });
+
+    it('removes an assignment the client never answered', async () => {
+      const { body } = await http
+        .delete(`${API}/clients/${clientId}/checkin-assignments/${assignableId}`)
+        .set(asTrainer())
+        .expect(200);
+
+      expect(body).toEqual({ deactivated: false });
+    });
+
+    it('is closed to clients', async () => {
+      await http.get(`${API}/clients/${clientId}/checkin-assignments`).set(asClient()).expect(403);
+    });
+
+    /**
+     * Assignment is the first route on a verb the API had never used, and
+     * every test above reaches the server directly — so CORS is invisible to
+     * them, and a real browser met the preflight refusal instead. These
+     * assert the allowed verbs against the ones the app actually answers on.
+     */
+    it.each(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])(
+      'lets a browser through the preflight for %s',
+      async (method) => {
+        const { headers } = await http
+          .options(`${API}/clients/${clientId}/checkin-assignments`)
+          .set('Origin', 'http://localhost:3002')
+          .set('Access-Control-Request-Method', method)
+          .expect(204);
+
+        expect(headers['access-control-allow-methods']).toContain(method);
+      },
+    );
+  });
+
+  describe('F9 (v0.5) — the client answering a check-in', () => {
+    let formId: string;
+    let scaleId: string;
+    let choiceId: string;
+    let textId: string;
+
+    beforeAll(async () => {
+      const { body: form } = await http
+        .post(`${API}/checkin-forms`)
+        .set(asTrainer())
+        .send({ title: 'مراجعة المتدرب' })
+        .expect(201);
+      formId = form.id;
+
+      const scale = await http
+        .post(`${API}/checkin-forms/${formId}/questions`)
+        .set(asTrainer())
+        .send({ prompt: 'نومك؟', type: 'SCALE', scaleMin: 1, scaleMax: 5 })
+        .expect(201);
+      scaleId = scale.body.id;
+
+      const choice = await http
+        .post(`${API}/checkin-forms/${formId}/questions`)
+        .set(asTrainer())
+        .send({ prompt: 'التزامك؟', type: 'SINGLE_CHOICE', options: ['تمام', 'متوسط', 'ضعيف'] })
+        .expect(201);
+      choiceId = choice.body.id;
+
+      const text = await http
+        .post(`${API}/checkin-forms/${formId}/questions`)
+        .set(asTrainer())
+        .send({ prompt: 'أي ملاحظة؟', type: 'TEXT', isRequired: false })
+        .expect(201);
+      textId = text.body.id;
+
+      await http
+        .put(`${API}/clients/${clientId}/checkin-assignments`)
+        .set(asTrainer())
+        .send({ formId, dueDayOfWeek: 7 })
+        .expect(200);
+    });
+
+    it('tells the client what they owe this week', async () => {
+      const { body } = await http.get(`${API}/checkins/pending`).set(asClient()).expect(200);
+
+      const mine = body.find((entry: { formId: string }) => entry.formId === formId);
+      expect(mine).toMatchObject({ title: 'مراجعة المتدرب', submittedAt: null, questionCount: 3 });
+      expect(['UPCOMING', 'DUE', 'OVERDUE']).toContain(mine.status);
+      expect(mine.periodStart).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    });
+
+    it('opens the form with its live questions and no editing metadata', async () => {
+      const { body } = await http.get(`${API}/checkins/${formId}`).set(asClient()).expect(200);
+
+      expect(body.questions).toHaveLength(3);
+      expect(body.questions[0]).toEqual({
+        id: scaleId,
+        prompt: 'نومك؟',
+        type: 'SCALE',
+        isRequired: true,
+        options: [],
+        scaleMin: 1,
+        scaleMax: 5,
+      });
+      expect(body.answers).toEqual([]);
+    });
+
+    it('refuses an answer that does not fit its question', async () => {
+      // 7 on a 1–5 scale.
+      await http
+        .post(`${API}/checkins/${formId}/submit`)
+        .set(asClient())
+        .send({ answers: [{ questionId: scaleId, number: 7 }] })
+        .expect(400);
+
+      // A choice the trainer never offered.
+      await http
+        .post(`${API}/checkins/${formId}/submit`)
+        .set(asClient())
+        .send({
+          answers: [
+            { questionId: scaleId, number: 3 },
+            { questionId: choiceId, choices: ['ممتاز'] },
+          ],
+        })
+        .expect(400);
+    });
+
+    it('refuses a submission that leaves a required question blank', async () => {
+      await http
+        .post(`${API}/checkins/${formId}/submit`)
+        .set(asClient())
+        .send({ answers: [{ questionId: scaleId, number: 3 }] })
+        .expect(400);
+    });
+
+    it('files the answers, and says when', async () => {
+      const { body } = await http
+        .post(`${API}/checkins/${formId}/submit`)
+        .set(asClient())
+        .send({
+          answers: [
+            { questionId: scaleId, number: 4 },
+            { questionId: choiceId, choices: ['تمام'] },
+          ],
+        })
+        .expect(201);
+
+      expect(body.submittedAt).not.toBeNull();
+      // The optional question was left out and simply has no answer.
+      expect(body.answers).toHaveLength(2);
+    });
+
+    it('carries the answers back when the form is reopened', async () => {
+      const { body } = await http.get(`${API}/checkins/${formId}`).set(asClient()).expect(200);
+
+      expect(body.submittedAt).not.toBeNull();
+      expect(body.answers).toEqual(
+        expect.arrayContaining([
+          { questionId: scaleId, number: 4 },
+          { questionId: choiceId, choices: ['تمام'] },
+        ]),
+      );
+    });
+
+    it('replaces the week rather than filing a second one', async () => {
+      await http
+        .post(`${API}/checkins/${formId}/submit`)
+        .set(asClient())
+        .send({
+          answers: [
+            { questionId: scaleId, number: 2 },
+            { questionId: choiceId, choices: ['ضعيف'] },
+            { questionId: textId, text: 'أسبوع صعب' },
+          ],
+        })
+        .expect(201);
+
+      const { body } = await http.get(`${API}/checkins/${formId}`).set(asClient()).expect(200);
+      expect(body.answers).toHaveLength(3);
+      expect(body.answers).toEqual(expect.arrayContaining([{ questionId: scaleId, number: 2 }]));
+
+      const rows = await prisma.checkInSubmission.count({ where: { clientId, formId } });
+      expect(rows).toBe(1);
+    });
+
+    it('shows as answered on the pending list', async () => {
+      const { body } = await http.get(`${API}/checkins/pending`).set(asClient()).expect(200);
+      const mine = body.find((entry: { formId: string }) => entry.formId === formId);
+      expect(mine.submittedAt).not.toBeNull();
+    });
+
+    it('puts the answers on the weekly summary, beside the numbers', async () => {
+      // Re-assign: the previous test stopped it.
+      await http
+        .put(`${API}/clients/${clientId}/checkin-assignments`)
+        .set(asTrainer())
+        .send({ formId, dueDayOfWeek: 7 })
+        .expect(200);
+
+      await http
+        .post(`${API}/checkins/${formId}/submit`)
+        .set(asClient())
+        .send({
+          answers: [
+            { questionId: scaleId, number: 5 },
+            { questionId: choiceId, choices: ['تمام'] },
+            { questionId: textId, text: 'أسبوع ممتاز' },
+          ],
+        })
+        .expect(201);
+
+      const { body } = await http
+        .get(`${API}/clients/${clientId}/weekly-summary`)
+        .set(asTrainer())
+        .expect(200);
+
+      // The numbers are still there — this is one screen, not two.
+      expect(body).toHaveProperty('daysLogged');
+      expect(body).toHaveProperty('adherence');
+
+      const review = body.checkIns.find((entry: { formId: string }) => entry.formId === formId);
+      expect(review.submittedAt).not.toBeNull();
+      expect(review.answers).toHaveLength(3);
+      expect(review.answers).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ prompt: 'نومك؟', number: 5, answered: true }),
+          expect.objectContaining({ prompt: 'التزامك؟', choices: ['تمام'], answered: true }),
+          expect.objectContaining({ prompt: 'أي ملاحظة؟', text: 'أسبوع ممتاز', answered: true }),
+        ]),
+      );
+    });
+
+    it('reports a form that was never answered rather than hiding it', async () => {
+      const { body: form } = await http
+        .post(`${API}/checkin-forms`)
+        .set(asTrainer())
+        .send({ title: 'مراجعة لم تُجب' })
+        .expect(201);
+
+      await http
+        .post(`${API}/checkin-forms/${form.id}/questions`)
+        .set(asTrainer())
+        .send({ prompt: 'سؤال', type: 'TEXT' })
+        .expect(201);
+
+      await http
+        .put(`${API}/clients/${clientId}/checkin-assignments`)
+        .set(asTrainer())
+        .send({ formId: form.id, dueDayOfWeek: 3 })
+        .expect(200);
+
+      const { body } = await http
+        .get(`${API}/clients/${clientId}/weekly-summary`)
+        .set(asTrainer())
+        .expect(200);
+
+      const missed = body.checkIns.find((entry: { formId: string }) => entry.formId === form.id);
+      expect(missed).toMatchObject({ submittedAt: null, answers: [] });
+    });
+
+    it('leaves a week before the form existed alone', async () => {
+      // A form assigned today did not exist in March; reporting it as missed
+      // then would invent a failure the client never had.
+      const { body } = await http
+        .get(`${API}/clients/${clientId}/weekly-summary`)
+        .query({ week: '2026-W10' })
+        .set(asTrainer())
+        .expect(200);
+
+      expect(body.checkIns).toEqual([]);
+    });
+
+    it('is closed to the trainer, who has their own routes', async () => {
+      await http.get(`${API}/checkins/pending`).set(asTrainer()).expect(403);
+    });
+
+    it('hides a form once the assignment is stopped', async () => {
+      await http
+        .delete(`${API}/clients/${clientId}/checkin-assignments/${formId}`)
+        .set(asTrainer())
+        .expect(200);
+
+      const { body } = await http.get(`${API}/checkins/pending`).set(asClient()).expect(200);
+      expect(body.map((entry: { formId: string }) => entry.formId)).not.toContain(formId);
+
+      // And it can no longer be answered.
+      await http.get(`${API}/checkins/${formId}`).set(asClient()).expect(404);
+    });
   });
 
   describe('role and ownership enforcement', () => {

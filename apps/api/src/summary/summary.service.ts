@@ -1,10 +1,13 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import type { AuthenticatedUser, WeeklySummaryView } from '@wizzapp/shared';
+import { CheckInsWeeklyService } from '../checkins/checkins-weekly.service';
+import { ClockService } from '../common/clock/clock.service';
 import { ClientAccessService } from '../clients/client-access.service';
-import { weekRangeOf, parseWeekId, previousWeek, type WeekRange } from '../common/utils/date.util';
+import { createWeekMath, type WeekRange } from '../common/utils/date.util';
 import { DailyLogsRepository } from '../daily-logs/daily-logs.repository';
 import { NutritionRepository } from '../nutrition/nutrition.repository';
 import { SummaryRepository } from './summary.repository';
+import { TrainerSettingsService } from '../trainer-settings/trainer-settings.service';
 import {
   computeWeeklySummary,
   type AdherenceCounts,
@@ -25,6 +28,9 @@ export class SummaryService {
     private readonly nutrition: NutritionRepository,
     private readonly summary: SummaryRepository,
     private readonly access: ClientAccessService,
+    private readonly settings: TrainerSettingsService,
+    private readonly checkIns: CheckInsWeeklyService,
+    private readonly clock: ClockService,
   ) {}
 
   async getWeeklySummary(
@@ -34,16 +40,24 @@ export class SummaryService {
   ): Promise<WeeklySummaryView> {
     await this.access.assertCanAccess(user, clientId);
 
-    const range = this.resolveWeek(week);
-    const previous = previousWeek(range);
+    // Weeks are sliced the trainer's way, for the client's summary as much as
+    // the trainer's — otherwise the two of them read different seven days.
+    const weeks = createWeekMath(await this.settings.weekStartDayForClient(clientId));
+
+    const range = this.resolveWeek(weeks, this.clock.today(), week);
+    const previous = weeks.previousWeek(range);
 
     // Everything the summary needs, fetched concurrently: two log windows, the
-    // active targets and the program the adherence rate is measured against.
-    const [logs, previousLogs, targets, program] = await Promise.all([
+    // active targets, the program the adherence rate is measured against, and
+    // the week's check-ins. The week starts on the trainer's day, which is
+    // also the key a submission is filed under, so `range.start` is the
+    // period without further conversion.
+    const [logs, previousLogs, targets, program, checkIns] = await Promise.all([
       this.dailyLogs.findMetricsInRange(clientId, range.start, range.endExclusive),
       this.dailyLogs.findMetricsInRange(clientId, previous.start, previous.endExclusive),
       this.nutrition.findActiveTargets(clientId),
       this.summary.findActiveProgram(clientId),
+      this.checkIns.forWeek(clientId, range.start, range.endExclusive),
     ]);
 
     const [adherence, previousAdherence, adherenceDays] = program
@@ -63,7 +77,7 @@ export class SummaryService {
       previous: { logs: previousLogs, adherence: previousAdherence },
     };
 
-    return computeWeeklySummary(inputs);
+    return { ...computeWeeklySummary(inputs), checkIns };
   }
 
   /**
@@ -91,13 +105,17 @@ export class SummaryService {
     return this.summary.findDayActivity(program.id, range.start, range.endExclusive);
   }
 
-  private resolveWeek(week?: string): WeekRange {
+  private resolveWeek(
+    weeks: ReturnType<typeof createWeekMath>,
+    today: Date,
+    week?: string,
+  ): WeekRange {
     if (!week) {
-      return weekRangeOf(new Date());
+      return weeks.weekRangeOf(today);
     }
 
     try {
-      return parseWeekId(week);
+      return weeks.parseWeekId(week);
     } catch (error) {
       throw new BadRequestException(
         error instanceof RangeError

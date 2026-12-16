@@ -20,6 +20,7 @@ import { movedTowardGoal } from '@/lib/weightProgress';
 import { doneToday, suggestedDay } from '@/lib/workoutDay';
 import { palette } from '@/lib/palette';
 import { AccountMenu } from '@/components/client/AccountMenu';
+import { PendingCheckIns } from '@/components/client/PendingCheckIns';
 
 export default function HomePage() {
   const today = todayIso();
@@ -91,6 +92,10 @@ export default function HomePage() {
             where every tab can reach it. */}
         <AccountMenu className="lg:hidden" />
       </header>
+
+      {/* Above the daily log, because a weekly review has a deadline and the
+          log does not — and it disappears entirely once there is none owed. */}
+      <PendingCheckIns />
 
       {/* The day's single most important action. */}
       {streak.loggedToday ? (

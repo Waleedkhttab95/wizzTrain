@@ -6,10 +6,8 @@ import {
   counted,
   decimal,
   initials,
-  isoWeekOf,
   num,
   percent,
-  shiftIsoWeek,
   signed,
   weekLabel,
 } from './format';
@@ -86,35 +84,6 @@ describe('addDaysIso', () => {
 
   it('crosses a leap day correctly', () => {
     expect(addDaysIso('2028-02-28', 1)).toBe('2028-02-29');
-  });
-});
-
-describe('isoWeekOf — must agree with the API, which drives the summary', () => {
-  it.each([
-    ['2026-08-24', '2026-W35'], // Monday
-    ['2026-08-30', '2026-W35'], // Sunday of the same week
-    ['2026-08-31', '2026-W36'], // next Monday
-    ['2026-01-01', '2026-W01'], // Thursday, already week 1
-    ['2025-12-29', '2026-W01'], // Monday belonging to next year's week 1
-    ['2021-01-01', '2020-W53'], // Friday still inside 2020's 53rd week
-  ])('places %s in %s', (date, week) => {
-    expect(isoWeekOf(date)).toBe(week);
-  });
-});
-
-describe('shiftIsoWeek', () => {
-  it('steps within a year', () => {
-    expect(shiftIsoWeek('2026-W35', -1)).toBe('2026-W34');
-    expect(shiftIsoWeek('2026-W35', 1)).toBe('2026-W36');
-  });
-
-  it('crosses a year boundary in both directions', () => {
-    expect(shiftIsoWeek('2026-W01', -1)).toBe('2025-W52');
-    expect(shiftIsoWeek('2020-W53', 1)).toBe('2021-W01');
-  });
-
-  it('is its own inverse', () => {
-    expect(shiftIsoWeek(shiftIsoWeek('2026-W10', 5), -5)).toBe('2026-W10');
   });
 });
 

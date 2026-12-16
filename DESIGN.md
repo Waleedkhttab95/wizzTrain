@@ -255,6 +255,40 @@ A field that is really a listbox — the exercise-name combobox — wraps `Field
 in a `relative` div and hangs the options off `top-full`, so it inherits the
 shell instead of reimplementing it.
 
+### A builder that edits a list (`trainer/CheckInQuestionEditor.tsx`)
+
+The check-in form builder is the one shape in the app that is neither a form
+nor a table: a list of rows, each a small form of its own, where adding a row
+is the primary action and the rows reorder.
+
+Three rules make it read as one object rather than a stack of cards:
+
+- **One card per row, not one card per field.** The row's border is the only
+  border; the inputs inside it sit on the card's own ground with no second
+  frame. Fields that only apply to one question type — the options list, the
+  scale bounds — appear inside that same card when the type is chosen and take
+  no space when it is not.
+- **A disabled row explains itself.** A question that has been answered cannot
+  be reworded, so it greys out *and says why* in the row. A control that is
+  dead with no reason reads as a bug.
+- **The row count is a sentence, not a badge.** `counted()` from
+  `lib/format.ts` renders «بلا أسئلة» / «سؤال واحد» / «سؤالان» / «# أسئلة» —
+  see the plural rule under Right-to-left. A bare number in a pill would be
+  shorter and would read as broken Arabic.
+
+The client's side of the same data is the opposite shape: one question at a
+time, full screen, borrowed from the daily-log wizard
+(`app/client/checkin/[formId]`). Use the wizard shape whenever a trainee has
+to finish something; use the list shape whenever a trainer has to see
+everything at once.
+
+### A value that is a number on a scale
+
+A bare figure never ships on its own. On the client's buttons it is an
+`aria-label` («4 من 5»); on the trainer's summary it is rendered («4 من 5»).
+Both exist because the scale's bounds are the trainer's choice, so the same 4
+means something different on a different question.
+
 ### Progress and meters
 
 Every bar on a light surface is navy on a mist track. `Meter.tsx` maps
@@ -353,6 +387,15 @@ Recorded honestly rather than quietly:
   owner, before any accessibility audit.
 - **Placeholder contrast is 3.33:1**, for the reason given above. Mitigated by
   every field having a real label.
+- **A scale and a single-choice question are buttons with `aria-pressed`, not
+  a radiogroup.** The pattern is acceptable, but `role="radiogroup"` with
+  arrow-key navigation is the better fit for a one-of-many control. It wants
+  one decision across the whole app rather than a patch on the check-in
+  screen, so it is recorded here instead of half-applied.
+- **No component tests.** Every web test is a pure function in `lib/`; there
+  is no DOM environment and no testing library. Components now carry real
+  behaviour — which control a question type renders, the skipped and
+  not-submitted states — and none of it is covered.
 
 ---
 

@@ -1,22 +1,64 @@
 'use client';
 
-import type { ClientProfile, DailyLogView, WeeklySummaryView } from '@wizzapp/shared';
-import { useState } from 'react';
+import type {
+  ClientProfile,
+  DailyLogView,
+  TrainerSettingsView,
+  WeekMath,
+  WeekStartDay,
+  WeeklySummaryView,
+} from '@wizzapp/shared';
+import { ApiRoutes, WEEK_START_DAY } from '@wizzapp/shared';
+import { useMemo, useState } from 'react';
 import { ErrorNote, Loading } from '@/components/ui/Feedback';
 import { Num } from '@/components/ui/Num';
 import { cn } from '@/components/ui/cn';
 import { api } from '@/lib/api';
-import { counted, decimal, isoWeekOf, longDate, num, shiftIsoWeek, todayIso } from '@/lib/format';
+import { counted, decimal, longDate, num, todayIso } from '@/lib/format';
 import { useApi } from '@/lib/useApi';
+import { stepWeek, utcDay, weekBounds, weekMathFor } from '@/lib/trainerWeek';
 import { movedTowardGoal } from '@/lib/weightProgress';
 import { TREND_WEEKS, buildTrend, trendGeometry, trendWeeks } from './weeklyTrend';
 import { palette } from '@/lib/palette';
+import { WeeklyCheckIns } from './WeeklyCheckIns';
 
 /** How far back the trainer can page. Beyond this there is nothing to show. */
 const MAX_WEEKS_BACK = 52;
 
+/**
+ * Loads the trainer's week start before anything measures a week.
+ *
+ * The server slices weeks on the trainer's chosen day, and a week identifier
+ * only means something paired with the calendar it was written in: ask for
+ * `2026-W51` in Monday weeks and a Sunday-week server answers with a
+ * different seven days. The screen used to compute its own identifier from
+ * the ISO default and quietly read the wrong week for any trainer who moved
+ * their week start.
+ */
 export function WeeklySummaryScreen({ client }: { client: ClientProfile }) {
-  const currentWeek = isoWeekOf(todayIso());
+  const settings = useApi<TrainerSettingsView>(
+    (signal) => api.get<TrainerSettingsView>(ApiRoutes.trainerSettings.get, undefined, signal),
+    [],
+  );
+
+  if (settings.loading && !settings.data) return <Loading />;
+
+  // A settings read that fails should not take the screen with it; the ISO
+  // default is what a trainer who has never touched the setting has anyway.
+  return (
+    <WeeklySummary client={client} weekStartDay={settings.data?.weekStartDay ?? WEEK_START_DAY} />
+  );
+}
+
+function WeeklySummary({
+  client,
+  weekStartDay,
+}: {
+  client: ClientProfile;
+  weekStartDay: WeekStartDay;
+}) {
+  const weeks = useMemo(() => weekMathFor(weekStartDay), [weekStartDay]);
+  const currentWeek = weeks.formatWeekId(utcDay(todayIso()));
   const [week, setWeek] = useState(currentWeek);
 
   const summary = useApi<WeeklySummaryView>(
@@ -27,18 +69,18 @@ export function WeeklySummaryScreen({ client }: { client: ClientProfile }) {
 
   // The chart spans eight weeks, which the summary endpoint does not cover —
   // one range read of the raw logs, averaged per week on the client.
-  const trendRange = trendWeeks(week);
+  const trendRange = trendWeeks(weeks, week);
   const trendLogs = useApi<DailyLogView[]>(
     (signal) =>
       api.get<DailyLogView[]>(
         `/clients/${client.id}/daily-logs`,
-        { from: weekStartOf(trendRange[0]), to: weekEndOf(week) },
+        { from: weekBounds(weeks, trendRange[0]).start, to: weekBounds(weeks, week).end },
         signal,
       ),
     [client.id, week],
   );
 
-  const atOldest = week <= shiftIsoWeek(currentWeek, -MAX_WEEKS_BACK);
+  const atOldest = week <= stepWeek(weeks, currentWeek, -MAX_WEEKS_BACK);
   const atNewest = week >= currentWeek;
 
   return (
@@ -46,7 +88,7 @@ export function WeeklySummaryScreen({ client }: { client: ClientProfile }) {
       {/* Week switcher. In RTL the arrow glyphs are reversed: → steps back. */}
       <div className="flex max-w-full items-center gap-3 self-start rounded-full bg-surface-alt px-3 py-2">
         <ArrowButton
-          onClick={() => setWeek((w) => shiftIsoWeek(w, -1))}
+          onClick={() => setWeek((w) => stepWeek(weeks, w, -1))}
           disabled={atOldest}
           label="الأسبوع السابق"
         >
@@ -69,7 +111,7 @@ export function WeeklySummaryScreen({ client }: { client: ClientProfile }) {
         </div>
 
         <ArrowButton
-          onClick={() => setWeek((w) => shiftIsoWeek(w, 1))}
+          onClick={() => setWeek((w) => stepWeek(weeks, w, 1))}
           disabled={atNewest}
           label="الأسبوع التالي"
         >
@@ -92,6 +134,10 @@ export function WeeklySummaryScreen({ client }: { client: ClientProfile }) {
             goalWeightKg={client.goalWeightKg}
           />
 
+          {/* Directly under the headline numbers: they say what happened,
+              this says why, and apart they are each worth less. */}
+          <WeeklyCheckIns checkIns={summary.data.checkIns} />
+
           <section className="flex flex-col gap-4 rounded-[16px] bg-surface p-6">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="font-[family-name:var(--font-display)] text-[22px] font-bold">
@@ -112,7 +158,7 @@ export function WeeklySummaryScreen({ client }: { client: ClientProfile }) {
                 جارٍ التحميل…
               </div>
             ) : (
-              <WeightChart logs={trendLogs.data ?? []} endWeek={week} />
+              <WeightChart weeks={weeks} logs={trendLogs.data ?? []} endWeek={week} />
             )}
           </section>
 
@@ -279,8 +325,16 @@ function arrow(value: number): string {
 
 // ── Chart ────────────────────────────────────────────────────────────────
 
-function WeightChart({ logs, endWeek }: { logs: DailyLogView[]; endWeek: string }) {
-  const points = buildTrend(logs, endWeek);
+function WeightChart({
+  weeks,
+  logs,
+  endWeek,
+}: {
+  weeks: WeekMath;
+  logs: DailyLogView[];
+  endWeek: string;
+}) {
+  const points = buildTrend(weeks, logs, endWeek);
   const { dots, ticks, polyline, gridYs } = trendGeometry(points);
 
   if (dots.length === 0) {
@@ -515,26 +569,4 @@ function ArrowButton({
 function weekTitle(week: string): string {
   const match = /^\d{4}-W(\d{2})$/.exec(week);
   return match ? `أسبوع ${Number(match[1])}` : week;
-}
-
-/** ISO week → the Monday and Sunday it spans, as plain dates for the range query. */
-function weekStartOf(week: string): string {
-  return isoWeekBounds(week).start;
-}
-function weekEndOf(week: string): string {
-  return isoWeekBounds(week).end;
-}
-
-function isoWeekBounds(week: string): { start: string; end: string } {
-  const match = /^(\d{4})-W(\d{2})$/.exec(week);
-  if (!match) return { start: todayIso(), end: todayIso() };
-
-  const [, year, number] = match;
-  const jan4 = new Date(Date.UTC(Number(year), 0, 4));
-  const offset = (jan4.getUTCDay() + 6) % 7;
-  const monday = new Date(jan4.getTime() - offset * 86_400_000);
-  monday.setUTCDate(monday.getUTCDate() + (Number(number) - 1) * 7);
-
-  const sunday = new Date(monday.getTime() + 6 * 86_400_000);
-  return { start: monday.toISOString().slice(0, 10), end: sunday.toISOString().slice(0, 10) };
 }

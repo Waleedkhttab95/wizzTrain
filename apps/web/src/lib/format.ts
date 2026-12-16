@@ -1,5 +1,4 @@
 import { Fragment, createElement, type ReactNode } from 'react';
-import { formatWeekId, shiftWeekId } from '@wizzapp/shared';
 import { Num } from '@/components/ui/Num';
 
 /**
@@ -94,20 +93,15 @@ export function relativeDay(iso: string): string {
  * web used to carry its own copy, and a copy is a disagreement waiting to
  * happen. `WEEK_START_DAY` lives there.
  */
-export function isoWeekOf(iso: string): string {
-  return formatWeekId(new Date(`${iso}T00:00:00Z`));
-}
-
-export function shiftIsoWeek(week: string, delta: number): string {
-  try {
-    return shiftWeekId(week, delta);
-  } catch {
-    // The week picker steps blindly; an identifier that does not exist (week
-    // 53 of a 52-week year) leaves the caller where it was rather than
-    // throwing inside a click handler.
-    return week;
-  }
-}
+/*
+ * There is deliberately no `isoWeekOf` / `shiftIsoWeek` here any more.
+ *
+ * Both were bound to the ISO default, and a week identifier means nothing
+ * without the calendar it was written in: a trainer whose week starts on
+ * Sunday has different weeks, and asking the server for an ISO identifier
+ * got back a different seven days. Callers build the trainer's own
+ * `createWeekMath(weekStartDay)` and use that.
+ */
 
 export function weekLabel(week: string): string {
   const match = /^(\d{4})-W(\d{2})$/.exec(week);

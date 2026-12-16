@@ -6,12 +6,14 @@
  *
  * Week arithmetic is **not** here: it lives in `@wizzapp/shared` because the
  * web app computes week identifiers too, and the two must never disagree.
- * `WEEK_START_DAY` is the one constant that decides which day a week starts
- * on — see that module.
+ * `WEEK_START_DAY` is only the default. Each trainer chooses the day their
+ * own week starts, so anything slicing a real week builds its own helpers
+ * with `createWeekMath(day)` rather than reaching for the bare exports below.
  */
 
 export {
   WEEK_START_DAY,
+  createWeekMath,
   addDays,
   formatWeekId,
   parseWeekId,
@@ -45,4 +47,25 @@ export function parseIsoDate(value: string): Date {
 /** A Date → `YYYY-MM-DD` in UTC. */
 export function toIsoDate(date: Date): string {
   return date.toISOString().slice(0, 10);
+}
+
+/**
+ * The calendar date it is *right now* in a given timezone, as a UTC midnight.
+ *
+ * `new Date()` is a moment, not a day, and the day it falls on depends on
+ * where you stand: at 01:00 UTC on a Sunday it is already 04:00 Sunday in
+ * Riyadh, but at 22:00 UTC on Saturday it is Sunday there too. Check-ins are
+ * filed against the trainer's calendar week, so "which day is it" has to be
+ * answered in their timezone or a Saturday-evening submission lands in the
+ * wrong week.
+ */
+export function calendarDateIn(timeZone: string, at: Date = new Date()): Date {
+  // en-CA formats as YYYY-MM-DD, which is the shape parseIsoDate wants.
+  const local = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(at);
+  return parseIsoDate(local);
 }

@@ -45,10 +45,16 @@ export interface AdherenceSummary {
  * `logs` must be newest-first, and hold more than a week's worth when there is
  * more: the oldest one tells a new starter from someone who lapsed.
  */
+/**
+ * `today` is required rather than defaulted. A default of `new Date()` would
+ * be a UTC day, which is the wrong day for the first three hours of every
+ * local one — and a forgotten argument would take it silently. Callers get it
+ * from `ClockService`.
+ */
 export function summariseAdherence(
   logs: RecentLog[],
   client: ClientStart,
-  today = new Date(),
+  today: Date,
 ): AdherenceSummary {
   const end = startOfUtcDay(today);
 
