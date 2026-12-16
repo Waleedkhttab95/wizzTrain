@@ -75,6 +75,11 @@ export function percentOf(have: number | null, goal: number | null): number {
   return Math.round((have / goal) * 100);
 }
 
+/** A tenth over a target is rounding; past that it is worth saying. */
+export function isOver(percent: number): boolean {
+  return percent > 110;
+}
+
 export function HaveGoal({ have, goal, unit }: { have: number | null; goal: number | null; unit: string }) {
   // Both sides go through the same formatter, so a four-digit goal doesn't
   // appear without the separator its "have" already has.

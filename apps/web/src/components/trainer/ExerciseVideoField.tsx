@@ -88,6 +88,7 @@ export function ExerciseVideoField({
   }
 
   async function detach() {
+    if (!window.confirm('حذف فيديو هذا التمرين؟ ينحذف مباشرة.')) return;
     setBusy(true);
     try {
       await api.del(`/exercises/${exerciseId}/video`);

@@ -18,6 +18,9 @@ interface AuthState {
   user: AuthenticatedUser | null;
   /** True until the stored token has been checked against the API. */
   loading: boolean;
+  /** Why the stored session couldn't be checked. It is kept, not thrown away. */
+  sessionError: string | null;
+  retrySession: () => void;
   login: (email: string, password: string) => Promise<AuthenticatedUser>;
   acceptInvite: (token: string, password: string) => Promise<AuthenticatedUser>;
   logout: () => void;
@@ -33,6 +36,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [user, setUser] = useState<AuthenticatedUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const [sessionError, setSessionError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   const logout = useCallback(() => {
     tokenStore.clear();
@@ -51,7 +56,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [router]);
 
   // Restore the session on load: the token is only trustworthy if the API
-  // still recognises it, so ask rather than decode it here.
+  // still recognises it, so ask rather than decode it here. Only the API
+  // turning it down ends the session; a dropped connection says nothing.
   useEffect(() => {
     let cancelled = false;
 
@@ -65,8 +71,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .then((me) => {
         if (!cancelled) setUser(me);
       })
-      .catch(() => {
-        if (!cancelled) tokenStore.clear();
+      .catch((caught: unknown) => {
+        if (cancelled) return;
+        if (caught instanceof ApiError && (caught.isUnauthorized || caught.status === 403)) {
+          tokenStore.clear();
+        } else {
+          setSessionError(
+            caught instanceof ApiError ? caught.message : 'تعذّر التحقق من حسابك، حاول مرة أخرى',
+          );
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -75,11 +88,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
+  }, [attempt]);
+
+  const retrySession = useCallback(() => {
+    setSessionError(null);
+    setLoading(true);
+    setAttempt((count) => count + 1);
   }, []);
 
   /** Shared by login and invite acceptance — both end in a signed-in session. */
   const adopt = useCallback((result: LoginResponse) => {
     tokenStore.set(result.accessToken);
+    setSessionError(null);
 
     const me: AuthenticatedUser = {
       id: result.user.id,
@@ -112,8 +132,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ user, loading, login, logout, acceptInvite }),
-    [user, loading, login, logout, acceptInvite],
+    () => ({ user, loading, sessionError, retrySession, login, logout, acceptInvite }),
+    [user, loading, sessionError, retrySession, login, logout, acceptInvite],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
@@ -130,18 +150,18 @@ export function useAuth(): AuthState {
  * being restored, so a protected screen never flashes before the redirect.
  */
 export function useRequireRole(role: Role): AuthenticatedUser | null {
-  const { user, loading } = useAuth();
+  const { user, loading, sessionError } = useAuth();
   const router = useRouter();
 
   useEffect(() => {
-    if (loading) return;
+    if (loading || sessionError) return;
     if (!user) {
       router.replace('/login');
     } else if (user.role !== role) {
       // Signed in, wrong section — send them to their own.
       router.replace(homeFor(user.role));
     }
-  }, [user, loading, role, router]);
+  }, [user, loading, sessionError, role, router]);
 
   return user?.role === role ? user : null;
 }

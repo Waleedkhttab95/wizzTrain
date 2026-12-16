@@ -30,6 +30,7 @@ import { CreateExerciseLogDto } from './dto/create-exercise-log.dto';
 import { CreateProgramDto } from './dto/create-program.dto';
 import { CreateWorkoutDayDto } from './dto/create-workout-day.dto';
 import { UpdateExerciseItemDto } from './dto/update-exercise-item.dto';
+import { UpdateExerciseLogDto } from './dto/update-exercise-log.dto';
 import { SaveAsTemplateDto } from './dto/save-as-template.dto';
 import { UpdateProgramDto } from './dto/update-program.dto';
 import { UpdateProgramStatusDto } from './dto/update-program-status.dto';
@@ -289,6 +290,17 @@ export class ExercisesController {
     @Body() dto: CreateExerciseLogDto,
   ): Promise<ExerciseLogView> {
     return this.programs.logExercise(user, id, dto);
+  }
+
+  /** Correct a logged entry in place, so fixing a typo never risks losing it. */
+  @Roles(Role.Client)
+  @Patch('logs/:logId')
+  updateLog(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('logId', ParseUUIDPipe) logId: string,
+    @Body() dto: UpdateExerciseLogDto,
+  ): Promise<ExerciseLogView> {
+    return this.programs.updateLog(user, logId, dto);
   }
 
   /** Remove a logged set — a client undoing a mistake, or a trainer tidying up. */

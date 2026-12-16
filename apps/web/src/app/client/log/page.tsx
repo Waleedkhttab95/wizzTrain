@@ -8,6 +8,7 @@ import { Num } from '@/components/ui/Num';
 import { cn } from '@/components/ui/cn';
 import { useToast } from '@/components/ui/Toast';
 import { ApiError, api } from '@/lib/api';
+import { isFinished, markFinished } from '@/lib/finishedLogs';
 import { addDaysIso, counted, longDate, todayIso } from '@/lib/format';
 import {
   FIELDS,
@@ -20,12 +21,15 @@ import {
   parseEntry,
   previousValue,
   rangeProblem,
+  resumeStep,
   seedValues,
   type FieldKey,
   type Values,
 } from '@/lib/logWizard';
+import { createSaveQueue, type SaveState } from '@/lib/saveQueue';
 import { computeStreak, logFor, previousLog, streakDots } from '@/lib/streak';
 import { useApi } from '@/lib/useApi';
+import { useUnsavedGuard } from '@/lib/useUnsavedGuard';
 import { palette } from '@/lib/palette';
 
 type Phase = 'steps' | 'done';
@@ -47,6 +51,9 @@ export default function LogWizardPage() {
   const [error, setError] = useState<string | null>(null);
   const startedAt = useRef(Date.now());
   const [seconds, setSeconds] = useState(0);
+  const [saveState, setSaveState] = useState<SaveState>('idle');
+  /** Opened partway through the day rather than at the first question. */
+  const [resumed, setResumed] = useState(false);
 
   // Two weeks covers the streak and gives the wizard a value to carry over.
   const logs = useApi<DailyLogView[]>(
@@ -64,13 +71,49 @@ export default function LogWizardPage() {
   const existing = useMemo(() => logFor(logs.data ?? [], date), [logs.data, date]);
   const previous = useMemo(() => previousLog(logs.data ?? [], date), [logs.data, date]);
 
+  /**
+   * The day as it stood when it was opened. Skipping a field falls back to
+   * this, so a figure entered by mistake a moment ago can still be taken out.
+   */
+  const opened = useRef<DailyLogView | null>(null);
+  /** The last body the server was asked to keep, to avoid repeating it. */
+  const lastBody = useRef<string | null>(null);
+
+  // Every step is saved as it is passed, so leaving halfway loses nothing.
+  const { data: rows, set: setRows } = logs;
+  const latestRows = useRef<DailyLogView[]>([]);
+  latestRows.current = rows ?? [];
+  const [queue] = useState(() =>
+    createSaveQueue<Record<string, unknown>>(async (body) => {
+      const row = await api.post<DailyLogView>('/daily-logs', body);
+      latestRows.current = [
+        ...latestRows.current.filter((log) => log.logDate !== row.logDate),
+        row,
+      ];
+      setRows(latestRows.current);
+    }, setSaveState),
+  );
+  useUnsavedGuard(saveState === 'failed');
+
   // Seed once the history arrives, and again whenever the client switches day.
   const seededFor = useRef<string | null>(null);
+  const resume = useRef(true);
   useEffect(() => {
     if (!logs.data) return;
     if (seededFor.current === date) return;
     seededFor.current = date;
-    setValues(seedValues(existing));
+    const seeded = seedValues(existing);
+    opened.current = existing;
+    lastBody.current = existing
+      ? JSON.stringify(buildPayload(date, seeded, existing.notes ?? '', new Set(), existing))
+      : null;
+    const finished = existing !== null && isFinished(existing.id);
+    const start = resume.current && !finished ? resumeStep(seeded) : 0;
+    resume.current = true;
+    setStep(start);
+    setResumed(start > 0);
+    setSaveState('idle');
+    setValues(seeded);
     setRaw(null);
     setNote(existing?.notes ?? '');
     setSkipped(new Set());
@@ -87,18 +130,31 @@ export default function LogWizardPage() {
   function goTo(next: number) {
     setRaw(null);
     setError(null);
+    setResumed(false);
     setStep(next);
   }
 
   function back() {
-    if (step > 0) goTo(step - 1);
+    if (step === 0) return;
+    // Leaving an unusable figure behind would fail every save after it.
+    if (value !== undefined && rangeProblem(spec, value)) {
+      setValues((current) => ({ ...current, [spec.key]: undefined }));
+    }
+    goTo(step - 1);
   }
 
-  /** Switching day swaps every value, so it starts from the first question. */
-  function pickDate(next: string) {
-    if (next === date) return;
-    setDate(next);
+  /** Switching day swaps every value, so anything still on its way goes first. */
+  async function pickDate(next: string) {
+    if (next === date || saving) return;
+    setSaving(true);
+    const result = await queue.flush();
+    setSaving(false);
+    if (!result.ok) {
+      setError(messageOf(result.error));
+      return;
+    }
     goTo(0);
+    setDate(next);
   }
 
   function put(next: number) {
@@ -138,14 +194,25 @@ export default function LogWizardPage() {
 
   function proceed(nextSkipped: Set<FieldKey>) {
     if (step < total - 1) {
+      save(buildPayload(date, values, note, nextSkipped, opened.current));
       goTo(step + 1);
       return;
     }
     void submit(nextSkipped);
   }
 
+  function save(body: Record<string, unknown>) {
+    const text = JSON.stringify(body);
+    // A failed save is sent again even when this step added nothing to it.
+    if (text === lastBody.current && saveState !== 'failed') return;
+    // Nothing entered and nothing stored: don't open an empty day.
+    if (lastBody.current === null && isEmptyPayload(body)) return;
+    lastBody.current = text;
+    queue.push(body);
+  }
+
   async function submit(finalSkipped: Set<FieldKey>) {
-    const body = buildPayload(date, values, note, finalSkipped, existing);
+    const body = buildPayload(date, values, note, finalSkipped, opened.current);
     if (isEmptyPayload(body)) {
       setError('ما سجّلت أي رقم بعد — ارجع وعبّي خانة واحدة على الأقل.');
       return;
@@ -153,24 +220,25 @@ export default function LogWizardPage() {
 
     setSaving(true);
     setError(null);
-    try {
-      await api.post<DailyLogView>('/daily-logs', body);
-      setSeconds(Math.max(1, Math.round((Date.now() - startedAt.current) / 1000)));
-      setPhase('done');
-      logs.reload();
-    } catch (caught) {
-      const message =
-        caught instanceof ApiError ? (caught.fieldMessages[0] ?? caught.message) : 'تعذّر الحفظ';
+    save(body);
+    const result = await queue.flush();
+    setSaving(false);
+    if (!result.ok) {
+      const message = messageOf(result.error);
       setError(message);
       notify(message, 'bad');
-    } finally {
-      setSaving(false);
+      return;
     }
+    setSeconds(Math.max(1, Math.round((Date.now() - startedAt.current) / 1000)));
+    const row = logFor(latestRows.current, date);
+    if (row) markFinished(row.id);
+    setPhase('done');
   }
 
   function restart() {
     setPhase('steps');
     goTo(0);
+    resume.current = false;
     seededFor.current = null;
     startedAt.current = Date.now();
   }
@@ -220,7 +288,7 @@ export default function LogWizardPage() {
             ].map((option) => (
               <button
                 key={option.value}
-                onClick={() => pickDate(option.value)}
+                onClick={() => void pickDate(option.value)}
                 aria-pressed={date === option.value}
                 className={cn(
                   'min-h-11 rounded-full px-4 text-[13px] font-semibold transition-colors',
@@ -233,6 +301,26 @@ export default function LogWizardPage() {
           </div>
           <span className="text-[12.5px] text-text-faint">{longDate(date)}</span>
         </div>
+
+        <p aria-live="polite" className="min-h-5 text-[12.5px] font-semibold">
+          {saveState === 'failed' ? (
+            <span className="text-bad">آخر خطوة ما انحفظت — بنحاول مع الخطوة الجاية.</span>
+          ) : saveState === 'idle' ? null : (
+            <span className="text-good">✓ محفوظ ووصل لمدربك — تقدر تكمّل لاحقًا.</span>
+          )}
+        </p>
+
+        {resumed && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] bg-accent-tint px-4 py-2">
+            <p className="text-[13.5px] font-semibold">كمّلنا من حيث وقفت.</p>
+            <button
+              onClick={() => goTo(0)}
+              className="min-h-11 px-2 text-[13.5px] font-semibold underline underline-offset-4"
+            >
+              ابدأ من أول سؤال
+            </button>
+          </div>
+        )}
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col justify-center gap-5 px-5 pt-2.5 pb-6 text-center">
@@ -361,6 +449,10 @@ export default function LogWizardPage() {
       </div>
     </div>
   );
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof ApiError ? (error.fieldMessages[0] ?? error.message) : 'تعذّر الحفظ';
 }
 
 function StepButton({

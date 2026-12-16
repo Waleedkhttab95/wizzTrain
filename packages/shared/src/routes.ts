@@ -50,6 +50,7 @@ export const ApiRoutes = {
   exercises: {
     byId: (id: string) => `/exercises/${id}`,
     logs: (id: string) => `/exercises/${id}/logs`,
+    log: (logId: string) => `/exercises/logs/${logId}`,
   },
   nutrition: {
     active: '/nutrition-plan/active',

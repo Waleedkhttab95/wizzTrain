@@ -1,8 +1,8 @@
 'use client';
 
-import { ApiRoutes } from '@wizzapp/shared';
+import { ApiRoutes, type PasswordChangedResponse } from '@wizzapp/shared';
 import { useEffect, useState, type FormEvent } from 'react';
-import { ApiError, api } from '@/lib/api';
+import { ApiError, api, tokenStore } from '@/lib/api';
 import { Button } from './Button';
 import { Field } from './Field';
 import { ErrorNote } from './Feedback';
@@ -55,11 +55,13 @@ export function ChangePasswordDialog({ open, onClose }: { open: boolean; onClose
 
     setSaving(true);
     try {
-      await api.post<void>(ApiRoutes.auth.password, {
+      const { accessToken } = await api.post<PasswordChangedResponse>(ApiRoutes.auth.password, {
         currentPassword: current,
         newPassword: next,
       });
-      notify('تم تغيير كلمة المرور');
+      // The change ended every open session; this one carries on with a new token.
+      tokenStore.set(accessToken);
+      notify('تم تغيير كلمة المرور، وانتهت أي جلسة ثانية مفتوحة');
       onClose();
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'تعذّر تغيير كلمة المرور');

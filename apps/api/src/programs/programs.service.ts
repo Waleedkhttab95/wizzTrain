@@ -20,6 +20,7 @@ import { CreateExerciseLogDto } from './dto/create-exercise-log.dto';
 import { CreateProgramDto } from './dto/create-program.dto';
 import { CreateWorkoutDayDto } from './dto/create-workout-day.dto';
 import { UpdateExerciseItemDto } from './dto/update-exercise-item.dto';
+import { UpdateExerciseLogDto } from './dto/update-exercise-log.dto';
 import { UpdateProgramDto } from './dto/update-program.dto';
 import { UpdateWorkoutDayDto } from './dto/update-workout-day.dto';
 import { toExerciseVideo, toWorkoutProgramView } from './programs.mapper';
@@ -413,12 +414,22 @@ export class ProgramsService {
     return { ...row, completedAt: row.completedAt.toISOString() };
   }
 
+  /** `PATCH /exercises/logs/:logId` — the client corrects what they recorded. */
+  async updateLog(
+    user: AuthenticatedUser,
+    logId: string,
+    dto: UpdateExerciseLogDto,
+  ): Promise<ExerciseLogView> {
+    await this.assertLogAccess(user, logId);
+    const row = await this.programs.updateLog(logId, {
+      actualWeightKg: dto.actualWeightKg,
+      actualReps: dto.actualReps,
+    });
+    return { ...row, completedAt: row.completedAt.toISOString() };
+  }
+
   async deleteLog(user: AuthenticatedUser, logId: string): Promise<void> {
-    const owner = await this.programs.findLogOwner(logId);
-    if (!owner) {
-      throw new NotFoundException('السجل غير موجود');
-    }
-    await this.access.assertCanAccess(user, owner.clientId);
+    await this.assertLogAccess(user, logId);
     await this.programs.deleteLog(logId);
   }
 
@@ -427,6 +438,14 @@ export class ProgramsService {
   // Each resource is authorised by resolving it to its owning client and then
   // applying the single rule in ClientAccessService, so trainers can only touch
   // their own clients' programs and a client can only touch their own.
+
+  private async assertLogAccess(user: AuthenticatedUser, logId: string): Promise<void> {
+    const owner = await this.programs.findLogOwner(logId);
+    if (!owner) {
+      throw new NotFoundException('السجل غير موجود');
+    }
+    await this.access.assertCanAccess(user, owner.clientId);
+  }
 
   /** Returns the owner so callers that need the client id do not re-query. */
   private async assertProgramAccess(
