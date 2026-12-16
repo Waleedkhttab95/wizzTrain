@@ -1,7 +1,12 @@
 import type { INestApplication } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import request from 'supertest';
-import { CHECKIN_MAX_QUESTIONS, EXERCISE_LIBRARY_SEARCH_LIMIT } from '@wizzapp/shared';
+import {
+  CHECKIN_MAX_QUESTIONS,
+  EXERCISE_LIBRARY_SEARCH_LIMIT,
+  createWeekMath,
+} from '@wizzapp/shared';
+import { calendarDateIn, toIsoDate } from '../src/common/utils/date.util';
 import type { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp, uniqueEmail } from './setup';
 
@@ -1329,6 +1334,73 @@ describe('Personal Training Platform (e2e)', () => {
 
       // Same moment in time, two different seven-day windows.
       expect(sunday.body.weekStart).not.toEqual(monday.body.weekStart);
+    });
+
+    /**
+     * The contract between the two apps, not the behaviour of one of them.
+     *
+     * Two bugs in v0.5 had the same shape: a value both sides agreed on the
+     * *form* of and disagreed on the *meaning* of, with green tests on each
+     * side because each half was self-consistent. `PUT` was refused by CORS
+     * while supertest, which never sends a preflight, passed. And a week
+     * identifier computed on the ISO calendar was resolved on the trainer's,
+     * so the web app asked for one week and was answered about another.
+     *
+     * This asserts the thing neither side can check alone: that the
+     * identifier a client computes for today is the one the server calls
+     * today, and that resolving it gives back the week the server reported.
+     */
+    it('agrees with a client about which week it is', async () => {
+      await http
+        .patch(`${API}/trainer/settings`)
+        .set(asTrainer())
+        .send({ weekStartDay: 7 })
+        .expect(200);
+
+      const { body } = await http
+        .get(`${API}/clients/${clientId}/weekly-summary`)
+        .set(asTrainer())
+        .expect(200);
+
+      // Exactly what a client does: build the math from the trainer's setting.
+      const weeks = createWeekMath(7);
+      const today = calendarDateIn(process.env.APP_TIMEZONE ?? 'Asia/Riyadh');
+
+      expect(body.week).toBe(weeks.formatWeekId(today));
+
+      const range = weeks.parseWeekId(body.week);
+      expect(body.weekStart).toBe(toIsoDate(range.start));
+      expect(body.weekEnd).toBe(toIsoDate(range.end));
+
+      // The week contains today. An off-by-one week would not, which is
+      // precisely what the trainer's screen was showing.
+      expect(range.start.getTime()).toBeLessThanOrEqual(today.getTime());
+      expect(range.end.getTime()).toBeGreaterThanOrEqual(today.getTime());
+
+      // And it begins on the day the trainer actually chose.
+      expect(((range.start.getUTCDay() + 6) % 7) + 1).toBe(7);
+    });
+
+    it('still agrees after the trainer moves their week', async () => {
+      await http
+        .patch(`${API}/trainer/settings`)
+        .set(asTrainer())
+        .send({ weekStartDay: 3 })
+        .expect(200);
+
+      const { body } = await http
+        .get(`${API}/clients/${clientId}/weekly-summary`)
+        .set(asTrainer())
+        .expect(200);
+
+      const weeks = createWeekMath(3);
+      expect(body.week).toBe(
+        weeks.formatWeekId(calendarDateIn(process.env.APP_TIMEZONE ?? 'Asia/Riyadh')),
+      );
+      expect(((weeks.parseWeekId(body.week).start.getUTCDay() + 6) % 7) + 1).toBe(3);
+
+      // Leave the trainer where the other cases expect to find them.
+      await http.patch(`${API}/trainer/settings`).set(asTrainer()).send({ weekStartDay: 1 });
     });
 
     it('refuses a day that is not a day of the week', async () => {

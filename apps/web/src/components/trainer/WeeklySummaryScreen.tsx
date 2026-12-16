@@ -8,7 +8,7 @@ import type {
   WeekStartDay,
   WeeklySummaryView,
 } from '@wizzapp/shared';
-import { ApiRoutes, WEEK_START_DAY, createWeekMath } from '@wizzapp/shared';
+import { ApiRoutes, WEEK_START_DAY } from '@wizzapp/shared';
 import { useMemo, useState } from 'react';
 import { ErrorNote, Loading } from '@/components/ui/Feedback';
 import { Num } from '@/components/ui/Num';
@@ -16,6 +16,7 @@ import { cn } from '@/components/ui/cn';
 import { api } from '@/lib/api';
 import { counted, decimal, longDate, num, todayIso } from '@/lib/format';
 import { useApi } from '@/lib/useApi';
+import { stepWeek, utcDay, weekBounds, weekMathFor } from '@/lib/trainerWeek';
 import { movedTowardGoal } from '@/lib/weightProgress';
 import { TREND_WEEKS, buildTrend, trendGeometry, trendWeeks } from './weeklyTrend';
 import { palette } from '@/lib/palette';
@@ -56,7 +57,7 @@ function WeeklySummary({
   client: ClientProfile;
   weekStartDay: WeekStartDay;
 }) {
-  const weeks = useMemo(() => createWeekMath(weekStartDay), [weekStartDay]);
+  const weeks = useMemo(() => weekMathFor(weekStartDay), [weekStartDay]);
   const currentWeek = weeks.formatWeekId(utcDay(todayIso()));
   const [week, setWeek] = useState(currentWeek);
 
@@ -73,13 +74,13 @@ function WeeklySummary({
     (signal) =>
       api.get<DailyLogView[]>(
         `/clients/${client.id}/daily-logs`,
-        { from: weekStartOf(weeks, trendRange[0]), to: weekEndOf(weeks, week) },
+        { from: weekBounds(weeks, trendRange[0]).start, to: weekBounds(weeks, week).end },
         signal,
       ),
     [client.id, week],
   );
 
-  const atOldest = week <= step(weeks, currentWeek, -MAX_WEEKS_BACK);
+  const atOldest = week <= stepWeek(weeks, currentWeek, -MAX_WEEKS_BACK);
   const atNewest = week >= currentWeek;
 
   return (
@@ -87,7 +88,7 @@ function WeeklySummary({
       {/* Week switcher. In RTL the arrow glyphs are reversed: → steps back. */}
       <div className="flex max-w-full items-center gap-3 self-start rounded-full bg-surface-alt px-3 py-2">
         <ArrowButton
-          onClick={() => setWeek((w) => step(weeks, w, -1))}
+          onClick={() => setWeek((w) => stepWeek(weeks, w, -1))}
           disabled={atOldest}
           label="الأسبوع السابق"
         >
@@ -110,7 +111,7 @@ function WeeklySummary({
         </div>
 
         <ArrowButton
-          onClick={() => setWeek((w) => step(weeks, w, 1))}
+          onClick={() => setWeek((w) => stepWeek(weeks, w, 1))}
           disabled={atNewest}
           label="الأسبوع التالي"
         >
@@ -568,30 +569,4 @@ function ArrowButton({
 function weekTitle(week: string): string {
   const match = /^\d{4}-W(\d{2})$/.exec(week);
   return match ? `أسبوع ${Number(match[1])}` : week;
-}
-
-/** The first and last day a week identifier spans, in the trainer's calendar. */
-function weekStartOf(weeks: WeekMath, week: string): string {
-  return isoDay(weeks.parseWeekId(week).start);
-}
-function weekEndOf(weeks: WeekMath, week: string): string {
-  return isoDay(weeks.parseWeekId(week).end);
-}
-
-function isoDay(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
-
-/** A plain `YYYY-MM-DD` read as that calendar day, not as a local moment. */
-function utcDay(iso: string): Date {
-  return new Date(`${iso}T00:00:00Z`);
-}
-
-/** Steps a week identifier, staying put rather than throwing in a click handler. */
-function step(weeks: WeekMath, week: string, delta: number): string {
-  try {
-    return weeks.shiftWeekId(week, delta);
-  } catch {
-    return week;
-  }
 }
