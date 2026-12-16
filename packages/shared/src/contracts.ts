@@ -142,6 +142,25 @@ export interface WorkoutDayView {
  */
 export type ProgramStatus = 'DRAFT' | 'PUBLISHED';
 
+/**
+ * A session the client ended, as the client's own app reads it back.
+ *
+ * Ending a session is a separate fact from logging an exercise. Logs say what
+ * was lifted; this says the client considers the day done — which they may do
+ * having skipped half of it, and which is the only way the app can tell an
+ * abandoned session from one still in progress.
+ */
+export interface FinishedWorkoutView {
+  /** The program day that was finished. */
+  dayId: string;
+  /** When they ended it, ISO-8601. */
+  finishedAt: string;
+  /** How many of that day's exercises carried a log on that date. */
+  logged: number;
+  /** How many that day plans. `logged < planned` is a deliberate partial. */
+  planned: number;
+}
+
 export interface WorkoutProgramView {
   id: string;
   title: string;
@@ -153,6 +172,15 @@ export interface WorkoutProgramView {
   sourceTemplateId: string | null;
   createdAt: string;
   days: WorkoutDayView[];
+  /**
+   * Today's finished session, or null if the client has not ended one.
+   *
+   * "Today" is the server's calendar day in `APP_TIMEZONE`, not the device's,
+   * so the answer does not change when a client travels or crosses midnight
+   * mid-session. Only sent on the client's own `GET /programs/active`; a
+   * trainer reading a program gets null.
+   */
+  finishedToday: FinishedWorkoutView | null;
 }
 
 // ── Program templates ───────────────────────────────────────────────────
@@ -264,6 +292,15 @@ export interface AdherenceDay {
   label: string;
   /** True when at least one exercise from this day was logged during the week. */
   logged: boolean;
+  /**
+   * True when the client ended a session on this day during the week.
+   *
+   * `logged` without `finished` is a session that was started and never
+   * closed — one exercise entered and then nothing. The pair is the whole
+   * reason this field exists: before it, a client who logged a single
+   * exercise and a client who completed the session were indistinguishable.
+   */
+  finished: boolean;
 }
 
 export interface WeeklyAdherence {

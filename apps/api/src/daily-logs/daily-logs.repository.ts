@@ -82,6 +82,40 @@ export class DailyLogsRepository {
     return new Set(rows.map((row) => row.completedAt.toISOString().slice(0, 10)));
   }
 
+  /**
+   * The session the client ended on a date, if any.
+   *
+   * Narrower than findByDate on purpose: most dates carry a DailyLog with no
+   * workout on it at all, and the caller only wants to know about the two
+   * workout columns.
+   */
+  async findFinishedWorkout(
+    clientId: string,
+    logDate: Date,
+  ): Promise<{ workoutDayId: string; workoutFinishedAt: Date } | null> {
+    const row = await this.prisma.dailyLog.findUnique({
+      where: { clientId_logDate: { clientId, logDate } },
+      select: { workoutDayId: true, workoutFinishedAt: true },
+    });
+
+    // Both columns move together, but the schema cannot say so, so the
+    // caller is given a shape where they cannot disagree.
+    if (!row?.workoutDayId || !row.workoutFinishedAt) return null;
+    return { workoutDayId: row.workoutDayId, workoutFinishedAt: row.workoutFinishedAt };
+  }
+
+  /**
+   * Reopens a session. `updateMany` rather than `update` so reopening a date
+   * that has no DailyLog is a no-op instead of a crash — and so it never
+   * creates an empty row just to clear two columns that were already null.
+   */
+  async clearFinishedWorkout(clientId: string, logDate: Date): Promise<void> {
+    await this.prisma.dailyLog.updateMany({
+      where: { clientId, logDate },
+      data: { workoutDayId: null, workoutFinishedAt: null },
+    });
+  }
+
   findByDate(clientId: string, logDate: Date): Promise<DailyLogRow | null> {
     return this.prisma.dailyLog.findUnique({
       where: { clientId_logDate: { clientId, logDate } },

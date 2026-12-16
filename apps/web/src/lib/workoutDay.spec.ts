@@ -1,6 +1,6 @@
 import type { WorkoutProgramView } from '@wizzapp/shared';
 import { describe, expect, it } from 'vitest';
-import { doneToday, suggestedDay } from './workoutDay';
+import { doneToday, finishedFor, suggestedDay } from './workoutDay';
 
 /** Each day is a list of exercises; each exercise a list of log timestamps. */
 function program(days: Record<string, string[][]>): WorkoutProgramView {
@@ -53,5 +53,41 @@ describe('suggestedDay', () => {
 
   it('has nothing to suggest for an empty programme', () => {
     expect(suggestedDay(program({}), TODAY)).toBeNull();
+  });
+});
+
+describe('finishedFor', () => {
+  const session = (dayId: string) => ({
+    dayId,
+    finishedAt: at('2026-12-16'),
+    logged: 2,
+    planned: 4,
+  });
+
+  function withSession(dayId: string | null): WorkoutProgramView {
+    const base = program({ دفع: [[]], سحب: [[]] });
+    return { ...base, finishedToday: dayId === null ? null : session(dayId) };
+  }
+
+  it('returns the session on the day it belongs to', () => {
+    expect(finishedFor(withSession('دفع'), 'دفع')).toMatchObject({ dayId: 'دفع', logged: 2 });
+  });
+
+  /**
+   * The regression this guards. The client can page between days while one is
+   * finished; without the check the completion card follows them, telling
+   * someone looking at Thursday they have finished it.
+   */
+  it('does not follow the client onto another day', () => {
+    expect(finishedFor(withSession('دفع'), 'سحب')).toBeNull();
+  });
+
+  it('is null when nothing has been finished today', () => {
+    expect(finishedFor(withSession(null), 'دفع')).toBeNull();
+  });
+
+  it('keeps a partial session partial', () => {
+    const finished = finishedFor(withSession('دفع'), 'دفع');
+    expect(finished && finished.logged < finished.planned).toBe(true);
   });
 });

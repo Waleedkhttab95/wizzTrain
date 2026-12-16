@@ -407,3 +407,25 @@ Recorded honestly rather than quietly:
 4. No lime on anything thin or anything you have to read.
 5. Numbers in `Num`, with only the digits inside the isolate.
 6. If you touch an SVG colour, touch `palette.ts` too.
+
+### A session that ends
+
+`FinishWorkout` is the client's full-width action under the exercise list, and
+the card that replaces it once pressed. Three things it deliberately does:
+
+- **It is available from zero.** A client who trained without entering a single
+  weight has still trained. Greying the button until everything is logged would
+  make the app's record of the session depend on the client's patience for data
+  entry.
+- **It warns once, in numbers, and does not argue.** Finishing with exercises
+  left asks `سجّلت 4 من 6. تبي تنهي تمرين اليوم وتترك الباقي؟` — phrased with
+  the counts either side of «من» so no Arabic plural has to agree with them —
+  and then does as it is told.
+- **It is reversible.** `رجّعه مفتوح` undoes it, because the button is easy to
+  press by accident and nothing good comes of a client who cannot correct that.
+
+On the trainer's side the same fact is three chip states rather than two:
+finished (lime, ✓), started but never ended (pale lime), and untrained (grey).
+Each carries its state in its accessible name as well as its colour, and the
+headline counts a day as trained if it was either logged or finished — a ✓ chip
+above a headline calling the day missed would just look broken.

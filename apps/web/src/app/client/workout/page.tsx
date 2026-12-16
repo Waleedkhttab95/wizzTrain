@@ -1,7 +1,8 @@
 'use client';
 
-import type { ExerciseItemView, WorkoutProgramView } from '@wizzapp/shared';
+import type { ExerciseItemView, FinishedWorkoutView, WorkoutProgramView } from '@wizzapp/shared';
 import { useEffect, useMemo, useState } from 'react';
+import { FinishWorkout } from '@/components/client/FinishWorkout';
 import { WorkoutExercise } from '@/components/client/WorkoutExercise';
 import { EmptyState, ErrorNote, Loading } from '@/components/ui/Feedback';
 import { Num } from '@/components/ui/Num';
@@ -9,7 +10,7 @@ import { cn } from '@/components/ui/cn';
 import { api } from '@/lib/api';
 import { todayIso } from '@/lib/format';
 import { useApi } from '@/lib/useApi';
-import { doneToday, localDateOf, suggestedDay } from '@/lib/workoutDay';
+import { doneToday, finishedFor, localDateOf, suggestedDay } from '@/lib/workoutDay';
 
 export default function WorkoutPage() {
   const program = useApi<WorkoutProgramView>(
@@ -29,6 +30,11 @@ export default function WorkoutPage() {
     () => program.data?.days.find((d) => d.id === dayId) ?? program.data?.days[0] ?? null,
     [program.data, dayId],
   );
+
+  function onFinishChanged(finished: FinishedWorkoutView | null) {
+    if (!program.data) return;
+    program.set({ ...program.data, finishedToday: finished });
+  }
 
   function onLogged(updated: ExerciseItemView) {
     if (!program.data || !day) return;
@@ -72,6 +78,7 @@ export default function WorkoutPage() {
     (exercise) => !exercise.logs.some((log) => localDateOf(log.completedAt) === today),
   )?.id;
   const pct = day.exercises.length === 0 ? 0 : (done / day.exercises.length) * 100;
+  const finishedToday = finishedFor(program.data, day.id);
 
   return (
     <div className="flex flex-col gap-3.5 px-5 pt-[26px] pb-2 lg:mx-auto lg:w-full lg:max-w-[980px] lg:px-6 lg:pt-9">
@@ -137,6 +144,18 @@ export default function WorkoutPage() {
               onLogged={onLogged}
             />
           ))}
+        </div>
+      )}
+
+      {day.exercises.length > 0 && (
+        <div className="pt-1 pb-2">
+          <FinishWorkout
+            dayId={day.id}
+            logged={done}
+            planned={day.exercises.length}
+            finished={finishedToday}
+            onChange={onFinishChanged}
+          />
         </div>
       )}
     </div>

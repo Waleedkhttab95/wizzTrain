@@ -1,4 +1,4 @@
-import type { WorkoutProgramView } from '@wizzapp/shared';
+import type { FinishedWorkoutView, WorkoutProgramView } from '@wizzapp/shared';
 import { todayIso } from './format';
 
 type Day = WorkoutProgramView['days'][number];
@@ -42,6 +42,22 @@ export function doneToday(day: Day, today = todayIso()): number {
   return day.exercises.filter((exercise) =>
     exercise.logs.some((log) => localDateOf(log.completedAt) === today),
   ).length;
+}
+
+/**
+ * Today's finished session, but only if it belongs to the day on screen.
+ *
+ * The client can page between days while one of them is finished. Without
+ * this check the completion card follows them onto every other day, telling
+ * someone looking at Thursday that they have finished it when what they
+ * finished was Tuesday.
+ */
+export function finishedFor(
+  program: WorkoutProgramView,
+  dayId: string,
+): FinishedWorkoutView | null {
+  const finished = program.finishedToday;
+  return finished && finished.dayId === dayId ? finished : null;
 }
 
 /** Local calendar date of a log timestamp, for "did this happen today?". */

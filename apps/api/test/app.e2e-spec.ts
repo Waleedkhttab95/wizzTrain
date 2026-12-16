@@ -34,6 +34,7 @@ describe('Personal Training Platform (e2e)', () => {
   let clientEmail: string;
   let programId: string;
   let exerciseIds: string[] = [];
+  let dayIds: string[] = [];
   let exerciseLogId: string;
 
   beforeAll(async () => {
@@ -169,6 +170,7 @@ describe('Personal Training Platform (e2e)', () => {
 
     it('adds days and exercises, defaulting their order', async () => {
       exerciseIds = [];
+      dayIds = [];
 
       for (const label of ['الصدر', 'الظهر', 'الأرجل']) {
         const day = await http
@@ -176,6 +178,8 @@ describe('Personal Training Platform (e2e)', () => {
           .set(asTrainer())
           .send({ dayLabel: label })
           .expect(201);
+
+        dayIds.push(day.body.id);
 
         for (const name of ['تمرين أول', 'تمرين ثانٍ']) {
           const exercise = await http
@@ -430,6 +434,106 @@ describe('Personal Training Platform (e2e)', () => {
       expect(logs).toHaveLength(1);
       expect(logs[0]).toMatchObject({ actualWeightKg: 40, actualReps: '10/9/9' });
       exerciseLogId = logs[0].id;
+    });
+
+    /**
+     * Ending a session is a different fact from logging an exercise, and the
+     * whole point of it is the case where the two disagree: a client who
+     * logged one exercise out of several and then stopped. Before this, the
+     * trainer's week could not tell that from a session still under way.
+     */
+    describe('ending the session', () => {
+      it('reports no finished session before the client ends one', async () => {
+        const { body } = await http.get(`${API}/programs/active`).set(asClient()).expect(200);
+        expect(body.finishedToday).toBeNull();
+      });
+
+      it('ends the day the client names, counting what they actually logged', async () => {
+        const { body } = await http
+          .post(`${API}/programs/active/finish`)
+          .set(asClient())
+          .send({ dayId: dayIds[0] })
+          .expect(201);
+
+        // One exercise logged by the case above, out of the day's three.
+        expect(body).toMatchObject({ dayId: dayIds[0], logged: 1, planned: 2 });
+        expect(Date.parse(body.finishedAt)).not.toBeNaN();
+      });
+
+      it('reads the finished session back on the program', async () => {
+        const { body } = await http.get(`${API}/programs/active`).set(asClient()).expect(200);
+        expect(body.finishedToday).toMatchObject({ dayId: dayIds[0], logged: 1, planned: 2 });
+      });
+
+      it('shows the trainer a day that was started and one that was finished', async () => {
+        const { body } = await http
+          .get(`${API}/clients/${clientId}/weekly-summary`)
+          .set(asTrainer())
+          .expect(200);
+
+        const finished = body.adherence.days.find((day: { id: string }) => day.id === dayIds[0]);
+        expect(finished).toMatchObject({ logged: true, finished: true });
+
+        // Every other day is neither, which is what makes the pair readable.
+        const others = body.adherence.days.filter((day: { id: string }) => day.id !== dayIds[0]);
+        expect(others.every((day: { finished: boolean }) => !day.finished)).toBe(true);
+      });
+
+      it('is idempotent — pressing it twice just moves the timestamp', async () => {
+        const first = await http
+          .post(`${API}/programs/active/finish`)
+          .set(asClient())
+          .send({ dayId: dayIds[0] })
+          .expect(201);
+        const second = await http
+          .post(`${API}/programs/active/finish`)
+          .set(asClient())
+          .send({ dayId: dayIds[0] })
+          .expect(201);
+
+        expect(Date.parse(second.body.finishedAt)).toBeGreaterThanOrEqual(
+          Date.parse(first.body.finishedAt),
+        );
+
+        // And it is still one session, not three.
+        const { body } = await http.get(`${API}/programs/active`).set(asClient()).expect(200);
+        expect(body.finishedToday.dayId).toBe(dayIds[0]);
+      });
+
+      it('reopens a session pressed too early', async () => {
+        await http.delete(`${API}/programs/active/finish`).set(asClient()).expect(204);
+
+        const { body } = await http.get(`${API}/programs/active`).set(asClient()).expect(200);
+        expect(body.finishedToday).toBeNull();
+      });
+
+      it('reopening twice is not an error', async () => {
+        await http.delete(`${API}/programs/active/finish`).set(asClient()).expect(204);
+      });
+
+      it("refuses a day from somebody else's program", async () => {
+        await http
+          .post(`${API}/programs/active/finish`)
+          .set(asClient())
+          .send({ dayId: '00000000-0000-4000-8000-000000000000' })
+          .expect(404);
+      });
+
+      it('refuses a day id that is not a uuid', async () => {
+        await http
+          .post(`${API}/programs/active/finish`)
+          .set(asClient())
+          .send({ dayId: 'the-leg-day' })
+          .expect(400);
+      });
+
+      it("is the client's own action — a trainer cannot end it for them", async () => {
+        await http
+          .post(`${API}/programs/active/finish`)
+          .set(asTrainer())
+          .send({ dayId: dayIds[0] })
+          .expect(403);
+      });
     });
 
     it('corrects a logged entry in place, leaving absent fields alone', async () => {

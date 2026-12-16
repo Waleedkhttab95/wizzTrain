@@ -26,6 +26,18 @@ export class ClockService {
     return calendarDateIn(this.config.timezone);
   }
 
+  /**
+   * The calendar day an instant fell on, where the business is.
+   *
+   * `today()` is this applied to now. Asking it of a stored timestamp is how
+   * "was this logged today?" gets the same answer as "what day is it?" — ask
+   * one in UTC and the other in Riyadh and they disagree for three hours
+   * every night.
+   */
+  dayOf(at: Date): Date {
+    return calendarDateIn(this.config.timezone, at);
+  }
+
   /** The moment itself, for anything that is a timestamp rather than a day. */
   now(): Date {
     return new Date();

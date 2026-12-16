@@ -17,6 +17,7 @@ import { VIDEO_UPLOAD } from '@wizzapp/shared';
 import { Role } from '@wizzapp/shared';
 import type {
   AuthenticatedUser,
+  FinishedWorkoutView,
   ProgramTemplateView,
   ExerciseItemView,
   ExerciseLogView,
@@ -29,6 +30,7 @@ import { CreateExerciseItemDto } from './dto/create-exercise-item.dto';
 import { CreateExerciseLogDto } from './dto/create-exercise-log.dto';
 import { CreateProgramDto } from './dto/create-program.dto';
 import { CreateWorkoutDayDto } from './dto/create-workout-day.dto';
+import { FinishWorkoutDto } from './dto/finish-workout.dto';
 import { UpdateExerciseItemDto } from './dto/update-exercise-item.dto';
 import { UpdateExerciseLogDto } from './dto/update-exercise-log.dto';
 import { SaveAsTemplateDto } from './dto/save-as-template.dto';
@@ -83,6 +85,34 @@ export class ProgramsController {
   @Get('active')
   active(@CurrentUser() user: AuthenticatedUser): Promise<WorkoutProgramView> {
     return this.programs.getActiveForClient(user.id);
+  }
+
+  /**
+   * End today's session (spec §F5).
+   *
+   * Declared here, above `:id`, so "active" is never parsed as a UUID.
+   */
+  @ApiOperation({
+    summary: "End today's workout",
+    description:
+      "Marks the day the client chose as finished for the server's current date. Allowed with any number of exercises logged, including none: a client who managed two of six and stopped has finished their session, and saying so is the only way the trainer can tell that from a session still under way. Repeating it moves the timestamp.",
+  })
+  @Roles(Role.Client)
+  @Post('active/finish')
+  finishWorkout(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: FinishWorkoutDto,
+  ): Promise<FinishedWorkoutView> {
+    return this.programs.finishWorkout(user.id, dto);
+  }
+
+  /** Reopen today's session, for a client who pressed it too early. */
+  @ApiOperation({ summary: "Reopen today's workout" })
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Roles(Role.Client)
+  @Delete('active/finish')
+  reopenWorkout(@CurrentUser() user: AuthenticatedUser): Promise<void> {
+    return this.programs.reopenWorkout(user.id);
   }
 
   @Get(':id')

@@ -445,6 +445,15 @@ last seven days they logged: five in seven is *committed*, less is *partial*.
 A client who has not accepted their invite, or is in their first three days, is
 *new*: no verdict, and left out of the roster's average. See `adherence.ts`.
 
+**Ending a workout is something the client says, not something the app works
+out.** Logging an exercise says they started; ending the session says they
+stopped. The two are stored separately — exercise logs, and `workoutDayId` +
+`workoutFinishedAt` on that date's daily log — because they genuinely differ:
+a client can finish having logged four of six, or having logged none at all
+and written nothing down. The trainer's week shows all three states, so a
+single logged exercise no longer reads the same as a completed session. It can
+be reopened, and `logged < planned` is a deliberate partial, not an error.
+
 **Check-in answers freeze once given.** A question that has been answered
 accepts changes only to `isRequired`, `orderIndex` and `isArchived`; editing
 its prompt or its options is a 409. Rewording a question people have already
