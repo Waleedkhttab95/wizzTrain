@@ -11,6 +11,7 @@ import { useApi } from '@/lib/useApi';
 import { movedTowardGoal } from '@/lib/weightProgress';
 import { TREND_WEEKS, buildTrend, trendGeometry, trendWeeks } from './weeklyTrend';
 import { palette } from '@/lib/palette';
+import { WeeklyCheckIns } from './WeeklyCheckIns';
 
 /** How far back the trainer can page. Beyond this there is nothing to show. */
 const MAX_WEEKS_BACK = 52;
@@ -91,6 +92,10 @@ export function WeeklySummaryScreen({ client }: { client: ClientProfile }) {
             plan={client.activeNutritionPlan}
             goalWeightKg={client.goalWeightKg}
           />
+
+          {/* Directly under the headline numbers: they say what happened,
+              this says why, and apart they are each worth less. */}
+          <WeeklyCheckIns checkIns={summary.data.checkIns} />
 
           <section className="flex flex-col gap-4 rounded-[16px] bg-surface p-6">
             <div className="flex flex-wrap items-baseline justify-between gap-2">

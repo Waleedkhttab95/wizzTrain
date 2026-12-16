@@ -64,6 +64,8 @@ function toSubmittedView(submission: WeeklySubmissionRow): WeeklyCheckInView {
         text: answer?.textValue ?? null,
         number: answer?.numberValue ?? null,
         choices: answer?.choiceValues ?? [],
+        scaleMin: question.scaleMin,
+        scaleMax: question.scaleMax,
         answered: answer !== undefined,
       };
     });

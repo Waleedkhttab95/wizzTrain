@@ -51,6 +51,8 @@ describe('CheckInsWeeklyService', () => {
         text: 'تمام',
         number: null,
         choices: [],
+        scaleMin: null,
+        scaleMax: null,
         answered: true,
       },
     ]);

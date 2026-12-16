@@ -527,6 +527,9 @@ export interface CheckInAnswerView {
   text: string | null;
   number: number | null;
   choices: string[];
+  /** Only set on a SCALE question — a bare 4 does not say 4 out of what. */
+  scaleMin: number | null;
+  scaleMax: number | null;
   /** True when the question was answered; a skipped optional one is false. */
   answered: boolean;
 }
