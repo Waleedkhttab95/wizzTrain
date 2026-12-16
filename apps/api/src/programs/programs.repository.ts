@@ -267,6 +267,15 @@ export class ProgramsRepository {
     });
   }
 
+  /** An undefined field is left as it is; null clears it. */
+  updateLog(id: string, data: { actualWeightKg?: number | null; actualReps?: string | null }) {
+    return this.prisma.exerciseLog.update({
+      where: { id },
+      data,
+      select: { id: true, completedAt: true, actualWeightKg: true, actualReps: true },
+    });
+  }
+
   async deleteLog(id: string): Promise<void> {
     await this.prisma.exerciseLog.delete({ where: { id } });
   }

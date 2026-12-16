@@ -7,6 +7,9 @@ import {
   bump,
   bumpKcal,
   hasChanges,
+  kcalForMacros,
+  macroBalance,
+  macroKcal,
   macroPercent,
   toDraft,
   toPayload,
@@ -203,5 +206,26 @@ describe('hasChanges', () => {
     draft.meals.push({ key: 'new', name: '', description: '' });
 
     expect(hasChanges(plan(), draft)).toBe(false);
+  });
+});
+
+describe('macros against the calorie target', () => {
+  const plan = (kcal: number) => ({ ...toDraft(null), kcal });
+
+  it('accepts the defaults a new plan opens with', () => {
+    expect(macroKcal(toDraft(null))).toBe(2105);
+    expect(macroBalance(toDraft(null))).toBe('ok');
+  });
+
+  it('flags macros that overshoot or fall short of the day', () => {
+    expect(macroBalance(plan(1200))).toBe('over');
+    expect(macroBalance(plan(3000))).toBe('under');
+  });
+
+  it('offers a target that settles it, never below the safe floor', () => {
+    expect(kcalForMacros(plan(1200))).toBe(2100);
+    expect(macroBalance(plan(kcalForMacros(plan(1200))))).toBe('ok');
+    const empty = { ...plan(1200), values: { ...plan(1200).values, protein: 0, carb: 0, fat: 0 } };
+    expect(kcalForMacros(empty)).toBe(KCAL_FLOOR);
   });
 });

@@ -1,6 +1,6 @@
 'use client';
 
-import type { ExerciseItemView, ExerciseLogView } from '@wizzapp/shared';
+import { ApiRoutes, type ExerciseItemView, type ExerciseLogView } from '@wizzapp/shared';
 import { useState } from 'react';
 import { Num } from '@/components/ui/Num';
 import { cn } from '@/components/ui/cn';
@@ -8,10 +8,15 @@ import { useToast } from '@/components/ui/Toast';
 import { ApiError, api } from '@/lib/api';
 import { todayIso } from '@/lib/format';
 import { localDateOf } from '@/lib/workoutDay';
+import { parseWeight } from '@/lib/workoutEntry';
 
 const INPUT =
   'h-[52px] min-w-0 rounded-full border border-border bg-input-bg px-4 text-[19px] font-bold ' +
   'text-center transition-colors placeholder:text-placeholder focus:border-accent-pressed focus:outline-none';
+
+const ACTION =
+  'h-[50px] rounded-full font-[family-name:var(--font-display)] text-[17px] font-bold ' +
+  'transition-colors disabled:opacity-60';
 
 /**
  * One exercise as the client works through it. Logging is two fields and a
@@ -36,33 +41,80 @@ export function WorkoutExercise({
 
   const [weight, setWeight] = useState(() => String(todayLogs[0]?.actualWeightKg ?? ''));
   const [actual, setActual] = useState(() => todayLogs[0]?.actualReps ?? '');
+  const [weightProblem, setWeightProblem] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const locked = done && !editing;
 
-  async function toggle() {
+  async function run(work: () => Promise<void>) {
     setSaving(true);
     try {
-      if (done) {
-        // "تعديل" clears today's entries so the client can re-record them.
-        for (const log of todayLogs) {
-          await api.del(`/exercises/logs/${log.id}`);
-        }
+      await work();
+      setEditing(false);
+    } catch (caught) {
+      notify(
+        caught instanceof ApiError ? (caught.fieldMessages[0] ?? caught.message) : 'تعذّر الحفظ',
+        'bad',
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function save() {
+    const entry = parseWeight(weight);
+    setWeightProblem(entry.ok ? null : entry.problem);
+    if (!entry.ok) return;
+
+    const reps = actual.trim();
+    const [current] = todayLogs;
+
+    void run(async () => {
+      if (current) {
+        const updated = await api.patch<ExerciseLogView>(ApiRoutes.exercises.log(current.id), {
+          actualWeightKg: entry.kg,
+          actualReps: reps || null,
+        });
         onLogged({
           ...exercise,
-          logs: exercise.logs.filter((log) => !todayLogs.some((t) => t.id === log.id)),
+          logs: exercise.logs.map((log) => (log.id === updated.id ? updated : log)),
         });
+        notify('تم حفظ التعديل');
       } else {
-        const created = await api.post<ExerciseLogView>(`/exercises/${exercise.id}/logs`, {
-          actualWeightKg: weight.trim() === '' ? undefined : Number(weight),
-          actualReps: actual.trim() === '' ? undefined : actual.trim(),
+        const created = await api.post<ExerciseLogView>(ApiRoutes.exercises.logs(exercise.id), {
+          actualWeightKg: entry.kg ?? undefined,
+          actualReps: reps || undefined,
         });
         onLogged({ ...exercise, logs: [created, ...exercise.logs] });
         notify('تم تسجيل التمرين');
       }
-    } catch (caught) {
-      notify(caught instanceof ApiError ? caught.message : 'تعذّر الحفظ', 'bad');
-    } finally {
-      setSaving(false);
-    }
+      setWeight(String(entry.kg ?? ''));
+    });
+  }
+
+  /** Back to what is recorded, as if "تعديل" was never pressed. */
+  function cancel() {
+    setWeight(String(todayLogs[0]?.actualWeightKg ?? ''));
+    setActual(todayLogs[0]?.actualReps ?? '');
+    setWeightProblem(null);
+    setEditing(false);
+  }
+
+  function remove() {
+    if (!window.confirm(`حذف تسجيل «${exercise.name}» لليوم؟`)) return;
+    void run(async () => {
+      for (const log of todayLogs) {
+        await api.del(ApiRoutes.exercises.log(log.id));
+      }
+      onLogged({
+        ...exercise,
+        logs: exercise.logs.filter((log) => !todayLogs.some((t) => t.id === log.id)),
+      });
+      setWeight('');
+      setActual('');
+      setWeightProblem(null);
+      notify('تم حذف التسجيل');
+    });
   }
 
   return (
@@ -143,11 +195,20 @@ export function WorkoutExercise({
           <input
             inputMode="decimal"
             value={weight}
-            onChange={(e) => setWeight(e.target.value)}
+            onChange={(e) => {
+              setWeight(e.target.value);
+              setWeightProblem(null);
+            }}
+            aria-invalid={weightProblem !== null}
             placeholder="60"
-            disabled={done}
-            className={cn(INPUT, 'tnum disabled:opacity-60')}
+            disabled={locked}
+            className={cn(INPUT, 'tnum disabled:opacity-60', weightProblem && 'border-bad')}
           />
+          {weightProblem && (
+            <span role="alert" className="text-bad">
+              {weightProblem}
+            </span>
+          )}
         </label>
         <label className="flex min-w-0 flex-col gap-1.5 text-[12.5px] font-semibold text-text-muted [flex:1_1_130px]">
           التكرارات الفعلية
@@ -156,27 +217,49 @@ export function WorkoutExercise({
             value={actual}
             onChange={(e) => setActual(e.target.value)}
             placeholder="10/9/9"
-            disabled={done}
+            disabled={locked}
             className={cn(INPUT, 'disabled:opacity-60')}
           />
         </label>
       </div>
 
-      <button
-        onClick={toggle}
-        disabled={saving}
-        className={cn(
-          'h-[50px] rounded-full font-[family-name:var(--font-display)] text-[17px] font-bold',
-          'transition-colors disabled:opacity-60',
-          done
-            ? 'bg-good-ghost-2 text-good-ink'
-            : primary
+      {locked ? (
+        <button onClick={() => setEditing(true)} className={cn(ACTION, 'bg-good-ghost-2 text-good-ink')}>
+          تم التسجيل — تعديل
+        </button>
+      ) : (
+        <button
+          onClick={save}
+          disabled={saving}
+          className={cn(
+            ACTION,
+            primary
               ? 'bg-accent text-accent-ink hover:bg-accent-hover'
               : 'bg-accent-pressed text-white hover:bg-brand-ink',
-        )}
-      >
-        {saving ? '…' : done ? 'تم التسجيل — تعديل' : 'سجّل التمرين'}
-      </button>
+          )}
+        >
+          {saving ? '…' : editing ? 'حفظ التعديل' : 'سجّل التمرين'}
+        </button>
+      )}
+
+      {editing && (
+        <div className="flex flex-wrap justify-between gap-2">
+          <button
+            onClick={cancel}
+            disabled={saving}
+            className="min-h-11 rounded-full border border-border bg-surface px-5 text-[14px] font-semibold transition-colors hover:bg-surface-alt disabled:opacity-60"
+          >
+            إلغاء
+          </button>
+          <button
+            onClick={remove}
+            disabled={saving}
+            className="min-h-11 rounded-full border border-bad/40 px-5 text-[14px] font-semibold text-bad transition-colors hover:bg-bad-ghost disabled:opacity-60"
+          >
+            حذف التسجيل
+          </button>
+        </div>
+      )}
     </section>
   );
 }

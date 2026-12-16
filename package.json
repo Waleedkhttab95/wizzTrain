@@ -26,6 +26,6 @@
     "node": ">=20"
   },
   "overrides": {
-    "multer": "^2.3.0"
+    "multer": "^2.4.1"
   }
 }

@@ -11,6 +11,7 @@ import { cn } from '@/components/ui/cn';
 import { useToast } from '@/components/ui/Toast';
 import { ApiError, api } from '@/lib/api';
 import { counted } from '@/lib/format';
+import { firstSetsProblem, setsProblem } from '@/lib/sets';
 import { useUnsavedGuard } from '@/lib/useUnsavedGuard';
 import {
   emptyDay,
@@ -114,9 +115,30 @@ export default function TemplateEditorPage() {
     );
   }
 
+  function removeDay(day: DraftDay) {
+    const worthAsking = day.exercises.some((exercise) => exercise.name.trim());
+    if (worthAsking && !window.confirm(`حذف «${day.name || 'اليوم'}» بكل تمارينه؟`)) return;
+    setDraft((c) => ({ ...c, days: c.days.filter((d) => d.key !== day.key) }));
+  }
+
+  function removeExercise(dayKey: string, exercise: DraftExercise) {
+    const name = exercise.name.trim();
+    if (name && !window.confirm(`حذف تمرين «${name}»؟`)) return;
+    mutateDay(dayKey, (d) => ({
+      ...d,
+      exercises: d.exercises.filter((x) => x.key !== exercise.key),
+    }));
+  }
+
   async function save() {
     if (!draft.title.trim()) {
       setError('عنوان الجدول مطلوب');
+      return;
+    }
+    const badSets = firstSetsProblem(draft.days);
+    if (badSets) {
+      setError(badSets);
+      notify(badSets, 'bad');
       return;
     }
 
@@ -232,7 +254,7 @@ export default function TemplateEditorPage() {
               })}
             </span>
             <button
-              onClick={() => setDraft((c) => ({ ...c, days: c.days.filter((d) => d.key !== day.key) }))}
+              onClick={() => removeDay(day)}
               className="h-11 rounded-full border border-bad/40 px-4 text-[13.5px] font-semibold text-bad transition-colors hover:bg-bad-ghost"
             >
               حذف اليوم
@@ -240,84 +262,88 @@ export default function TemplateEditorPage() {
           </div>
 
           <div className="flex flex-col gap-2.5">
-            {day.exercises.map((exercise, index) => (
-              <div
-                key={exercise.key}
-                data-row={exercise.key}
-                onKeyDown={(event) => onRowKeyDown(event, day.key, index)}
-                className="flex flex-wrap items-center gap-2.5 rounded-[12px] bg-bg p-3"
-              >
-                <ExerciseNameCombobox
-                  value={exercise.name}
-                  onChange={(next) => setExercise(day.key, exercise.key, 'name', next)}
-                  onPick={(item) => {
-                    setExercise(day.key, exercise.key, 'name', item.name);
-                    // Templates are not linked to the library, so the video has
-                    // to be copied here rather than inherited server-side — and
-                    // only when the row has none, never over the trainer's own.
-                    if (item.videoUrl && !exercise.videoUrl) {
-                      setExercise(day.key, exercise.key, 'videoUrl', item.videoUrl);
-                    }
-                  }}
-                  placeholder="اسم التمرين"
-                  inputProps={{ 'data-role': 'name' }}
-                  wrapperClassName="[flex:3_1_150px]"
-                  className={cn(ROW, 'w-full px-4 text-[14.5px] font-semibold')}
-                />
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  min="1"
-                  value={exercise.sets}
-                  onChange={(e) => setExercise(day.key, exercise.key, 'sets', e.target.value)}
-                  placeholder="سِت"
-                  aria-label="عدد المجموعات"
-                  className={cn(ROW, 'tnum px-2.5 text-center text-[15px] [flex:1_1_62px]')}
-                />
-                <input
-                  value={exercise.reps}
-                  onChange={(e) => setExercise(day.key, exercise.key, 'reps', e.target.value)}
-                  placeholder="تكرارات"
-                  aria-label="التكرارات"
-                  className={cn(ROW, 'px-2.5 text-center text-[15px] [flex:1_1_72px]')}
-                />
-                <input
-                  value={exercise.rest}
-                  onChange={(e) => setExercise(day.key, exercise.key, 'rest', e.target.value)}
-                  placeholder="راحة"
-                  aria-label="فترة الراحة"
-                  className={cn(ROW, 'px-2.5 text-center text-[14px] [flex:1_1_68px]')}
-                />
-                <input
-                  dir="ltr"
-                  value={exercise.videoUrl}
-                  onChange={(e) => setExercise(day.key, exercise.key, 'videoUrl', e.target.value)}
-                  placeholder="رابط فيديو (اختياري)"
-                  aria-label="رابط فيديو الشرح"
-                  className={cn(ROW, 'px-4 text-start text-[13.5px] [flex:3_1_170px]')}
-                />
-                <input
-                  value={exercise.notes}
-                  onChange={(e) => setExercise(day.key, exercise.key, 'notes', e.target.value)}
-                  placeholder="ملاحظة"
-                  aria-label="ملاحظة للمتدرب"
-                  className={cn(ROW, 'px-4 text-[14px] [flex:2_1_120px]')}
-                />
-                <button
-                  onClick={() =>
-                    mutateDay(day.key, (d) => ({
-                      ...d,
-                      exercises: d.exercises.filter((x) => x.key !== exercise.key),
-                    }))
-                  }
-                  title="حذف التمرين"
-                  aria-label={`حذف ${exercise.name || 'التمرين'}`}
-                  className="grid size-11 flex-none place-items-center rounded-full bg-surface-alt text-[18px] text-accent-pressed transition-colors hover:bg-bad-ghost hover:text-bad"
+            {day.exercises.map((exercise, index) => {
+              const badSets = exercise.name.trim() ? setsProblem(exercise.sets) : null;
+              return (
+                <div
+                  key={exercise.key}
+                  data-row={exercise.key}
+                  onKeyDown={(event) => onRowKeyDown(event, day.key, index)}
+                  className="flex flex-wrap items-center gap-2.5 rounded-[12px] bg-bg p-3"
                 >
-                  ×
-                </button>
-              </div>
-            ))}
+                  <ExerciseNameCombobox
+                    value={exercise.name}
+                    onChange={(next) => setExercise(day.key, exercise.key, 'name', next)}
+                    onPick={(item) => {
+                      setExercise(day.key, exercise.key, 'name', item.name);
+                      // Templates are not linked to the library, so the video has
+                      // to be copied here rather than inherited server-side — and
+                      // only when the row has none, never over the trainer's own.
+                      if (item.videoUrl && !exercise.videoUrl) {
+                        setExercise(day.key, exercise.key, 'videoUrl', item.videoUrl);
+                      }
+                    }}
+                    placeholder="اسم التمرين"
+                    inputProps={{ 'data-role': 'name' }}
+                    wrapperClassName="[flex:3_1_150px]"
+                    className={cn(ROW, 'w-full px-4 text-[14.5px] font-semibold')}
+                  />
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min="1"
+                    value={exercise.sets}
+                    onChange={(e) => setExercise(day.key, exercise.key, 'sets', e.target.value)}
+                    placeholder="سِت"
+                    aria-label="عدد المجموعات"
+                    aria-invalid={badSets !== null}
+                    className={cn(
+                      ROW,
+                      'tnum px-2.5 text-center text-[15px] [flex:1_1_62px]',
+                      badSets && 'border-bad',
+                    )}
+                  />
+                  <input
+                    value={exercise.reps}
+                    onChange={(e) => setExercise(day.key, exercise.key, 'reps', e.target.value)}
+                    placeholder="تكرارات"
+                    aria-label="التكرارات"
+                    className={cn(ROW, 'px-2.5 text-center text-[15px] [flex:1_1_72px]')}
+                  />
+                  <input
+                    value={exercise.rest}
+                    onChange={(e) => setExercise(day.key, exercise.key, 'rest', e.target.value)}
+                    placeholder="راحة"
+                    aria-label="فترة الراحة"
+                    className={cn(ROW, 'px-2.5 text-center text-[14px] [flex:1_1_68px]')}
+                  />
+                  <input
+                    dir="ltr"
+                    value={exercise.videoUrl}
+                    onChange={(e) => setExercise(day.key, exercise.key, 'videoUrl', e.target.value)}
+                    placeholder="رابط فيديو (اختياري)"
+                    aria-label="رابط فيديو الشرح"
+                    className={cn(ROW, 'px-4 text-start text-[13.5px] [flex:3_1_170px]')}
+                  />
+                  <input
+                    value={exercise.notes}
+                    onChange={(e) => setExercise(day.key, exercise.key, 'notes', e.target.value)}
+                    placeholder="ملاحظة"
+                    aria-label="ملاحظة للمتدرب"
+                    className={cn(ROW, 'px-4 text-[14px] [flex:2_1_120px]')}
+                  />
+                  <button
+                    onClick={() => removeExercise(day.key, exercise)}
+                    title="حذف التمرين"
+                    aria-label={`حذف ${exercise.name || 'التمرين'}`}
+                    className="grid size-11 flex-none place-items-center rounded-full bg-surface-alt text-[18px] text-accent-pressed transition-colors hover:bg-bad-ghost hover:text-bad"
+                  >
+                    ×
+                  </button>
+                  {badSets && <p className="w-full text-[12.5px] text-bad">{badSets}</p>}
+                </div>
+              );
+            })}
           </div>
 
           <button

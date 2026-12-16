@@ -10,6 +10,11 @@ export type Role = (typeof Role)[keyof typeof Role];
 export interface JwtPayload {
   sub: string;
   role: Role;
+  /**
+   * Marks the password the token was issued under. Changing the password
+   * changes the mark, which ends every session opened with the old one.
+   */
+  pwd: string;
 }
 
 /** The authenticated principal attached to every guarded request. */

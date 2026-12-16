@@ -33,10 +33,18 @@ export const validationSchema = Joi.object({
     .uri({ scheme: ['postgres', 'postgresql'] })
     .required(),
 
-  JWT_SECRET: Joi.string().min(32).required().messages({
-    'string.min':
-      'JWT_SECRET must be at least 32 characters. Generate one with: openssl rand -base64 48',
-  }),
+  JWT_SECRET: Joi.string()
+    .min(32)
+    // The value in .env.example is long enough to pass and is public: anyone
+    // could sign themselves in as the trainer with it.
+    .pattern(/^replace-with/i, { invert: true })
+    .required()
+    .messages({
+      'string.min':
+        'JWT_SECRET must be at least 32 characters. Generate one with: openssl rand -base64 48',
+      'string.pattern.invert.base':
+        'JWT_SECRET is still the .env.example placeholder. Generate one with: openssl rand -base64 48',
+    }),
   // A duration understood by `ms` ("7d", "15m", "90s") or a plain number of
   // seconds. Validated here so a typo fails at boot, not at first login.
   JWT_EXPIRES_IN: Joi.string()

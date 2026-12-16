@@ -37,14 +37,6 @@ export interface InvitedClient {
   archivedAt: Date | null;
 }
 
-const publicSelect = {
-  id: true,
-  name: true,
-  email: true,
-} as const;
-
-export type PublicAccount = { id: string; name: string; email: string };
-
 /**
  * Trainers and clients live in separate tables, so every auth lookup has to
  * check both. Keeping that fan-out here leaves AuthService free of schema detail.
@@ -61,15 +53,12 @@ export class AuthRepository {
     return this.prisma.client.findUnique({ where: { email }, select: clientAccountSelect });
   }
 
-  findTrainerById(id: string): Promise<PublicAccount | null> {
-    return this.prisma.trainer.findUnique({ where: { id }, select: publicSelect });
+  findTrainerById(id: string): Promise<AuthAccount | null> {
+    return this.prisma.trainer.findUnique({ where: { id }, select: accountSelect });
   }
 
-  findClientById(id: string): Promise<(PublicAccount & { archivedAt: Date | null }) | null> {
-    return this.prisma.client.findUnique({
-      where: { id },
-      select: { ...publicSelect, archivedAt: true },
-    });
+  findClientById(id: string): Promise<ClientAuthAccount | null> {
+    return this.prisma.client.findUnique({ where: { id }, select: clientAccountSelect });
   }
 
   /** Like the two lookups above, but carrying the hash a password change needs. */

@@ -98,16 +98,15 @@ export function ProfileLogs({ clientId }: { clientId: string }) {
                   <Cell value={decimal(row.sleepHours)} unit="س" />
                   <Cell value={num(row.stepsActual)} />
                   <td className="px-4 py-3.5">
-                    <span
-                      className="rounded-full px-3 py-[5px] text-[12.5px] font-semibold"
-                      style={
-                        row.workedOut
-                          ? { background: 'var(--color-accent)', color: 'var(--color-accent-ink)' }
-                          : { background: 'var(--color-accent-tint-2)', color: 'var(--color-accent-tint-ink)' }
-                      }
-                    >
-                      {row.workedOut ? 'تم' : 'فوّت'}
-                    </span>
+                    {/* A programme has no fixed weekdays, so a day without a
+                        logged exercise may be rest. It is not a miss. */}
+                    {row.workedOut ? (
+                      <span className="rounded-full bg-good-ghost px-3 py-[5px] text-[12.5px] font-semibold text-good-ink">
+                        تم
+                      </span>
+                    ) : (
+                      <span className="text-[13px] whitespace-nowrap text-text-faint">ما سجّل تمرين</span>
+                    )}
                   </td>
                 </tr>
               ))}

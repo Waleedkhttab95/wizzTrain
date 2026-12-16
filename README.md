@@ -175,7 +175,7 @@ email. Whoever runs the server does it, with the same `DATABASE_URL` as the API:
 npm run trainer:password -- trainer@wizzapp.local     # asks for the new password
 ```
 
-The seed is idempotent. Re-running it updates the trainer and rebuilds each
+The seed is idempotent. Re-running it keeps the trainer's password and rebuilds each
 demo client from scratch rather than stacking a second program onto the same
 person, so it is safe to run whenever you want the data back to a known state.
 
@@ -361,6 +361,12 @@ client's "today" does not shift with their timezone.
   through the active program, capped at 1. It is `null` (not 0) when nothing was
   planned, so the UI can distinguish "no program" from "missed everything".
 - `null` consistently means "no data", never zero. Render it as such.
+
+**A client's status is about silence, not totals.** Three days without a log is
+*behind*; someone who logged today never is. Otherwise it is the share of the
+last seven days they logged: five in seven is *committed*, less is *partial*.
+A client who has not accepted their invite, or is in their first three days, is
+*new*: no verdict, and left out of the roster's average. See `adherence.ts`.
 
 **Authorisation is checked per resource, not per route.** A trainer reaching a
 client they do not own gets **404**, not 403 — a trainer should not be able to

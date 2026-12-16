@@ -1,8 +1,21 @@
 import path from 'node:path';
 import type { NextConfig } from 'next';
 
+const securityHeaders = [
+  // Nobody embeds this app, and a framed copy is how clicks get hijacked.
+  { key: 'X-Frame-Options', value: 'DENY' },
+  { key: 'Content-Security-Policy', value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'" },
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  // Invite links carry their token in the address, so it must not travel to a
+  // video site the client opens from here.
+  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+];
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  poweredByHeader: false,
+  headers: async () => [{ source: '/:path*', headers: securityHeaders }],
 
   // Emits `.next/standalone` — a self-contained server with only the modules
   // the app actually traced, so the runtime image does not have to carry the

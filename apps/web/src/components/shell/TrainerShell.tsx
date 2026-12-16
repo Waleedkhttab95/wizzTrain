@@ -65,8 +65,9 @@ export function TrainerShell({ children }: { children: ReactNode }) {
       <Glow />
 
       {/* Sidebar. In RTL this sits on the right; `order` and logical padding
-          keep it there without any left/right in the CSS. */}
-      <aside className="relative z-2 hidden min-h-dvh w-[252px] flex-none flex-col gap-[26px] bg-surface-alt px-4 py-[22px] md:flex">
+          keep it there without any left/right in the CSS. It stays put while
+          the page scrolls, and scrolls itself on a short screen. */}
+      <aside className="sticky top-0 z-2 hidden h-dvh w-[252px] flex-none flex-col gap-[26px] overflow-y-auto bg-surface-alt px-4 py-[22px] md:flex">
         <Brand className="px-1.5" />
 
         <nav className="flex flex-col gap-1.5">
@@ -99,16 +100,16 @@ export function TrainerShell({ children }: { children: ReactNode }) {
         {/* Nudge card — pushed to the bottom of the rail. */}
         <div className="mt-auto flex flex-col gap-2 rounded-[14px] bg-surface p-4">
           <p className="font-[family-name:var(--font-display)] text-[17px] font-bold">
-            مراجعة الأسبوع
+            المتأخرون بالتسجيل
           </p>
           <p className="text-[13px] leading-relaxed text-text-muted">
-            راجع مين سجّل ومين تأخّر خلال آخر سبعة أيام.
+            شوف مين ما سجّل من ثلاثة أيام أو أكثر وذكّره.
           </p>
           <Link
-            href="/trainer"
+            href="/trainer?status=behind"
             className="mt-1 flex min-h-10 items-center self-start rounded-full border border-line px-4 text-[13.5px] font-semibold transition-colors hover:bg-surface-alt"
           >
-            شوفهم
+            اعرض المتأخرين
           </Link>
         </div>
 

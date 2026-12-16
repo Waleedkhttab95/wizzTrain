@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import type { AuthenticatedUser, LoginResponse } from '@wizzapp/shared';
+import type { AuthenticatedUser, LoginResponse, PasswordChangedResponse } from '@wizzapp/shared';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { Public } from '../common/decorators/public.decorator';
 import { AuthService } from './auth.service';
@@ -80,16 +80,16 @@ export class AuthController {
   @ApiOperation({
     summary: 'Change your own password',
     description:
-      'Works for either role. Requires the current password as well as the bearer token, and returns no body.',
+      'Works for either role. Requires the current password as well as the bearer token. Ends every other session and returns a fresh token for this one.',
   })
   @ApiBearerAuth('bearer')
   @Throttle({ default: { limit: LOGIN_RATE_LIMIT, ttl: LOGIN_RATE_TTL_MS } })
-  @HttpCode(HttpStatus.NO_CONTENT)
+  @HttpCode(HttpStatus.OK)
   @Post('password')
   changePassword(
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: ChangePasswordDto,
-  ): Promise<void> {
+  ): Promise<PasswordChangedResponse> {
     return this.authService.changePassword(user, dto);
   }
 

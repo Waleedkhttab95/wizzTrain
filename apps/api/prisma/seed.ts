@@ -8,8 +8,8 @@
  * the app explorable on a fresh checkout — without it every screen is an empty
  * state and the weekly summary has nothing to compute.
  *
- * Idempotent on both halves. Re-running updates the trainer rather than
- * failing on the unique email, and the demo clients are keyed on their emails,
+ * Idempotent on both halves. Re-running leaves an existing trainer's password
+ * alone — otherwise it would quietly bring back one they had changed — and the demo clients are keyed on their emails,
  * so a second run replaces their data instead of duplicating it.
  */
 import { PrismaClient } from '@prisma/client';
@@ -142,13 +142,19 @@ async function seedTrainer(): Promise<{ id: string; email: string }> {
   if (password.length < 8) {
     throw new Error('SEED_TRAINER_PASSWORD must be at least 8 characters.');
   }
+  if (/^replace-with/i.test(password)) {
+    throw new Error('SEED_TRAINER_PASSWORD is still the .env.example placeholder. Choose your own.');
+  }
 
-  const passwordHash = await bcrypt.hash(password, saltRounds);
+  const existing = await prisma.trainer.findUnique({ where: { email } });
+  if (existing) {
+    const trainer = await prisma.trainer.update({ where: { email }, data: { name } });
+    console.log(`✔ Trainer ready: ${trainer.email} (password left as it is)`);
+    return trainer;
+  }
 
-  const trainer = await prisma.trainer.upsert({
-    where: { email },
-    create: { name, email, passwordHash },
-    update: { name, passwordHash },
+  const trainer = await prisma.trainer.create({
+    data: { name, email, passwordHash: await bcrypt.hash(password, saltRounds) },
   });
 
   console.log(`✔ Trainer ready: ${trainer.email}`);

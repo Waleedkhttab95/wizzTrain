@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { Num } from '@/components/ui/Num';
 import { counted, longDate } from '@/lib/format';
 import { palette } from '@/lib/palette';
+import { ProgramStatusBadge } from './ProgramStatusBadge';
 
 /**
  * The "البرنامج والتغذية" tab: a read-only summary of each, with the edit
@@ -38,9 +39,12 @@ function ProgramCard({ client }: { client: ClientProfile }) {
 
   return (
     <section className="flex flex-col gap-3 rounded-[16px] bg-surface p-6">
-      <h3 className="font-[family-name:var(--font-display)] text-[22px] font-bold">
-        {program.title}
-      </h3>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="min-w-0 font-[family-name:var(--font-display)] text-[22px] font-bold">
+          {program.title}
+        </h3>
+        <ProgramStatusBadge status={program.status} />
+      </div>
       <p className="text-[14px] text-text-muted">
         {counted(program.days.length, {
           one: 'يوم واحد',
@@ -86,7 +90,7 @@ function ProgramCard({ client }: { client: ClientProfile }) {
         href={`/trainer/program?client=${client.id}`}
         className="mt-1.5 flex h-[46px] w-fit items-center rounded-full bg-accent px-[22px] font-[family-name:var(--font-display)] text-[16px] font-bold text-accent-ink transition-colors hover:bg-accent-hover"
       >
-        تعديل البرنامج
+        {program.status === 'DRAFT' ? 'كمّل البرنامج وانشره' : 'تعديل البرنامج'}
       </Link>
     </section>
   );

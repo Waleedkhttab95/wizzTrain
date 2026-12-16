@@ -49,6 +49,14 @@ export function ProfileHero({
   }
 
   async function toggleArchive() {
+    if (
+      !archived &&
+      !window.confirm(
+        `أرشفة «${client.name}»؟ ما يقدر يدخل التطبيق بعدها، وسجلّه يبقى محفوظًا وتقدر ترجّعه متى ما تبي.`,
+      )
+    ) {
+      return;
+    }
     const route = ApiRoutes.clients.archive(client.id);
     setBusy(true);
     try {

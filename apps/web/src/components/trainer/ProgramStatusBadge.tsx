@@ -6,7 +6,8 @@ import { cn } from '@/components/ui/cn';
  *
  * Drawn as a chip rather than a word in a sentence because it answers a
  * question the trainer asks at a glance, in the middle of editing: "has he
- * got this yet?"
+ * got this yet?" It is a state, so it wears the state colours and leaves the
+ * lime to the screen's main button.
  */
 export function ProgramStatusBadge({
   status,
@@ -20,13 +21,13 @@ export function ProgramStatusBadge({
     <span
       className={cn(
         'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] font-bold',
-        published ? 'bg-accent text-accent-ink' : 'bg-surface-alt text-text-muted',
+        published ? 'bg-good-ghost text-good-ink' : 'bg-warn-ghost text-warn',
         className,
       )}
     >
       <span
         aria-hidden="true"
-        className={cn('size-2 rounded-full', published ? 'bg-accent-ink' : 'bg-text-faint')}
+        className={cn('size-2 rounded-full', published ? 'bg-good' : 'bg-warn')}
       />
       {published ? 'منشور للمتدرب' : 'مسودة — لا يراها المتدرب'}
     </span>
