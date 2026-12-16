@@ -169,6 +169,8 @@ export const api = {
   post: <T>(path: string, body?: unknown) => request<T>(path, { method: 'POST', body }),
   put: <T>(path: string, body?: unknown) => request<T>(path, { method: 'PUT', body }),
   patch: <T>(path: string, body?: unknown) => request<T>(path, { method: 'PATCH', body }),
-  del: (path: string) => request<void>(path, { method: 'DELETE' }),
+  // Most deletes answer with nothing; a few report what they did instead
+  // (archived rather than deleted), so the body is typed by the caller.
+  del: <T = void>(path: string) => request<T>(path, { method: 'DELETE' }),
   upload: <T>(path: string, body: FormData) => uploadRequest<T>(path, body),
 };

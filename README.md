@@ -313,8 +313,35 @@ their form is still on the shelf. A form holds at most seven live questions —
 the spec makes submission rate a success metric, and long forms are how that
 metric dies.
 
-Assignment, the client's side of the form, and the check-in column on the
-weekly summary are phases 4b–4d and are not built yet.
+### Check-in assignments
+| Method | Route | Role |
+|---|---|---|
+| GET | `/clients/:clientId/checkin-assignments` | trainer |
+| PUT | `/clients/:clientId/checkin-assignments` | trainer |
+| DELETE | `/clients/:clientId/checkin-assignments/:formId` | trainer |
+
+Which review a client is asked for, and on which day. `PUT` is idempotent by
+client and form, so assigning the same form twice moves the day rather than
+filing a second check-in. A form with no live questions, or an archived one,
+is refused. Unassigning deactivates when the client has already answered at
+least once — those weeks keep the context that explains them — and removes the
+row when they never did.
+
+### Trainer settings
+| Method | Route | Role |
+|---|---|---|
+| GET / PATCH | `/trainer/settings` | trainer |
+
+`weekStartDay` (1 = Monday … 7 = Sunday) is the day the trainer's week begins.
+It is a setting rather than a constant because the trainer is the one who
+knows when their weekly review happens — in this region usually Saturday or
+Sunday. It decides which seven days the weekly summary adds up, and a client's
+summary is sliced by **their trainer's** day, so the two of them never read
+different weeks. `WeeklySummaryView.weekStart` therefore is not always a
+Monday: read the day from the field rather than assuming.
+
+The client's side of the form, and the check-in column on the weekly summary,
+are phases 4c–4d and are not built yet.
 
 Nothing here is a constraint on a programme. An exercise keeps its own name,
 sets and video, so editing a library entry never rewrites a plan already

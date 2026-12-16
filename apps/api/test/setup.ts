@@ -1,13 +1,15 @@
-import { ValidationPipe, VersioningType } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { INestApplication } from '@nestjs/common';
 import { AppModule } from '../src/app.module';
+import { configureApp } from '../src/configure-app';
 import { AllExceptionsFilter } from '../src/common/filters/all-exceptions.filter';
 import { PrismaService } from '../src/prisma/prisma.service';
 
 /**
- * Boots the real application against the real database, mirroring `main.ts` so
- * the e2e suite exercises the same pipes, guards and filters production uses.
+ * Boots the real application against the real database. The serving
+ * configuration comes from `configureApp`, the same function `main.ts` uses,
+ * so the suite cannot pass against a differently-configured app than the one
+ * that ships.
  *
  * Requires a running PostgreSQL and a migrated schema — see the e2e section of
  * the README.
@@ -19,11 +21,10 @@ export async function createTestApp(): Promise<{
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
 
   const app = moduleRef.createNestApplication();
-  app.setGlobalPrefix(process.env.API_PREFIX ?? 'api');
-  app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
-  app.useGlobalPipes(
-    new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
-  );
+  configureApp(app, {
+    apiPrefix: process.env.API_PREFIX ?? 'api',
+    corsOrigins: (process.env.CORS_ORIGINS ?? 'http://localhost:3002').split(','),
+  });
   app.useGlobalFilters(new AllExceptionsFilter());
 
   await app.init();

@@ -4,6 +4,7 @@ import type { ClientProfile } from '@wizzapp/shared';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
+import { ClientCheckIns } from '@/components/trainer/ClientCheckIns';
 import { ProfileHero } from '@/components/trainer/ProfileHero';
 import { ProfileLogs } from '@/components/trainer/ProfileLogs';
 import { ProfileProgram } from '@/components/trainer/ProfileProgram';
@@ -83,7 +84,10 @@ export default function ClientProfilePage() {
 
           <div key={tab} className="rise">
             {tab === 'program' ? (
-              <ProfileProgram client={profile.data} />
+              <div className="flex flex-col gap-6">
+                <ProfileProgram client={profile.data} />
+                <ClientCheckIns clientId={profile.data.id} />
+              </div>
             ) : tab === 'workouts' ? (
               <ProfileWorkouts clientId={profile.data.id} />
             ) : (

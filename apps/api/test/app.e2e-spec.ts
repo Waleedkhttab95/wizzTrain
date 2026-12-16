@@ -1401,6 +1401,25 @@ describe('Personal Training Platform (e2e)', () => {
     it('is closed to clients', async () => {
       await http.get(`${API}/clients/${clientId}/checkin-assignments`).set(asClient()).expect(403);
     });
+
+    /**
+     * Assignment is the first route on a verb the API had never used, and
+     * every test above reaches the server directly — so CORS is invisible to
+     * them, and a real browser met the preflight refusal instead. These
+     * assert the allowed verbs against the ones the app actually answers on.
+     */
+    it.each(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])(
+      'lets a browser through the preflight for %s',
+      async (method) => {
+        const { headers } = await http
+          .options(`${API}/clients/${clientId}/checkin-assignments`)
+          .set('Origin', 'http://localhost:3002')
+          .set('Access-Control-Request-Method', method)
+          .expect(204);
+
+        expect(headers['access-control-allow-methods']).toContain(method);
+      },
+    );
   });
 
   describe('role and ownership enforcement', () => {
