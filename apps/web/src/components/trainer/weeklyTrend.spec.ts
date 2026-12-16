@@ -1,6 +1,12 @@
 import type { DailyLogView } from '@wizzapp/shared';
+import { WEEK_START_DAY, createWeekMath } from '@wizzapp/shared';
 import { describe, expect, it } from 'vitest';
 import { buildTrend, trendGeometry, trendWeeks } from './weeklyTrend';
+
+/** The ISO default, which these cases are written against. */
+const iso = createWeekMath(WEEK_START_DAY);
+/** A trainer who starts their week on Sunday — a different set of weeks. */
+const sunday = createWeekMath(7);
 
 function log(logDate: string, weightKg: number | null): DailyLogView {
   return {
@@ -21,7 +27,7 @@ function log(logDate: string, weightKg: number | null): DailyLogView {
 
 describe('trendWeeks', () => {
   it('returns eight weeks ending at the requested one, oldest first', () => {
-    const weeks = trendWeeks('2026-W36');
+    const weeks = trendWeeks(iso, '2026-W36');
 
     expect(weeks).toHaveLength(8);
     expect(weeks[7]).toBe('2026-W36');
@@ -29,7 +35,7 @@ describe('trendWeeks', () => {
   });
 
   it('crosses a year boundary without gaps', () => {
-    const weeks = trendWeeks('2026-W02', 4);
+    const weeks = trendWeeks(iso, '2026-W02', 4);
 
     expect(weeks).toEqual(['2025-W51', '2025-W52', '2026-W01', '2026-W02']);
   });
@@ -39,6 +45,7 @@ describe('buildTrend', () => {
   it('averages the weights logged in each week', () => {
     // 2026-W36 runs 2026-08-31 to 2026-09-06.
     const points = buildTrend(
+      iso,
       [log('2026-08-31', 82), log('2026-09-02', 81), log('2026-09-06', 80)],
       '2026-W36',
       1,
@@ -48,32 +55,32 @@ describe('buildTrend', () => {
   });
 
   it('leaves a week with no weigh-in as null rather than zero', () => {
-    const points = buildTrend([log('2026-09-02', 82)], '2026-W36', 2);
+    const points = buildTrend(iso, [log('2026-09-02', 82)], '2026-W36', 2);
 
     expect(points[0].weightKg).toBeNull();
     expect(points[1].weightKg).toBe(82);
   });
 
   it('ignores logs that recorded no weight', () => {
-    const points = buildTrend([log('2026-09-02', null), log('2026-09-03', 80)], '2026-W36', 1);
+    const points = buildTrend(iso, [log('2026-09-02', null), log('2026-09-03', 80)], '2026-W36', 1);
 
     expect(points[0].weightKg).toBe(80);
   });
 
   it('rounds to one decimal', () => {
-    const points = buildTrend([log('2026-09-01', 80), log('2026-09-02', 81)], '2026-W36', 1);
+    const points = buildTrend(iso, [log('2026-09-01', 80), log('2026-09-02', 81)], '2026-W36', 1);
 
     expect(points[0].weightKg).toBe(80.5);
   });
 
   it('drops logs outside the window', () => {
-    const points = buildTrend([log('2026-01-05', 95), log('2026-09-02', 82)], '2026-W36', 2);
+    const points = buildTrend(iso, [log('2026-01-05', 95), log('2026-09-02', 82)], '2026-W36', 2);
 
     expect(points.map((p) => p.weightKg)).toEqual([null, 82]);
   });
 
   it('labels each point with a short week tick', () => {
-    expect(buildTrend([], '2026-W36', 1)[0].label).toBe('أ36');
+    expect(buildTrend(iso, [], '2026-W36', 1)[0].label).toBe('أ36');
   });
 });
 
@@ -133,5 +140,24 @@ describe('trendGeometry', () => {
 
   it('emits four grid lines', () => {
     expect(trendGeometry(points([80])).gridYs).toEqual([20, 75, 130, 185]);
+  });
+});
+
+describe('the trainer’s own week', () => {
+  it('buckets a log by their calendar, not by the ISO default', () => {
+    // Wednesday 2026-12-16 sits in week 50 of a Sunday-start calendar, which
+    // runs the 13th to the 19th. ISO put week 50 three days earlier — the
+    // 7th to the 13th — and calls the 16th week 51. This is the divergence
+    // that had the trainer's screen reading a week into the future.
+    const onSunday = buildTrend(sunday, [log('2026-12-16', 80)], '2026-W50', 1);
+    expect(onSunday[0].weightKg).toBe(80);
+
+    const onIso = buildTrend(iso, [log('2026-12-16', 80)], '2026-W50', 1);
+    expect(onIso[0].weightKg).toBeNull();
+  });
+
+  it('walks back through its own weeks', () => {
+    const ids = trendWeeks(sunday, '2026-W50', 3);
+    expect(ids).toEqual(['2026-W48', '2026-W49', '2026-W50']);
   });
 });
