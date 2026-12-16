@@ -233,24 +233,46 @@ npm run build
 
 ## Smoke test after deploy
 
-Do all of it, in order, in a real browser. It walks the whole product and takes
-about five minutes.
+Do all of it, in order, in a real browser. It walks the whole product —
+invite, draft, publish, daily log, check-in — and takes about ten minutes. You
+need two windows, one of them private, because half of it is checking that the
+trainer and the trainee see different things.
 
 - [ ] `https://sandbox.trainmee.example/` — the landing page loads, the logo
       appears, the lime CTA works, the certificate is valid.
 - [ ] "تسجيل دخول" → the login screen. Sign in as the trainer.
 - [ ] The roster lists the three demo clients with their status chips.
 - [ ] Open a client → the profile shows the program and the nutrition plan.
-- [ ] "متدرب جديد" → create a client through all three wizard steps.
+- [ ] "متدرب جديد" → create a client through all three wizard steps, **without
+      setting a password** — copy the invite link it gives you.
+- [ ] Open that invite link in a private window → the accept screen loads, set
+      a password, and you land in the trainee app as them. Open the same link a
+      second time → it is refused. A used invite is spent.
+- [ ] Back as the trainer: that client's chip has moved off "مدعو".
 - [ ] Apply a template to that client, then edit one exercise in their copy and
       confirm the template itself is unchanged.
+- [ ] The program starts as **مسودة**. Open the client's app in the other
+      window — the program is not there yet. Publish it, reload, it is.
 - [ ] Upload a short video on an exercise, save, reload — **the video plays.**
       This is the one that catches a wrong `PUBLIC_URL`.
 - [ ] Build a nutrition plan for them.
 - [ ] Sign out. Sign in as the client you just created (the password the wizard
       generated).
 - [ ] Complete the daily log wizard end to end.
-- [ ] Back as the trainer: the weekly summary shows that log.
+- [ ] "المراجعة الأسبوعية" as the trainer → the seeded form «مراجعة الأسبوع» is
+      there. Set your week's start day, then assign the form to that client.
+- [ ] As the client: the check-in is on their home screen with the right state
+      — "اليوم" on the due day, "متأخرة" after it. Answer it end to end,
+      including a scale, a choice and the free-text question.
+- [ ] Back as the trainer: the weekly summary shows that log **and** the
+      answers underneath it, each beside its own question. Check the week it
+      opens on is the week that just happened — if it is showing next week,
+      the client and server disagree about where a week begins.
+- [ ] Step back one week → the numbers change and the check-in section is
+      gone, because the assignment did not exist then.
+- [ ] As the client again: re-open the check-in. The previous answers are
+      there. Change one and send it. As the trainer, the summary shows the new
+      answer and only one submission.
 - [ ] Change your own password, sign out, sign in with the new one.
 - [ ] Phone browser: the trainee app is a phone column, the bottom tab bar
       works, nothing scrolls sideways.

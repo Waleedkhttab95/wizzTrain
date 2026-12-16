@@ -150,7 +150,10 @@ example, so no screen opens empty:
 | | |
 |---|---|
 | **A workout template** | «تقسيم دفع/سحب/أرجل», three days, four exercises each |
+| **An exercise library** | ten items across five muscle groups, so the picker and its filter have something to work with |
+| **A starting check-in form** | «مراجعة الأسبوع», five questions — a suggestion, not a prescription; the trainer edits or deletes it |
 | **Three clients** | each with a program copied from that template, a nutrition plan with four meals, and three weeks of daily logs |
+| **One invited client** | no password, a live invite link, so the accept flow is explorable without minting one |
 | **Exercise logs** | on the most recent training days, so the weekly summary has an adherence rate to report |
 
 The three clients deliberately sit in the three different adherence states the
@@ -161,6 +164,18 @@ roster colours by, so the dashboard is not a wall of one status:
 | ريم القحطاني | `reem@wizzapp.local` | منتظم — logs almost every day |
 | فهد الحربي | `fahad@wizzapp.local` | متقطع — about half the week |
 | نور إبراهيم | `nour@wizzapp.local` | متأخر — stopped two weeks ago |
+
+A fourth, سارة العتيبي (`sara@wizzapp.local`), is still mid-invite: no
+password, so she cannot sign in. Open her link instead, which the seed prints
+and which is fixed rather than random so you do not have to read it out of the
+database:
+
+```
+/invite/seed-invite-token-for-local-exploration
+```
+
+That token is a known value on purpose, which is only safe because it is
+created behind `SEED_DEMO` — see the warning at the end of this section.
 
 **Signing in.** The trainer uses `SEED_TRAINER_EMAIL` / `SEED_TRAINER_PASSWORD`.
 All three clients use their email above with `SEED_DEMO_PASSWORD`. The API
@@ -180,7 +195,9 @@ demo client from scratch rather than stacking a second program onto the same
 person, so it is safe to run whenever you want the data back to a known state.
 
 **Leave `SEED_DEMO` unset anywhere real data lives.** The demo half deletes and
-recreates any client holding one of those three emails.
+recreates any client holding one of those four emails, replaces the check-in
+form titled «مراجعة الأسبوع», and seeds an invite token whose value is written
+down in this file.
 
 ## Interactive API docs
 
@@ -405,8 +422,14 @@ client's "today" does not shift with their timezone.
 
 **Weekly summary is computed live**, with no stored aggregate (spec §F8):
 
-- `week` is an ISO-8601 week (`2026-W35`), Monday to Sunday, defaulting to the
-  current week.
+- `week` looks like an ISO-8601 week (`2026-W35`) but is sliced on **the
+  trainer's** `weekStartDay`, not on Monday. The identifier means nothing
+  without that calendar: ask for `2026-W51` and a Sunday-start trainer's server
+  answers with a different seven days than a Monday-start one. Clients must
+  build their week math from `GET /trainer/settings` rather than assuming ISO —
+  the web app got this wrong once and silently showed the week after. Omit the
+  parameter and the server answers with its own current week, which is the
+  safest way to start.
 - Nutrition `target` is the daily target × 7; `remaining` is floored at 0.
 - Averages divide by the days that carry a value for *that* metric, not by 7 — a
   client who weighed in on 3 days gets the average of those 3, not one diluted
@@ -415,6 +438,19 @@ client's "today" does not shift with their timezone.
   through the active program, capped at 1. It is `null` (not 0) when nothing was
   planned, so the UI can distinguish "no program" from "missed everything".
 - `null` consistently means "no data", never zero. Render it as such.
+
+**Check-in answers freeze once given.** A question that has been answered
+accepts changes only to `isRequired`, `orderIndex` and `isArchived`; editing
+its prompt or its options is a 409. Rewording a question people have already
+answered would silently rewrite what they said. Deleting becomes archiving for
+the same reason, and `DELETE` reports which it did with `{ archived: boolean }`.
+
+**A check-in belongs to a week, and the server decides which.** The period key
+is the first day of the trainer's week, computed in `APP_TIMEZONE` — the
+request never says which week it is for. Re-submitting replaces that week
+rather than filing a second one, in a transaction that clears the previous
+answers first. Nothing carries forward: a week that went unanswered stays a
+week with no submission, and the new week asks about the new week.
 
 **Authorisation is checked per resource, not per route.** A trainer reaching a
 client they do not own gets **404**, not 403 — a trainer should not be able to
@@ -462,8 +498,9 @@ mirroring is structural rather than a stack of overrides.
 | Client profile — 5 tabs | Nutrition plan with macro split |
 | Program builder (days → exercises) | Daily log (full-day form) |
 | Workout templates · exercise library | Weekly progress |
-| Nutrition plan editor | |
-| Weekly summary · daily-log history | |
+| Nutrition plan editor | Weekly check-in, one question at a time |
+| Weekly summary · daily-log history · check-in answers | |
+| Check-in forms — build, assign, set the week's start day | |
 
 **Design.** The Trainmee identity (ترين مي), from
 `trainmee-redesign/HANDOFF.md`. White, cloud `#F7F9FA` and mist `#E4F5F9` carry

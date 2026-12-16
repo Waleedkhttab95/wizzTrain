@@ -3,8 +3,10 @@
  * pre-seeded, and clients are created only by the trainer).
  *
  * With `SEED_DEMO=true` it also fills the database with a worked example: a
- * reusable workout template, three clients at different levels of adherence,
- * programs, nutrition plans and three weeks of daily logs. That is what makes
+ * reusable workout template, an exercise library, a starting check-in form,
+ * four clients — three active at different levels of adherence, one still
+ * mid-invite — programs, nutrition plans and three weeks of daily logs. That
+ * is what makes
  * the app explorable on a fresh checkout — without it every screen is an empty
  * state and the weekly summary has nothing to compute.
  *
@@ -13,7 +15,9 @@
  * so a second run replaces their data instead of duplicating it.
  */
 import { PrismaClient } from '@prisma/client';
+import { createHash } from 'node:crypto';
 import * as bcrypt from 'bcrypt';
+import { exerciseNameKey } from '@wizzapp/shared';
 
 const prisma = new PrismaClient();
 
@@ -292,6 +296,179 @@ async function seedClient(
   console.log(`  • ${demo.name} — ${demo.logDays.length} daily logs`);
 }
 
+/**
+ * A first check-in form, as a starting point rather than a prescription.
+ *
+ * The pilot trainer has not said what they want to ask (plan §2, decision C),
+ * so this is the shape of a weekly review that most coaches converge on: one
+ * number they can trend, two scales for how the week *felt*, one question
+ * about what got in the way, and one open line. It is a seeded form like any
+ * other — the trainer edits or deletes it from the check-in screen, and
+ * anything already answered freezes, so editing it later is safe.
+ */
+const CHECKIN_FORM = {
+  title: 'مراجعة الأسبوع',
+  description: 'خمس دقائق كل أحد. تساعد مدرّبك يفهم أسبوعك قبل ما يعدّل خطتك.',
+  questions: [
+    {
+      prompt: 'كيف كان نومك هذا الأسبوع؟',
+      type: 'SCALE' as const,
+      scaleMin: 1,
+      scaleMax: 5,
+      isRequired: true,
+    },
+    {
+      prompt: 'كم كانت طاقتك في التمارين؟',
+      type: 'SCALE' as const,
+      scaleMin: 1,
+      scaleMax: 5,
+      isRequired: true,
+    },
+    {
+      prompt: 'التزامك بخطة الأكل؟',
+      type: 'SINGLE_CHOICE' as const,
+      options: ['التزمت تمامًا', 'أغلب الأيام', 'نص نص', 'ما التزمت'],
+      isRequired: true,
+    },
+    {
+      prompt: 'وش اللي صعّب عليك الأسبوع؟',
+      type: 'MULTI_CHOICE' as const,
+      options: ['الوقت', 'النوم', 'الأكل برّا البيت', 'ضغط الشغل', 'إصابة أو ألم', 'ما في شيء'],
+      isRequired: false,
+    },
+    {
+      prompt: 'أي شيء تبي مدرّبك يعرفه؟',
+      type: 'TEXT' as const,
+      isRequired: false,
+    },
+  ],
+};
+
+/**
+ * A handful of library items, enough that the exercise picker has something
+ * to show and the muscle-group filter has more than one group to filter.
+ */
+const LIBRARY = [
+  { name: 'بنش بريس بار', muscleGroup: 'CHEST', equipment: 'بار' },
+  { name: 'ضغط دمبل مائل', muscleGroup: 'CHEST', equipment: 'دمبل' },
+  { name: 'سحب أرضي كيبل', muscleGroup: 'BACK', equipment: 'كيبل' },
+  { name: 'عقلة', muscleGroup: 'BACK', equipment: 'وزن الجسم' },
+  { name: 'ضغط كتف دمبل', muscleGroup: 'SHOULDERS', equipment: 'دمبل' },
+  { name: 'تمرين جانبي للكتف', muscleGroup: 'SHOULDERS', equipment: 'دمبل' },
+  { name: 'سكوات بار', muscleGroup: 'LEGS', equipment: 'بار' },
+  { name: 'رفعة ميتة رومانية', muscleGroup: 'LEGS', equipment: 'بار' },
+  { name: 'دفع أرجل', muscleGroup: 'LEGS', equipment: 'جهاز' },
+  { name: 'بلانك', muscleGroup: 'CORE', equipment: 'وزن الجسم' },
+] as const;
+
+/** One client who has been invited and has not accepted yet, so the invite flow is explorable. */
+const INVITED_CLIENT = {
+  name: 'سارة العتيبي',
+  email: 'sara@wizzapp.local',
+  heightCm: 166,
+  age: 29,
+  phone: '0500000004',
+  goalNote: 'ما بدأت بعد — الدعوة مرسلة',
+};
+
+async function seedCheckInForm(trainerId: string): Promise<void> {
+  // Keyed on the title: a re-run replaces the starting form rather than
+  // stacking a second copy, and the cascade takes its questions with it.
+  const existing = await prisma.checkInForm.findFirst({
+    where: { trainerId, title: CHECKIN_FORM.title },
+  });
+  if (existing) {
+    await prisma.checkInForm.delete({ where: { id: existing.id } });
+  }
+
+  await prisma.checkInForm.create({
+    data: {
+      trainerId,
+      title: CHECKIN_FORM.title,
+      description: CHECKIN_FORM.description,
+      questions: {
+        create: CHECKIN_FORM.questions.map((question, index) => {
+          // Each entry carries only the fields its type uses, so widen once
+          // here rather than narrowing the union at every field.
+          const shape = question as {
+            options?: readonly string[];
+            scaleMin?: number;
+            scaleMax?: number;
+          };
+          return {
+            prompt: question.prompt,
+            type: question.type,
+            isRequired: question.isRequired,
+            orderIndex: index,
+            options: shape.options ? [...shape.options] : [],
+            scaleMin: shape.scaleMin ?? null,
+            scaleMax: shape.scaleMax ?? null,
+          };
+        }),
+      },
+    },
+  });
+
+  console.log(
+    `✔ Check-in form: ${CHECKIN_FORM.title} (${CHECKIN_FORM.questions.length} questions)`,
+  );
+}
+
+async function seedLibrary(trainerId: string): Promise<void> {
+  for (const item of LIBRARY) {
+    const nameKey = exerciseNameKey(item.name);
+    await prisma.exerciseLibraryItem.upsert({
+      where: { trainerId_nameKey: { trainerId, nameKey } },
+      create: {
+        trainerId,
+        nameKey,
+        name: item.name,
+        muscleGroup: item.muscleGroup,
+        equipment: item.equipment,
+      },
+      update: { name: item.name, muscleGroup: item.muscleGroup, equipment: item.equipment },
+    });
+  }
+
+  console.log(`✔ Exercise library: ${LIBRARY.length} items`);
+}
+
+/**
+ * A client mid-invite: no password, a live token, nothing else.
+ *
+ * The token is seeded as a known value so the accept screen can be reached
+ * without reading the database. That is only safe because this runs behind
+ * SEED_DEMO, which the deployment runbook forbids in production.
+ */
+async function seedInvitedClient(trainerId: string): Promise<void> {
+  const email = INVITED_CLIENT.email.toLowerCase();
+  const existing = await prisma.client.findUnique({ where: { email } });
+  if (existing) {
+    await prisma.client.delete({ where: { id: existing.id } });
+  }
+
+  const token = 'seed-invite-token-for-local-exploration';
+  const expiresAt = new Date();
+  expiresAt.setUTCDate(expiresAt.getUTCDate() + 7);
+
+  await prisma.client.create({
+    data: {
+      trainerId,
+      name: INVITED_CLIENT.name,
+      email,
+      passwordHash: null,
+      heightCm: INVITED_CLIENT.heightCm,
+      age: INVITED_CLIENT.age,
+      phone: INVITED_CLIENT.phone,
+      goalNote: INVITED_CLIENT.goalNote,
+      inviteTokenHash: createHash('sha256').update(token).digest('hex'),
+      inviteExpiresAt: expiresAt,
+    },
+  });
+
+  console.log(`✔ Invited client: ${INVITED_CLIENT.name} — /invite/${token}`);
+}
+
 async function main(): Promise<void> {
   const trainer = await seedTrainer();
 
@@ -310,14 +487,19 @@ async function main(): Promise<void> {
   const saltRounds = Number(process.env.BCRYPT_SALT_ROUNDS ?? 12);
 
   await seedTemplate(trainer.id);
+  await seedLibrary(trainer.id);
+  await seedCheckInForm(trainer.id);
 
   console.log('✔ Demo clients:');
   for (const demo of DEMO_CLIENTS) {
     await seedClient(trainer.id, demo, password, saltRounds);
   }
 
+  await seedInvitedClient(trainer.id);
+
   console.log('\n  Every demo client signs in with SEED_DEMO_PASSWORD.');
   console.log('  Emails: ' + DEMO_CLIENTS.map((c) => c.email).join(', '));
+  console.log(`  ${INVITED_CLIENT.name} has no password yet — open her invite link instead.`);
 }
 
 main()
