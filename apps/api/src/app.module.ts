@@ -21,9 +21,12 @@ import { PrismaModule } from './prisma/prisma.module';
 import { ProgramsModule } from './programs/programs.module';
 import { SummaryModule } from './summary/summary.module';
 import { TemplatesModule } from './templates/templates.module';
+import { ClockModule } from './common/clock/clock.module';
 
 @Module({
   imports: [
+    // Global: every module asks what day it is, in the configured timezone.
+    ClockModule,
     ConfigModule.forRoot({
       isGlobal: true,
       load: [appConfig, authConfig],

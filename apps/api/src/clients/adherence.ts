@@ -32,7 +32,13 @@ export interface AdherenceSummary {
  *
  * `logs` must be newest-first; only the most recent is used for the weight.
  */
-export function summariseAdherence(logs: RecentLog[], today = new Date()): AdherenceSummary {
+/**
+ * `today` is required rather than defaulted. A default of `new Date()` would
+ * be a UTC day, which is the wrong day for the first three hours of every
+ * local one — and a forgotten argument would take it silently. Callers get it
+ * from `ClockService`.
+ */
+export function summariseAdherence(logs: RecentLog[], today: Date): AdherenceSummary {
   const end = startOfUtcDay(today);
 
   // The seven dates in the window, oldest first.

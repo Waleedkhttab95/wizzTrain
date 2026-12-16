@@ -15,6 +15,7 @@ import {
 import { summariseAdherence } from './adherence';
 import { CreateClientDto } from './dto/create-client.dto';
 import { UpdateClientDto } from './dto/update-client.dto';
+import { ClockService } from '../common/clock/clock.service';
 
 @Injectable()
 export class ClientsService {
@@ -23,13 +24,14 @@ export class ClientsService {
     private readonly passwords: PasswordService,
     private readonly videos: VideoStorageService,
     private readonly invites: InviteService,
+    private readonly clock: ClockService,
   ) {}
 
   private readonly fileUrl = (filename: string) => this.videos.toUrl(filename);
 
   async list(trainerId: string, archived = false): Promise<ClientSummary[]> {
     const rows = await this.clients.findAllForTrainer(trainerId, archived);
-    return rows.map(toClientSummary);
+    return rows.map((row) => toClientSummary(row, this.clock.today()));
   }
 
   async create(trainerId: string, dto: CreateClientDto): Promise<ClientProfile> {
@@ -58,7 +60,7 @@ export class ClientsService {
     });
 
     return {
-      ...toClientSummary(row),
+      ...toClientSummary(row, this.clock.today()),
       ...emptyRelations(row),
       ...(invite ? { inviteUrl: invite.url } : {}),
     };
@@ -151,7 +153,7 @@ export class ClientsService {
     const [latestLog] = row.dailyLogs;
 
     return {
-      ...toClientSummary(row),
+      ...toClientSummary(row, this.clock.today()),
       heightCm: row.heightCm,
       age: row.age,
       goalNote: row.goalNote,
@@ -191,7 +193,12 @@ export class ClientsService {
   }
 }
 
-function toClientSummary(row: ClientSummaryRow): ClientSummary {
+/**
+ * `today` is a parameter rather than a `new Date()` inside, because the
+ * adherence chip it feeds says "logged yesterday" or "two weeks quiet" and
+ * those are answers about a calendar day — see `ClockService`.
+ */
+function toClientSummary(row: ClientSummaryRow, today: Date): ClientSummary {
   return {
     id: row.id,
     name: row.name,
@@ -204,7 +211,7 @@ function toClientSummary(row: ClientSummaryRow): ClientSummary {
     startDate: row.startDate ? toIsoDate(row.startDate) : null,
     createdAt: row.createdAt.toISOString(),
     archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null,
-    ...summariseAdherence(row.dailyLogs),
+    ...summariseAdherence(row.dailyLogs, today),
   };
 }
 

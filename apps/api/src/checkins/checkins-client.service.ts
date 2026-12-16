@@ -1,13 +1,12 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import type {
   CheckInAnswerInput,
   ClientCheckInView,
   ClientQuestionView,
   PendingCheckInView,
 } from '@wizzapp/shared';
-import type { AppConfig } from '../config/app.config';
-import { calendarDateIn, parseIsoDate } from '../common/utils/date.util';
+import { ClockService } from '../common/clock/clock.service';
+import { parseIsoDate } from '../common/utils/date.util';
 import { TrainerSettingsService } from '../trainer-settings/trainer-settings.service';
 import { validateAnswers } from './checkin-answers';
 import { periodFor } from './checkin-period';
@@ -29,13 +28,13 @@ export class CheckInsClientService {
   constructor(
     private readonly repo: CheckInsRepository,
     private readonly settings: TrainerSettingsService,
-    private readonly config: ConfigService,
+    private readonly clock: ClockService,
   ) {}
 
   async pending(clientId: string): Promise<PendingCheckInView[]> {
     const [assignments, today, weekStartDay] = await Promise.all([
       this.repo.activeAssignments(clientId),
-      Promise.resolve(this.today()),
+      Promise.resolve(this.clock.today()),
       this.settings.weekStartDayForClient(clientId),
     ]);
     if (assignments.length === 0) return [];
@@ -57,7 +56,7 @@ export class CheckInsClientService {
     if (!assignment) throw new NotFoundException('ما عندك مراجعة بهذا النموذج');
 
     const weekStartDay = await this.settings.weekStartDayForClient(clientId);
-    const period = periodFor(this.today(), weekStartDay, assignment.dueDayOfWeek);
+    const period = periodFor(this.clock.today(), weekStartDay, assignment.dueDayOfWeek);
     const submission = await this.repo.submission(
       clientId,
       formId,
@@ -88,7 +87,7 @@ export class CheckInsClientService {
     if (!assignment) throw new NotFoundException('ما عندك مراجعة بهذا النموذج');
 
     const weekStartDay = await this.settings.weekStartDayForClient(clientId);
-    const period = periodFor(this.today(), weekStartDay, assignment.dueDayOfWeek);
+    const period = periodFor(this.clock.today(), weekStartDay, assignment.dueDayOfWeek);
 
     const rows = validateAnswers(assignment.form.questions, dto.answers);
     const submission = await this.repo.replaceSubmission(
@@ -103,11 +102,6 @@ export class CheckInsClientService {
       questions: assignment.form.questions.map(toClientQuestion),
       answers: submission.answers.map(toAnswerInput),
     };
-  }
-
-  /** Today in the configured timezone — see `calendarDateIn`. */
-  private today(): Date {
-    return calendarDateIn(this.config.getOrThrow<AppConfig>('app').timezone);
   }
 
   private toPending(

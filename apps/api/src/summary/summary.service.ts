@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import type { AuthenticatedUser, WeeklySummaryView } from '@wizzapp/shared';
 import { CheckInsWeeklyService } from '../checkins/checkins-weekly.service';
+import { ClockService } from '../common/clock/clock.service';
 import { ClientAccessService } from '../clients/client-access.service';
 import { createWeekMath, type WeekRange } from '../common/utils/date.util';
 import { DailyLogsRepository } from '../daily-logs/daily-logs.repository';
@@ -29,6 +30,7 @@ export class SummaryService {
     private readonly access: ClientAccessService,
     private readonly settings: TrainerSettingsService,
     private readonly checkIns: CheckInsWeeklyService,
+    private readonly clock: ClockService,
   ) {}
 
   async getWeeklySummary(
@@ -42,7 +44,7 @@ export class SummaryService {
     // the trainer's — otherwise the two of them read different seven days.
     const weeks = createWeekMath(await this.settings.weekStartDayForClient(clientId));
 
-    const range = this.resolveWeek(weeks, week);
+    const range = this.resolveWeek(weeks, this.clock.today(), week);
     const previous = weeks.previousWeek(range);
 
     // Everything the summary needs, fetched concurrently: two log windows, the
@@ -103,9 +105,13 @@ export class SummaryService {
     return this.summary.findDayActivity(program.id, range.start, range.endExclusive);
   }
 
-  private resolveWeek(weeks: ReturnType<typeof createWeekMath>, week?: string): WeekRange {
+  private resolveWeek(
+    weeks: ReturnType<typeof createWeekMath>,
+    today: Date,
+    week?: string,
+  ): WeekRange {
     if (!week) {
-      return weeks.weekRangeOf(new Date());
+      return weeks.weekRangeOf(today);
     }
 
     try {
