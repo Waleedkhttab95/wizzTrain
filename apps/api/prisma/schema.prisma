@@ -51,6 +51,18 @@ model Trainer {
   passwordHash String
   createdAt    DateTime @default(now())
 
+  /// Which day this trainer's training week begins: 1 = Monday … 7 = Sunday
+  /// (ISO numbering). Not a global constant, because the trainer is the one
+  /// who knows when their weekly review happens — in this region usually
+  /// Saturday or Sunday, and the spec's ISO default is only a default.
+  ///
+  /// It decides two things that must never disagree: which days the weekly
+  /// summary adds up, and the `periodStart` a check-in submission is filed
+  /// under. Changing it re-slices past weeks on the summary, which is
+  /// harmless, but check-in submissions keep the `periodStart` they were
+  /// written with — so a change is a change from now on, not a rewrite.
+  weekStartDay Int @default(1)
+
   clients      Client[]
   templates    ProgramTemplate[]
   libraryItems ExerciseLibraryItem[]

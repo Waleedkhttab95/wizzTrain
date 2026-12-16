@@ -13,6 +13,7 @@ import { authConfig } from './config/auth.config';
 import { validationSchema } from './config/validation.schema';
 import { DailyLogsModule } from './daily-logs/daily-logs.module';
 import { CheckInsModule } from './checkins/checkins.module';
+import { TrainerSettingsModule } from './trainer-settings/trainer-settings.module';
 import { ExerciseLibraryModule } from './exercise-library/exercise-library.module';
 import { HealthModule } from './health/health.module';
 import { NutritionModule } from './nutrition/nutrition.module';
@@ -43,6 +44,7 @@ import { TemplatesModule } from './templates/templates.module';
     ProgramsModule,
     ExerciseLibraryModule,
     CheckInsModule,
+    TrainerSettingsModule,
     NutritionModule,
     DailyLogsModule,
     SummaryModule,

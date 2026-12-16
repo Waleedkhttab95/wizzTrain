@@ -34,3 +34,15 @@ export const formSelect = {
 
 export type QuestionRow = Prisma.CheckInQuestionGetPayload<{ select: typeof questionSelect }>;
 export type FormRow = Prisma.CheckInFormGetPayload<{ select: typeof formSelect }>;
+
+/** An assignment with just enough of its form to name it on screen. */
+export const assignmentSelect = {
+  formId: true,
+  dueDayOfWeek: true,
+  isActive: true,
+  form: { select: { title: true, isArchived: true } },
+} satisfies Prisma.CheckInAssignmentSelect;
+
+export type AssignmentRow = Prisma.CheckInAssignmentGetPayload<{
+  select: typeof assignmentSelect;
+}>;

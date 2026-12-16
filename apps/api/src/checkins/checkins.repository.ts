@@ -1,7 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { formSelect, questionSelect, type FormRow, type QuestionRow } from './checkins.select';
+import {
+  assignmentSelect,
+  formSelect,
+  questionSelect,
+  type AssignmentRow,
+  type FormRow,
+  type QuestionRow,
+} from './checkins.select';
 
 @Injectable()
 export class CheckInsRepository {
@@ -74,6 +81,47 @@ export class CheckInsRepository {
 
   async deleteQuestion(id: string): Promise<void> {
     await this.prisma.checkInQuestion.delete({ where: { id } });
+  }
+
+  /* ---------------------------------------------------------- assignments */
+
+  listAssignments(clientId: string): Promise<AssignmentRow[]> {
+    return this.prisma.checkInAssignment.findMany({
+      where: { clientId },
+      orderBy: [{ isActive: 'desc' }, { dueDayOfWeek: 'asc' }],
+      select: assignmentSelect,
+    });
+  }
+
+  /** Upsert by client + form, which is what makes re-assigning idempotent. */
+  upsertAssignment(
+    clientId: string,
+    formId: string,
+    data: { dueDayOfWeek: number; isActive: boolean },
+  ): Promise<AssignmentRow> {
+    return this.prisma.checkInAssignment.upsert({
+      where: { clientId_formId: { clientId, formId } },
+      create: { clientId, formId, ...data },
+      update: data,
+      select: assignmentSelect,
+    });
+  }
+
+  findAssignment(clientId: string, formId: string): Promise<AssignmentRow | null> {
+    return this.prisma.checkInAssignment.findUnique({
+      where: { clientId_formId: { clientId, formId } },
+      select: assignmentSelect,
+    });
+  }
+
+  async deleteAssignment(clientId: string, formId: string): Promise<void> {
+    await this.prisma.checkInAssignment.delete({
+      where: { clientId_formId: { clientId, formId } },
+    });
+  }
+
+  countSubmissionsFor(clientId: string, formId: string): Promise<number> {
+    return this.prisma.checkInSubmission.count({ where: { clientId, formId } });
   }
 
   /** Touches the form so `updatedAt` tracks edits to its questions too. */

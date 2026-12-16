@@ -1,10 +1,11 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import type { AuthenticatedUser, WeeklySummaryView } from '@wizzapp/shared';
 import { ClientAccessService } from '../clients/client-access.service';
-import { weekRangeOf, parseWeekId, previousWeek, type WeekRange } from '../common/utils/date.util';
+import { createWeekMath, type WeekRange } from '../common/utils/date.util';
 import { DailyLogsRepository } from '../daily-logs/daily-logs.repository';
 import { NutritionRepository } from '../nutrition/nutrition.repository';
 import { SummaryRepository } from './summary.repository';
+import { TrainerSettingsService } from '../trainer-settings/trainer-settings.service';
 import {
   computeWeeklySummary,
   type AdherenceCounts,
@@ -25,6 +26,7 @@ export class SummaryService {
     private readonly nutrition: NutritionRepository,
     private readonly summary: SummaryRepository,
     private readonly access: ClientAccessService,
+    private readonly settings: TrainerSettingsService,
   ) {}
 
   async getWeeklySummary(
@@ -34,8 +36,12 @@ export class SummaryService {
   ): Promise<WeeklySummaryView> {
     await this.access.assertCanAccess(user, clientId);
 
-    const range = this.resolveWeek(week);
-    const previous = previousWeek(range);
+    // Weeks are sliced the trainer's way, for the client's summary as much as
+    // the trainer's — otherwise the two of them read different seven days.
+    const weeks = createWeekMath(await this.settings.weekStartDayForClient(clientId));
+
+    const range = this.resolveWeek(weeks, week);
+    const previous = weeks.previousWeek(range);
 
     // Everything the summary needs, fetched concurrently: two log windows, the
     // active targets and the program the adherence rate is measured against.
@@ -91,13 +97,13 @@ export class SummaryService {
     return this.summary.findDayActivity(program.id, range.start, range.endExclusive);
   }
 
-  private resolveWeek(week?: string): WeekRange {
+  private resolveWeek(weeks: ReturnType<typeof createWeekMath>, week?: string): WeekRange {
     if (!week) {
-      return weekRangeOf(new Date());
+      return weeks.weekRangeOf(new Date());
     }
 
     try {
-      return parseWeekId(week);
+      return weeks.parseWeekId(week);
     } catch (error) {
       throw new BadRequestException(
         error instanceof RangeError

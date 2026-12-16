@@ -6,12 +6,14 @@
  *
  * Week arithmetic is **not** here: it lives in `@wizzapp/shared` because the
  * web app computes week identifiers too, and the two must never disagree.
- * `WEEK_START_DAY` is the one constant that decides which day a week starts
- * on — see that module.
+ * `WEEK_START_DAY` is only the default. Each trainer chooses the day their
+ * own week starts, so anything slicing a real week builds its own helpers
+ * with `createWeekMath(day)` rather than reaching for the bare exports below.
  */
 
 export {
   WEEK_START_DAY,
+  createWeekMath,
   addDays,
   formatWeekId,
   parseWeekId,

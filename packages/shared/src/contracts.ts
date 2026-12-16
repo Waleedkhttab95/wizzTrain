@@ -1,4 +1,5 @@
 import type { Role } from './roles';
+import type { WeekStartDay } from './week';
 
 /** `POST /auth/login` */
 export interface LoginResponse {
@@ -279,11 +280,14 @@ export interface WeekComparison {
 
 /** `GET /clients/:id/weekly-summary?week=YYYY-Www` */
 export interface WeeklySummaryView {
-  /** ISO week identifier, e.g. `2026-W35`. */
+  /** Week identifier, e.g. `2026-W35`. */
   week: string;
-  /** Monday of the ISO week, `YYYY-MM-DD`. */
+  /**
+   * First day of the week, `YYYY-MM-DD`. Which weekday that is depends on the
+   * trainer's `weekStartDay`, so do not assume Monday — read it from here.
+   */
   weekStart: string;
-  /** Sunday of the ISO week, `YYYY-MM-DD`. */
+  /** Last day of the week, `YYYY-MM-DD`, inclusive. */
   weekEnd: string;
   daysLogged: number;
   averageWeightKg: number | null;
@@ -430,3 +434,28 @@ export const CHECKIN_SCALE_LIMITS = { min: 0, max: 10 } as const;
 /** A choice question needs at least this many options to be worth asking. */
 export const CHECKIN_MIN_OPTIONS = 2;
 export const CHECKIN_MAX_OPTIONS = 8;
+
+/**
+ * The handful of choices that belong to the trainer rather than to any one
+ * client. Small on purpose — a settings screen nobody opens is worse than no
+ * settings screen.
+ */
+export interface TrainerSettingsView {
+  /**
+   * Which day this trainer's week begins: 1 = Monday … 7 = Sunday. It decides
+   * which days the weekly summary adds up and the period a check-in is filed
+   * under, so the two can never drift apart.
+   */
+  weekStartDay: WeekStartDay;
+}
+
+/** A form a client is expected to fill in, and when. */
+export interface CheckInAssignmentView {
+  formId: string;
+  title: string;
+  /** ISO day: 1 = Monday … 7 = Sunday. */
+  dueDayOfWeek: number;
+  isActive: boolean;
+  /** True once the form itself has been retired. */
+  isFormArchived: boolean;
+}

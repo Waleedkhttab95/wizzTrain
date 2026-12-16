@@ -3,7 +3,7 @@ import { Test } from '@nestjs/testing';
 import { CHECKIN_MAX_QUESTIONS } from '@wizzapp/shared';
 import { CheckInsRepository } from './checkins.repository';
 import { CheckInsService } from './checkins.service';
-import type { FormRow, QuestionRow } from './checkins.select';
+import type { AssignmentRow, FormRow, QuestionRow } from './checkins.select';
 
 const question = (over: Partial<QuestionRow> = {}): QuestionRow =>
   ({
@@ -32,6 +32,15 @@ const form = (over: Partial<FormRow> = {}): FormRow =>
     ...over,
   }) as FormRow;
 
+const assignment = (over: Partial<AssignmentRow> = {}): AssignmentRow =>
+  ({
+    formId: 'form-1',
+    dueDayOfWeek: 7,
+    isActive: true,
+    form: { title: 'مراجعة الأسبوع', isArchived: false },
+    ...over,
+  }) as AssignmentRow;
+
 describe('CheckInsService', () => {
   let service: CheckInsService;
   let repo: jest.Mocked<CheckInsRepository>;
@@ -51,6 +60,11 @@ describe('CheckInsService', () => {
       updateQuestion: jest.fn().mockResolvedValue(question()),
       deleteQuestion: jest.fn().mockResolvedValue(undefined),
       touchForm: jest.fn().mockResolvedValue(undefined),
+      listAssignments: jest.fn().mockResolvedValue([]),
+      upsertAssignment: jest.fn().mockResolvedValue(assignment()),
+      findAssignment: jest.fn().mockResolvedValue(assignment()),
+      deleteAssignment: jest.fn().mockResolvedValue(undefined),
+      countSubmissionsFor: jest.fn().mockResolvedValue(0),
     } as unknown as jest.Mocked<CheckInsRepository>;
 
     const module = await Test.createTestingModule({
@@ -191,6 +205,71 @@ describe('CheckInsService', () => {
       await expect(
         service.addQuestion('trainer-1', 'form-1', { prompt: 'سؤال', type: 'TEXT' }),
       ).resolves.toBeDefined();
+    });
+  });
+
+  describe('assigning a form', () => {
+    it('refuses a form with nothing on it to answer', async () => {
+      repo.findFormForTrainer.mockResolvedValue(form({ questions: [] }));
+      await expect(
+        service.assign('trainer-1', 'client-1', { formId: 'form-1', dueDayOfWeek: 7 }),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('refuses a form whose only questions are archived', async () => {
+      repo.findFormForTrainer.mockResolvedValue(
+        form({ questions: [question({ isArchived: true })] }),
+      );
+      await expect(
+        service.assign('trainer-1', 'client-1', { formId: 'form-1', dueDayOfWeek: 7 }),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('refuses a retired form', async () => {
+      repo.findFormForTrainer.mockResolvedValue(form({ isArchived: true }));
+      await expect(
+        service.assign('trainer-1', 'client-1', { formId: 'form-1', dueDayOfWeek: 7 }),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('refuses to assign another trainer’s form', async () => {
+      repo.findFormForTrainer.mockResolvedValue(null);
+      await expect(
+        service.assign('trainer-2', 'client-1', { formId: 'form-1', dueDayOfWeek: 7 }),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('moves the day rather than filing a second check-in', async () => {
+      await service.assign('trainer-1', 'client-1', { formId: 'form-1', dueDayOfWeek: 6 });
+      expect(repo.upsertAssignment).toHaveBeenCalledWith('client-1', 'form-1', {
+        dueDayOfWeek: 6,
+        isActive: true,
+      });
+    });
+  });
+
+  describe('unassigning', () => {
+    it('removes an assignment the client never answered', async () => {
+      repo.countSubmissionsFor.mockResolvedValue(0);
+      await expect(service.unassign('trainer-1', 'client-1', 'form-1')).resolves.toEqual({
+        deactivated: false,
+      });
+      expect(repo.deleteAssignment).toHaveBeenCalledWith('client-1', 'form-1');
+    });
+
+    it('deactivates one they have answered, keeping those weeks explained', async () => {
+      repo.countSubmissionsFor.mockResolvedValue(3);
+      await expect(service.unassign('trainer-1', 'client-1', 'form-1')).resolves.toEqual({
+        deactivated: true,
+      });
+      expect(repo.deleteAssignment).not.toHaveBeenCalled();
+    });
+
+    it('404s when the form was never assigned to them', async () => {
+      repo.findAssignment.mockResolvedValue(null);
+      await expect(service.unassign('trainer-1', 'client-1', 'form-1')).rejects.toThrow(
+        NotFoundException,
+      );
     });
   });
 });

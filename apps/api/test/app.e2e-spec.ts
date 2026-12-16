@@ -1283,6 +1283,126 @@ describe('Personal Training Platform (e2e)', () => {
     });
   });
 
+  describe('F9 (v0.5) — the trainer’s week, and assigning a form', () => {
+    let assignableId: string;
+
+    beforeAll(async () => {
+      const { body } = await http
+        .post(`${API}/checkin-forms`)
+        .set(asTrainer())
+        .send({ title: 'مراجعة قابلة للإسناد' })
+        .expect(201);
+      assignableId = body.id;
+
+      await http
+        .post(`${API}/checkin-forms/${assignableId}/questions`)
+        .set(asTrainer())
+        .send({ prompt: 'كيف كان أسبوعك؟', type: 'TEXT' })
+        .expect(201);
+    });
+
+    it('starts the trainer on ISO Monday until they say otherwise', async () => {
+      const { body } = await http.get(`${API}/trainer/settings`).set(asTrainer()).expect(200);
+      expect(body).toEqual({ weekStartDay: 1 });
+    });
+
+    it('lets the trainer move their week to Sunday', async () => {
+      const { body } = await http
+        .patch(`${API}/trainer/settings`)
+        .set(asTrainer())
+        .send({ weekStartDay: 7 })
+        .expect(200);
+      expect(body).toEqual({ weekStartDay: 7 });
+    });
+
+    it('slices the weekly summary by the day the trainer chose', async () => {
+      const sunday = await http
+        .get(`${API}/clients/${clientId}/weekly-summary`)
+        .set(asTrainer())
+        .expect(200);
+
+      await http.patch(`${API}/trainer/settings`).set(asTrainer()).send({ weekStartDay: 1 });
+      const monday = await http
+        .get(`${API}/clients/${clientId}/weekly-summary`)
+        .set(asTrainer())
+        .expect(200);
+
+      // Same moment in time, two different seven-day windows.
+      expect(sunday.body.weekStart).not.toEqual(monday.body.weekStart);
+    });
+
+    it('refuses a day that is not a day of the week', async () => {
+      await http
+        .patch(`${API}/trainer/settings`)
+        .set(asTrainer())
+        .send({ weekStartDay: 0 })
+        .expect(400);
+      await http
+        .patch(`${API}/trainer/settings`)
+        .set(asTrainer())
+        .send({ weekStartDay: 8 })
+        .expect(400);
+    });
+
+    it('is the trainer’s own setting, not the client’s', async () => {
+      await http.get(`${API}/trainer/settings`).set(asClient()).expect(403);
+    });
+
+    it('assigns the form to a client on a chosen day', async () => {
+      const { body } = await http
+        .put(`${API}/clients/${clientId}/checkin-assignments`)
+        .set(asTrainer())
+        .send({ formId: assignableId, dueDayOfWeek: 7 })
+        .expect(200);
+
+      expect(body).toMatchObject({ formId: assignableId, dueDayOfWeek: 7, isActive: true });
+    });
+
+    it('moves the day instead of filing a second check-in', async () => {
+      await http
+        .put(`${API}/clients/${clientId}/checkin-assignments`)
+        .set(asTrainer())
+        .send({ formId: assignableId, dueDayOfWeek: 5 })
+        .expect(200);
+
+      const { body } = await http
+        .get(`${API}/clients/${clientId}/checkin-assignments`)
+        .set(asTrainer())
+        .expect(200);
+
+      const mine = body.filter((a: { formId: string }) => a.formId === assignableId);
+      expect(mine).toHaveLength(1);
+      expect(mine[0].dueDayOfWeek).toBe(5);
+    });
+
+    it('refuses to assign a form with nothing on it to answer', async () => {
+      const { body: empty } = await http
+        .post(`${API}/checkin-forms`)
+        .set(asTrainer())
+        .send({ title: 'نموذج فارغ' })
+        .expect(201);
+
+      await http
+        .put(`${API}/clients/${clientId}/checkin-assignments`)
+        .set(asTrainer())
+        .send({ formId: empty.id, dueDayOfWeek: 7 })
+        .expect(409);
+    });
+
+    it('removes an assignment the client never answered', async () => {
+      const { body } = await http
+        .delete(`${API}/clients/${clientId}/checkin-assignments/${assignableId}`)
+        .set(asTrainer())
+        .expect(200);
+
+      expect(body).toEqual({ deactivated: false });
+    });
+
+    it('is closed to clients', async () => {
+      await http.get(`${API}/clients/${clientId}/checkin-assignments`).set(asClient()).expect(403);
+    });
+  });
+
   describe('role and ownership enforcement', () => {
     let otherClientToken: string;
 

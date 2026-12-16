@@ -43,6 +43,15 @@ export const ApiRoutes = {
     create: '/exercise-library',
     byId: (id: string) => `/exercise-library/${id}`,
   },
+  trainerSettings: {
+    get: '/trainer/settings',
+    update: '/trainer/settings',
+  },
+  checkInAssignments: {
+    forClient: (clientId: string) => `/clients/${clientId}/checkin-assignments`,
+    one: (clientId: string, formId: string) =>
+      `/clients/${clientId}/checkin-assignments/${formId}`,
+  },
   checkInForms: {
     list: '/checkin-forms',
     create: '/checkin-forms',

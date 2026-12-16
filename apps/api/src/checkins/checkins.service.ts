@@ -7,12 +7,14 @@ import {
 import {
   CHECKIN_MAX_QUESTIONS,
   CHOICE_QUESTION_TYPES,
+  type CheckInAssignmentView,
   type CheckInFormView,
   type CheckInQuestionView,
   type QuestionType,
 } from '@wizzapp/shared';
 import { CheckInsRepository } from './checkins.repository';
-import { toFormView, toQuestionView } from './checkins.mapper';
+import { toAssignmentView, toFormView, toQuestionView } from './checkins.mapper';
+import { AssignFormDto } from './dto/assign-form.dto';
 import type { FormRow, QuestionRow } from './checkins.select';
 import { SaveFormDto } from './dto/save-form.dto';
 import { SaveQuestionDto } from './dto/save-question.dto';
@@ -158,6 +160,69 @@ export class CheckInsService {
     await this.repo.deleteQuestion(questionId);
     await this.repo.touchForm(formId);
     return { archived: false };
+  }
+
+  /* ---------------------------------------------------------- assignments */
+
+  async listAssignments(clientId: string): Promise<CheckInAssignmentView[]> {
+    const rows = await this.repo.listAssignments(clientId);
+    return rows.map(toAssignmentView);
+  }
+
+  /**
+   * Assigns a form to a client, or moves the day on one already assigned.
+   *
+   * Idempotent by (client, form): the trainer dragging the same form onto the
+   * same client twice is one assignment, not two. The form has to be the
+   * trainer's own, and has to still be in use — assigning a retired form would
+   * ask the client questions the trainer has stopped asking.
+   */
+  async assign(
+    trainerId: string,
+    clientId: string,
+    dto: AssignFormDto,
+  ): Promise<CheckInAssignmentView> {
+    const form = await this.getOwnedOrThrow(trainerId, dto.formId);
+
+    if (form.isArchived) {
+      throw new ConflictException('النموذج مؤرشف — فعّله قبل إسناده');
+    }
+    if (form.questions.filter((question) => !question.isArchived).length === 0) {
+      throw new ConflictException('أضف سؤالًا واحدًا على الأقل قبل إسناد النموذج');
+    }
+
+    const row = await this.repo.upsertAssignment(clientId, dto.formId, {
+      dueDayOfWeek: dto.dueDayOfWeek,
+      isActive: dto.isActive ?? true,
+    });
+    return toAssignmentView(row);
+  }
+
+  /**
+   * Stops a check-in. Deactivates it when the client has already answered it
+   * at least once, so those weeks keep the context that explains them, and
+   * removes the row outright when they never did.
+   */
+  async unassign(
+    trainerId: string,
+    clientId: string,
+    formId: string,
+  ): Promise<{ deactivated: boolean }> {
+    await this.getOwnedOrThrow(trainerId, formId);
+
+    const assignment = await this.repo.findAssignment(clientId, formId);
+    if (!assignment) throw new NotFoundException('النموذج غير مُسنَد لهذا المتدرب');
+
+    if ((await this.repo.countSubmissionsFor(clientId, formId)) > 0) {
+      await this.repo.upsertAssignment(clientId, formId, {
+        dueDayOfWeek: assignment.dueDayOfWeek,
+        isActive: false,
+      });
+      return { deactivated: true };
+    }
+
+    await this.repo.deleteAssignment(clientId, formId);
+    return { deactivated: false };
   }
 
   /* --------------------------------------------------------------- shared */
