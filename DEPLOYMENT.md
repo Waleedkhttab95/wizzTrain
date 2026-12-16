@@ -347,8 +347,8 @@ Known and deliberate for this stage. Tell anyone you invite:
 
 1. **No password recovery for the trainer.** There is no mail provider wired
    in, anywhere in the stack. If the trainer password is lost, the only fix is
-   to re-run the seed with a new `SEED_TRAINER_PASSWORD`. Password manager,
-   today.
+   `npm run trainer:password` on the server. Re-running the seed does not touch
+   an existing trainer's password. Password manager, today.
 2. **Clients cannot reset their own password** — their trainer does it from the
    client's profile. That is by design (spec §2: no public sign-up), and it
    works because the trainer is a real person they know.

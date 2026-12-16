@@ -1,7 +1,7 @@
 'use client';
 
 import type { DailyLogView, NutritionPlanView } from '@wizzapp/shared';
-import { Donut, HaveGoal, percentOf } from '@/components/client/Donut';
+import { Donut, HaveGoal, isOver, percentOf } from '@/components/client/Donut';
 import { EmptyState, ErrorNote, Loading } from '@/components/ui/Feedback';
 import { Num } from '@/components/ui/Num';
 import { ApiError, api } from '@/lib/api';
@@ -51,7 +51,7 @@ export default function ClientNutritionPage() {
   const p = plan.data;
   const eaten = log.data?.caloriesActual ?? null;
   const kcalPct = percentOf(eaten, p.dailyCalories);
-  const remaining = eaten === null ? p.dailyCalories : Math.max(0, p.dailyCalories - eaten);
+  const remaining = p.dailyCalories - (eaten ?? 0);
 
   // Each ring is captioned with its own name, so colour carries magnitude
   // rather than identity: one hue throughout, green only once a target is
@@ -89,7 +89,18 @@ export default function ClientNutritionPage() {
               'ما سجّلت أكلك اليوم'
             ) : (
               <>
-                أكلت اليوم <Num>{num(eaten)}</Num> · باقي <Num>{num(remaining)}</Num>
+                أكلت اليوم <Num>{num(eaten)}</Num> ·{' '}
+                {remaining > 0 ? (
+                  <>
+                    باقي <Num>{num(remaining)}</Num>
+                  </>
+                ) : remaining === 0 ? (
+                  'وصلت هدفك بالضبط'
+                ) : (
+                  <strong className="font-bold">
+                    زيادة <Num>{num(-remaining)}</Num> عن هدفك
+                  </strong>
+                )}
               </>
             )}
           </p>
@@ -122,7 +133,7 @@ export default function ClientNutritionPage() {
                 radius={30}
                 stroke={9}
                 percent={pct}
-                color={pct >= 100 ? palette.success : palette.accentPressed}
+                color={isOver(pct) ? palette.warn : pct >= 100 ? palette.success : palette.accentPressed}
                 trackColor={palette.surfaceAlt}
                 label={`${pct}%`}
                 labelColor={palette.text}
@@ -130,6 +141,7 @@ export default function ClientNutritionPage() {
               />
               <p className="text-[13.5px] font-bold">{ring.label}</p>
               <HaveGoal have={ring.have} goal={ring.goal} unit={ring.unit} />
+              {isOver(pct) && <p className="text-[12px] font-semibold text-warn">فوق الهدف</p>}
             </div>
           );
         })}

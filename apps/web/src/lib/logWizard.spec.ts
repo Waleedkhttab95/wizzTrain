@@ -11,7 +11,9 @@ import {
   nudge,
   parseEntry,
   previousValue,
+  progressOf,
   rangeProblem,
+  resumeStep,
   seedValues,
   type FieldKey,
 } from './logWizard';
@@ -135,6 +137,22 @@ describe('seedValues', () => {
   it('sends nothing when the client taps through without entering a thing', () => {
     const body = buildPayload('2026-09-11', seedValues(null), '', new Set(), null);
     expect(isEmptyPayload(body)).toBe(true);
+  });
+});
+
+describe('picking a day up again', () => {
+  it('continues after the last answer, stepping over skipped fields', () => {
+    expect(resumeStep({ weight: 80 })).toBe(1);
+    expect(resumeStep({ weight: 80, protein: 120 })).toBe(3);
+  });
+
+  it('starts at the beginning for a fresh or finished day', () => {
+    expect(resumeStep({})).toBe(0);
+    expect(resumeStep({ steps: 9000 })).toBe(0);
+  });
+
+  it('counts the figures recorded, zero included', () => {
+    expect(progressOf(log({ weightKg: 94, stepsActual: 0 }))).toEqual({ answered: 2, total: 9 });
   });
 });
 

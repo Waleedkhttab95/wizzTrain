@@ -34,6 +34,7 @@ describe('Personal Training Platform (e2e)', () => {
   let clientEmail: string;
   let programId: string;
   let exerciseIds: string[] = [];
+  let exerciseLogId: string;
 
   beforeAll(async () => {
     ({ app, prisma } = await createTestApp());
@@ -428,7 +429,39 @@ describe('Personal Training Platform (e2e)', () => {
       );
       expect(logs).toHaveLength(1);
       expect(logs[0]).toMatchObject({ actualWeightKg: 40, actualReps: '10/9/9' });
+      exerciseLogId = logs[0].id;
     });
+
+    it('corrects a logged entry in place, leaving absent fields alone', async () => {
+      const { body } = await http
+        .patch(`${API}/exercises/logs/${exerciseLogId}`)
+        .set(asClient())
+        .send({ actualWeightKg: 42.5 })
+        .expect(200);
+      expect(body).toMatchObject({ id: exerciseLogId, actualWeightKg: 42.5, actualReps: '10/9/9' });
+
+      const cleared = await http
+        .patch(`${API}/exercises/logs/${exerciseLogId}`)
+        .set(asClient())
+        .send({ actualWeightKg: null })
+        .expect(200);
+      expect(cleared.body).toMatchObject({ actualWeightKg: null, actualReps: '10/9/9' });
+    });
+
+    it('refuses a nonsense weight and will not re-date an entry', async () => {
+      const patch = (body: object) =>
+        http.patch(`${API}/exercises/logs/${exerciseLogId}`).set(asClient()).send(body);
+      await patch({ actualWeightKg: 'abc' }).expect(400);
+      await patch({ actualWeightKg: -5 }).expect(400);
+      await patch({ completedAt: '2020-01-01' }).expect(400);
+    });
+
+    it("leaves the client's record to the client", () =>
+      http
+        .patch(`${API}/exercises/logs/${exerciseLogId}`)
+        .set(asTrainer())
+        .send({ actualReps: '1' })
+        .expect(403));
   });
 
   describe('F3 (v0.5) — deleting something the client has logged', () => {
@@ -603,11 +636,18 @@ describe('Personal Training Platform (e2e)', () => {
     });
 
     it('changes the trainer password, and only the new one then works', async () => {
-      await http
+      const changed = await http
         .post(`${API}/auth/password`)
         .set('Authorization', `Bearer ${trainerToken}`)
         .send({ currentPassword: TRAINER_PASSWORD, newPassword: ROTATED })
-        .expect(204);
+        .expect(200);
+
+      // The old session is over; the token that came back carries on.
+      await http.get(`${API}/auth/me`).set('Authorization', `Bearer ${trainerToken}`).expect(401);
+      await http
+        .get(`${API}/auth/me`)
+        .set('Authorization', `Bearer ${changed.body.accessToken}`)
+        .expect(200);
 
       const trainer = await prisma.trainer.findUniqueOrThrow({ where: { id: trainerId } });
 
@@ -631,6 +671,9 @@ describe('Personal Training Platform (e2e)', () => {
         .set('Authorization', `Bearer ${trainerToken}`)
         .send({ password: CLIENT_REPLACEMENT })
         .expect(204);
+
+      // Whoever was signed in under the old password is signed out.
+      await http.get(`${API}/auth/me`).set('Authorization', `Bearer ${clientToken}`).expect(401);
 
       await http
         .post(`${API}/auth/login`)
@@ -658,7 +701,7 @@ describe('Personal Training Platform (e2e)', () => {
         .post(`${API}/auth/password`)
         .set('Authorization', `Bearer ${clientToken}`)
         .send({ currentPassword: CLIENT_REPLACEMENT, newPassword: 'ClientChosen123' })
-        .expect(204);
+        .expect(200);
 
       await http
         .post(`${API}/auth/login`)
@@ -1781,6 +1824,13 @@ describe('Personal Training Platform (e2e)', () => {
         .post(`${API}/exercises/${exerciseIds[1]}/logs`)
         .set(asOtherClient())
         .send({ actualReps: '10' })
+        .expect(403));
+
+    it("denies a client correcting another client's entry", () =>
+      http
+        .patch(`${API}/exercises/logs/${exerciseLogId}`)
+        .set(asOtherClient())
+        .send({ actualReps: '1' })
         .expect(403));
 
     it("denies a client reading another client's daily logs", () =>

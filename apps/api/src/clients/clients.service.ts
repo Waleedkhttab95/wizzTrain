@@ -211,7 +211,15 @@ function toClientSummary(row: ClientSummaryRow, today: Date): ClientSummary {
     startDate: row.startDate ? toIsoDate(row.startDate) : null,
     createdAt: row.createdAt.toISOString(),
     archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null,
-    ...summariseAdherence(row.dailyLogs, today),
+    ...summariseAdherence(
+      row.dailyLogs,
+      {
+        createdAt: row.createdAt,
+        startDate: row.startDate,
+        activated: row.passwordHash !== null,
+      },
+      today,
+    ),
   };
 }
 

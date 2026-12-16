@@ -7,6 +7,13 @@ import { palette } from '@/lib/palette';
  * is not an accessible signal.
  */
 export const STATUS = {
+  new: {
+    label: 'بداية جديدة',
+    filter: 'جديد',
+    dot: palette.textMuted,
+    chipBg: palette.surfaceAlt,
+    chipInk: palette.textMuted,
+  },
   committed: {
     label: 'منتظم بالتسجيل',
     filter: 'ملتزم',
@@ -16,7 +23,7 @@ export const STATUS = {
   },
   partial: {
     label: 'تسجيل متقطع',
-    filter: 'متوسط',
+    filter: 'متقطع',
     dot: palette.warn,
     chipBg: palette.warnTint,
     chipInk: palette.warn,

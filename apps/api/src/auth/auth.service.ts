@@ -1,7 +1,13 @@
 import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Role } from '@wizzapp/shared';
-import type { AuthenticatedUser, JwtPayload, LoginResponse } from '@wizzapp/shared';
+import type {
+  AuthenticatedUser,
+  JwtPayload,
+  LoginResponse,
+  PasswordChangedResponse,
+} from '@wizzapp/shared';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { AuthRepository } from './auth.repository';
 import { AcceptInviteDto } from './dto/accept-invite.dto';
 import { InviteService } from './invite.service';
@@ -49,8 +55,14 @@ export class AuthService {
    * Changes the caller's own password. Proving the current one matters even
    * though the caller already holds a valid token: a token left behind on a
    * shared device should not be enough to lock its owner out of the account.
+   *
+   * Every token issued under the old password stops working, the caller's own
+   * included, so the caller gets a new one back.
    */
-  async changePassword(user: AuthenticatedUser, dto: ChangePasswordDto): Promise<void> {
+  async changePassword(
+    user: AuthenticatedUser,
+    dto: ChangePasswordDto,
+  ): Promise<PasswordChangedResponse> {
     const account = await this.accounts.findAccountById(user.role, user.id);
     if (!account) {
       throw new UnauthorizedException('الحساب لم يعد موجودًا');
@@ -71,11 +83,10 @@ export class AuthService {
       throw new BadRequestException('كلمة المرور الجديدة مطابقة للحالية');
     }
 
-    await this.accounts.updatePassword(
-      user.role,
-      user.id,
-      await this.passwords.hash(dto.newPassword),
-    );
+    const passwordHash = await this.passwords.hash(dto.newPassword);
+    await this.accounts.updatePassword(user.role, user.id, passwordHash);
+
+    return { accessToken: await this.sign(user.id, user.role, passwordHash) };
   }
 
   /** Resolves the JWT payload into the principal attached to the request. */
@@ -97,6 +108,12 @@ export class AuthService {
     // week.
     if ('archivedAt' in account && account.archivedAt) {
       throw new UnauthorizedException(ARCHIVED_MESSAGE);
+    }
+
+    // Changing a password is how someone shuts out whoever learned the old
+    // one, so a session opened with the old one has to end with it.
+    if (!account.passwordHash || !sameMark(payload.pwd, passwordMark(account.passwordHash))) {
+      throw new UnauthorizedException('انتهت الجلسة، سجّل دخولك من جديد');
     }
 
     return { id: account.id, role: payload.role, email: account.email, name: account.name };
@@ -156,18 +173,37 @@ export class AuthService {
     // refusal is the generic one, and it still costs a comparison — otherwise
     // the response time tells an attacker which addresses are pending invites.
     const matches = await this.passwords.compare(password, account.passwordHash ?? DUMMY_HASH);
-    if (!matches) {
+    if (!matches || !account.passwordHash) {
       throw new UnauthorizedException('البريد الإلكتروني أو كلمة المرور غير صحيحة');
     }
 
-    const payload: JwtPayload = { sub: account.id, role };
-
     return {
-      accessToken: await this.jwt.signAsync(payload),
+      accessToken: await this.sign(account.id, role, account.passwordHash),
       role,
       user: { id: account.id, name: account.name, email: account.email },
     };
   }
+
+  private sign(id: string, role: Role, passwordHash: string): Promise<string> {
+    const payload: JwtPayload = { sub: id, role, pwd: passwordMark(passwordHash) };
+    return this.jwt.signAsync(payload);
+  }
+}
+
+/**
+ * A short digest of the stored hash. bcrypt salts every hash, so this changes
+ * whenever the password is set, and it gives away nothing about either.
+ */
+export function passwordMark(passwordHash: string): string {
+  return createHash('sha256').update(passwordHash).digest('base64url').slice(0, 22);
+}
+
+/** Tokens from before the mark existed carry none, and are refused. */
+function sameMark(given: unknown, expected: string): boolean {
+  if (typeof given !== 'string' || given.length !== expected.length) return false;
+  const a = Buffer.from(given);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
 }
 
 /** One message for every way an invite can fail, so it reveals nothing. */

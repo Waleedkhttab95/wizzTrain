@@ -4,14 +4,26 @@ import { addDays, startOfUtcDay, toIsoDate } from '../common/utils/date.util';
 /** Days in the rolling window the roster summarises. */
 export const WEEK_WINDOW = 7;
 
-/** Logged on at least this many of the last 7 days → committed. */
-const COMMITTED_MIN = 5;
-/** At least this many → partial. Below it → behind. */
-const PARTIAL_MIN = 3;
+/** Logged on at least this share of the days they could have → committed. */
+const COMMITTED_SHARE = 5 / 7;
+/** This many days without a log → behind, however well the week began. */
+const BEHIND_AFTER_DAYS = 3;
+/** Too little history to judge: nobody is late or regular on day one. */
+const GRACE_DAYS = 3;
+
+const DAY_MS = 86_400_000;
 
 export interface RecentLog {
   logDate: Date;
   weightKg: number | null;
+}
+
+/** When this client could first have been expected to log. */
+export interface ClientStart {
+  createdAt: Date;
+  startDate: Date | null;
+  /** False while their invite is still unaccepted — they cannot sign in. */
+  activated: boolean;
 }
 
 export interface AdherenceSummary {
@@ -30,7 +42,8 @@ export interface AdherenceSummary {
  * week — a trainer scanning the roster wants "have they logged lately", which
  * a Monday-start week answers badly on a Monday morning.
  *
- * `logs` must be newest-first; only the most recent is used for the weight.
+ * `logs` must be newest-first, and hold more than a week's worth when there is
+ * more: the oldest one tells a new starter from someone who lapsed.
  */
 /**
  * `today` is required rather than defaulted. A default of `new Date()` would
@@ -38,7 +51,11 @@ export interface AdherenceSummary {
  * local one — and a forgotten argument would take it silently. Callers get it
  * from `ClockService`.
  */
-export function summariseAdherence(logs: RecentLog[], today: Date): AdherenceSummary {
+export function summariseAdherence(
+  logs: RecentLog[],
+  client: ClientStart,
+  today: Date,
+): AdherenceSummary {
   const end = startOfUtcDay(today);
 
   // The seven dates in the window, oldest first.
@@ -58,12 +75,31 @@ export function summariseAdherence(logs: RecentLog[], today: Date): AdherenceSum
     latestWeightKg: latest?.weightKg ?? null,
     weekStrip,
     daysLoggedThisWeek,
-    status: statusFor(daysLoggedThisWeek),
+    status: statusFor(logs, client, daysLoggedThisWeek, end),
   };
 }
 
-function statusFor(daysLogged: number): AdherenceStatus {
-  if (daysLogged >= COMMITTED_MIN) return 'committed';
-  if (daysLogged >= PARTIAL_MIN) return 'partial';
-  return 'behind';
+function statusFor(
+  logs: RecentLog[],
+  client: ClientStart,
+  daysLogged: number,
+  today: Date,
+): AdherenceStatus {
+  const daysSince = (date: Date) =>
+    Math.round((today.getTime() - startOfUtcDay(date).getTime()) / DAY_MS);
+
+  if (logs.length === 0) {
+    const started =
+      client.startDate && client.startDate > client.createdAt ? client.startDate : client.createdAt;
+    return !client.activated || daysSince(started) < GRACE_DAYS ? 'new' : 'behind';
+  }
+
+  if (daysSince(logs[0].logDate) >= BEHIND_AFTER_DAYS) return 'behind';
+
+  const daysSinceFirst = daysSince(logs[logs.length - 1].logDate);
+  if (daysSinceFirst < GRACE_DAYS) return 'new';
+
+  // Someone five days in is measured against five days, not seven.
+  const possible = Math.min(daysSinceFirst + 1, WEEK_WINDOW);
+  return daysLogged / possible >= COMMITTED_SHARE ? 'committed' : 'partial';
 }

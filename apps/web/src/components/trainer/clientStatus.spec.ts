@@ -143,7 +143,7 @@ describe('avatarColor', () => {
 
 describe('STATUS vocabulary', () => {
   it('pairs every status with a label, so colour is never the only signal', () => {
-    for (const key of ['committed', 'partial', 'behind'] as const) {
+    for (const key of ['new', 'committed', 'partial', 'behind'] as const) {
       expect(STATUS[key].label).toBeTruthy();
       expect(STATUS[key].dot).toMatch(/^#/);
     }

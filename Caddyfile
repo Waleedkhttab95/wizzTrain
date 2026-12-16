@@ -17,6 +17,9 @@
 sandbox.trainmee.example {
 	encode gzip
 
+	# HTTPS only from here on. The other security headers come from the apps.
+	header Strict-Transport-Security "max-age=31536000"
+
 	# `handle`, never `handle_path`: the API's own global prefix IS /api, so
 	# stripping it here would turn every route into a 404.
 	handle /api/* {

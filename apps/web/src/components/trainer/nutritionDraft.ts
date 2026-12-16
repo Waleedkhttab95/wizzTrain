@@ -114,6 +114,29 @@ export const MACROS = [
   { key: 'fat' as const, label: 'فات', kcalPerGram: 9 },
 ];
 
+/** What the three macros add up to, in calories. */
+export function macroKcal(draft: NutritionDraft): number {
+  return MACROS.reduce((sum, macro) => sum + draft.values[macro.key] * macro.kcalPerGram, 0);
+}
+
+export type MacroBalance = 'ok' | 'over' | 'under';
+
+/**
+ * Whether the macros and the calorie target describe the same day. A tenth
+ * either way is normal rounding; beyond that the client can't meet both.
+ */
+export function macroBalance(draft: NutritionDraft): MacroBalance {
+  const share = macroKcal(draft) / draft.kcal;
+  if (share > 1.1) return 'over';
+  return share < 0.9 ? 'under' : 'ok';
+}
+
+/** The calorie target these macros need, on the stepper's own grid. */
+export function kcalForMacros(draft: NutritionDraft): number {
+  const rounded = Math.round(macroKcal(draft) / KCAL_STEP) * KCAL_STEP;
+  return Math.min(Math.max(rounded, KCAL_FLOOR), KCAL_CEILING);
+}
+
 /** The body both POST and PATCH accept. Blank meals are dropped, not saved. */
 export function toPayload(draft: NutritionDraft): Record<string, unknown> {
   return {

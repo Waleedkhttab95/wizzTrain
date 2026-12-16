@@ -2,7 +2,8 @@
 
 import type { AdherenceStatus, ClientSummary } from '@wizzapp/shared';
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useMemo, useState } from 'react';
 import { ClientCard, StatTile } from '@/components/trainer/ClientCard';
 import { STATUS } from '@/components/trainer/clientStatus';
 import { cn } from '@/components/ui/cn';
@@ -12,17 +13,22 @@ import { api } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
 
 /**
- * The segmented filter above the roster. The first three narrow the active
+ * The segmented filter above the roster. The statuses narrow the active
  * roster in the browser; 'archived' is different — it asks the API for a
  * different list, because archived clients are deliberately absent from the
  * one the dashboard counts.
+ *
+ * It lives in the address as `?status=`, so the sidebar can link straight to
+ * the clients who have gone quiet.
  */
 type Filter = AdherenceStatus | 'archived' | null;
 
 const FILTERS: { label: string; value: Filter }[] = [
   { label: 'الكل', value: null },
-  { label: 'ملتزم', value: 'committed' },
-  { label: 'متأخر', value: 'behind' },
+  { label: STATUS.behind.filter, value: 'behind' },
+  { label: STATUS.partial.filter, value: 'partial' },
+  { label: STATUS.committed.filter, value: 'committed' },
+  { label: STATUS.new.filter, value: 'new' },
   { label: 'المؤرشفون', value: 'archived' },
 ];
 
@@ -34,8 +40,20 @@ const TODAY_LABEL = new Intl.DateTimeFormat('ar-EG-u-nu-latn', {
 });
 
 export default function ClientsPage() {
+  return (
+    <Suspense fallback={<Loading />}>
+      <Roster />
+    </Suspense>
+  );
+}
+
+function Roster() {
+  const router = useRouter();
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<Filter>(null);
+  const asked = useSearchParams().get('status');
+  const filter = FILTERS.find((option) => option.value === asked)?.value ?? null;
+  const setFilter = (next: Filter) =>
+    router.replace(next ? `/trainer?status=${next}` : '/trainer', { scroll: false });
   const showingArchived = filter === 'archived';
 
   const clients = useApi<ClientSummary[]>(
@@ -69,12 +87,14 @@ export default function ClientsPage() {
       (client) => client.weekStrip[client.weekStrip.length - 1],
     ).length;
     const behind = all.filter((client) => client.status === 'behind').length;
+    // Someone in their first days can't have logged seven of them.
+    const judged = all.filter((client) => client.status !== 'new');
     const adherence =
-      all.length === 0
-        ? 0
+      judged.length === 0
+        ? null
         : Math.round(
-            (all.reduce((sum, client) => sum + client.daysLoggedThisWeek, 0) /
-              (all.length * 7)) *
+            (judged.reduce((sum, client) => sum + client.daysLoggedThisWeek, 0) /
+              (judged.length * 7)) *
               100,
           );
     return { total: all.length, loggedToday, behind, adherence };
@@ -119,7 +139,7 @@ export default function ClientsPage() {
                 value={formatNumber(stats.behind)}
                 tone="accent"
               />
-              <StatTile label="متوسط الالتزام" value={`${stats.adherence}%`} />
+              <StatTile label="متوسط الالتزام" value={stats.adherence === null ? '—' : `${stats.adherence}%`} />
             </div>
           )}
 
@@ -165,7 +185,7 @@ export default function ClientsPage() {
                 <div
                   role="group"
                   aria-label="تصفية حسب الالتزام"
-                  className="flex gap-1 rounded-full bg-surface-alt p-1"
+                  className="flex max-w-full gap-1 overflow-x-auto rounded-full bg-surface-alt p-1"
                 >
                   {FILTERS.map((option) => {
                     const on = filter === option.value;
@@ -175,7 +195,7 @@ export default function ClientsPage() {
                         onClick={() => setFilter(option.value)}
                         aria-pressed={on}
                         className={cn(
-                          'min-h-11 rounded-full px-4 text-[13.5px] font-semibold transition-colors duration-150',
+                          'min-h-11 shrink-0 rounded-full px-4 text-[13.5px] font-semibold transition-colors duration-150',
                           on ? 'bg-accent-pressed text-white' : 'text-text-muted hover:text-text',
                         )}
                       >
@@ -188,8 +208,14 @@ export default function ClientsPage() {
 
               {visible.length === 0 ? (
                 <p className="py-12 text-center text-[14px] text-text-muted">
-                  لا نتائج مطابقة
-                  {query.trim() && <> لـ &laquo;{query.trim()}&raquo;</>}.
+                  {!query.trim() && filter === 'behind' ? (
+                    'ما فيه أحد متأخر — الكل سجّل خلال آخر ثلاثة أيام.'
+                  ) : (
+                    <>
+                      لا نتائج مطابقة
+                      {query.trim() && <> لـ &laquo;{query.trim()}&raquo;</>}.
+                    </>
+                  )}
                 </p>
               ) : (
                 <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(300px,1fr))]">

@@ -12,6 +12,8 @@ import { ErrorNote, Loading } from '@/components/ui/Feedback';
 import { Num } from '@/components/ui/Num';
 import { ApiError, api } from '@/lib/api';
 import { addDaysIso, counted, decimal, initials, longDate, num, todayIso } from '@/lib/format';
+import { isFinished } from '@/lib/finishedLogs';
+import { progressOf, resumeStep, seedValues } from '@/lib/logWizard';
 import { computeStreak, logFor } from '@/lib/streak';
 import { useApi } from '@/lib/useApi';
 import { movedTowardGoal } from '@/lib/weightProgress';
@@ -52,6 +54,10 @@ export default function HomePage() {
   const streak = useMemo(() => computeStreak(logs.data ?? [], today), [logs.data, today]);
   const day = useMemo(() => (program.data ? suggestedDay(program.data) : null), [program.data]);
   const doneCount = day ? doneToday(day) : 0;
+
+  const todayLog = logFor(logs.data ?? [], today);
+  const unfinished = todayLog !== null && !isFinished(todayLog.id) && resumeStep(seedValues(todayLog)) > 0;
+  const progress = todayLog && progressOf(todayLog);
 
   const yesterday = addDaysIso(today, -1);
   const yesterdayLog = logFor(logs.data ?? [], yesterday);
@@ -99,8 +105,13 @@ export default function HomePage() {
           </div>
           <div className="min-w-0 flex-1">
             <p className="font-[family-name:var(--font-display)] text-[20px] font-bold text-good-ink-strong">
-              سجّلت اليوم، يعطيك العافية
+              {unfinished ? 'بديت تسجيل اليوم' : 'سجّلت اليوم، يعطيك العافية'}
             </p>
+            {unfinished && progress && (
+              <p className="text-[13.5px] font-semibold text-good-ink">
+                عبّيت <Num>{progress.answered}</Num> من <Num>{progress.total}</Num> أرقام
+              </p>
+            )}
             <p className="text-[13.5px] text-good-ink">
               {counted(streak.length, {
                 one: 'يوم واحد متتابع',
@@ -112,7 +123,7 @@ export default function HomePage() {
             </p>
           </div>
           <Link href="/client/log" className="flex min-h-11 items-center px-3 text-[13.5px] font-bold text-accent-pressed">
-            تعديل
+            {unfinished ? 'كمّل' : 'تعديل'}
           </Link>
         </div>
       ) : (

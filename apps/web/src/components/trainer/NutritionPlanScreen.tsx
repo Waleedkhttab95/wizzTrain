@@ -4,17 +4,22 @@ import type { ClientProfile, NutritionPlanView } from '@wizzapp/shared';
 import { useEffect, useRef, useState } from 'react';
 import { ErrorNote } from '@/components/ui/Feedback';
 import { Num } from '@/components/ui/Num';
+import { NumberEntry } from '@/components/ui/NumberEntry';
 import { cn } from '@/components/ui/cn';
 import { useToast } from '@/components/ui/Toast';
 import { ApiError, api } from '@/lib/api';
 import { useUnsavedGuard } from '@/lib/useUnsavedGuard';
 import {
   FIELDS,
+  KCAL_CEILING,
   KCAL_FLOOR,
   MACROS,
   bump,
   bumpKcal,
   hasChanges,
+  kcalForMacros,
+  macroBalance,
+  macroKcal,
   macroPercent,
   newMeal,
   toDraft,
@@ -37,6 +42,12 @@ export function NutritionPlanScreen({
   const [draft, setDraft] = useState<NutritionDraft>(() => toDraft(plan));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Figures typed but not usable yet, by field. They hold the save back. */
+  const [problems, setProblems] = useState<Partial<Record<FieldKey | 'kcal', string>>>({});
+  function report(key: FieldKey | 'kcal', problem: string | null) {
+    setError(null);
+    setProblems((current) => ({ ...current, [key]: problem ?? undefined }));
+  }
 
   // Re-seed if the plan underneath changes (after a save).
   const loadedId = useRef(plan?.id ?? null);
@@ -48,17 +59,38 @@ export function NutritionPlanScreen({
   }, [plan]);
 
   const dirty = hasChanges(plan, draft);
+  const balance = macroBalance(draft);
+  const fittingKcal = kcalForMacros(draft);
 
   // A first plan is savable as it stands, so `dirty` starts true. Only ask
   // about leaving once the trainer has changed something.
   const [untouched] = useState(() => JSON.stringify(draft));
-  useUnsavedGuard(dirty && JSON.stringify(draft) !== untouched);
+  const broken = Object.values(problems).some(Boolean);
+  useUnsavedGuard(broken || (dirty && JSON.stringify(draft) !== untouched));
+
+  function setKcal(next: (kcal: number) => number) {
+    report('kcal', null);
+    setDraft((c) => ({ ...c, kcal: next(c.kcal) }));
+  }
 
   function setValue(key: FieldKey, value: number) {
+    report(key, null);
     setDraft((current) => ({ ...current, values: { ...current.values, [key]: value } }));
   }
 
   async function save() {
+    if (broken) {
+      setError('صحّح الأرقام المعلّمة بالأحمر أولًا');
+      return;
+    }
+    if (
+      balance === 'over' &&
+      !window.confirm(
+        `الماكروز تساوي ${macroKcal(draft).toLocaleString('en-US')} سعرة، والهدف ${draft.kcal.toLocaleString('en-US')} بس. المتدرب ما يقدر يحقق الاثنين. تحفظ كذا؟`,
+      )
+    ) {
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -96,7 +128,7 @@ export function NutritionPlanScreen({
         )}
         <button
           onClick={save}
-          disabled={saving || !dirty}
+          disabled={saving || (!dirty && !broken)}
           className="flex h-[50px] items-center rounded-full bg-accent px-[26px] font-[family-name:var(--font-display)] text-[17px] font-bold text-accent-ink transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
         >
           {saving ? 'جارٍ الحفظ…' : 'حفظ الخطة'}
@@ -111,7 +143,7 @@ export function NutritionPlanScreen({
           <p className="text-[14px] font-semibold text-accent-pressed">السعرات اليومية</p>
           <div className="mt-1.5 flex items-center gap-3.5">
             <StepperButton
-              onClick={() => setDraft((c) => ({ ...c, kcal: bumpKcal(c.kcal, -1) }))}
+              onClick={() => setKcal((kcal) => bumpKcal(kcal, -1))}
               disabled={draft.kcal <= KCAL_FLOOR}
               label="إنقاص السعرات"
               size={52}
@@ -119,14 +151,22 @@ export function NutritionPlanScreen({
             >
               −
             </StepperButton>
-            <Num
-              className="min-w-[120px] text-center font-[family-name:var(--font-display)] text-[46px] font-bold text-accent-tint-ink"
-              aria-live="polite"
-            >
-              {draft.kcal.toLocaleString('en-US')}
-            </Num>
+            <NumberEntry
+              value={draft.kcal}
+              min={KCAL_FLOOR}
+              max={KCAL_CEILING}
+              decimals={0}
+              label="السعرات اليومية"
+              invalid={problems.kcal !== undefined}
+              onChange={(kcal) => setKcal(() => kcal)}
+              onProblem={(problem) => report('kcal', problem)}
+              className={cn(
+                'w-[150px] rounded-[14px] border border-transparent bg-surface/60 text-center font-[family-name:var(--font-display)] text-[46px] leading-[1.25] font-bold text-accent-tint-ink tabular-nums transition-colors hover:bg-surface focus:border-accent-pressed focus:bg-surface focus:outline-none',
+                problems.kcal && 'border-bad text-bad',
+              )}
+            />
             <StepperButton
-              onClick={() => setDraft((c) => ({ ...c, kcal: bumpKcal(c.kcal, 1) }))}
+              onClick={() => setKcal((kcal) => bumpKcal(kcal, 1))}
               label="زيادة السعرات"
               size={52}
               tone="accent"
@@ -134,7 +174,12 @@ export function NutritionPlanScreen({
               +
             </StepperButton>
           </div>
-          {draft.kcal <= KCAL_FLOOR && (
+          {problems.kcal && (
+            <p role="alert" className="mt-2 text-[12.5px] font-semibold text-bad">
+              {problems.kcal}
+            </p>
+          )}
+          {!problems.kcal && draft.kcal <= KCAL_FLOOR && (
             <p className="mt-2 text-[12.5px] text-accent-pressed">
               الحد الأدنى الآمن <Num>{KCAL_FLOOR.toLocaleString('en-US')}</Num> سعرة.
             </p>
@@ -156,6 +201,28 @@ export function NutritionPlanScreen({
             </div>
           ))}
         </div>
+
+        {balance !== 'ok' && (
+          <div
+            role="status"
+            className="flex w-full flex-wrap items-center justify-between gap-3 rounded-[12px] bg-warn-ghost px-4 py-3"
+          >
+            <p className="min-w-[220px] flex-1 text-[13.5px] leading-relaxed font-semibold text-warn">
+              الماكروز تساوي <Num>{macroKcal(draft).toLocaleString('en-US')}</Num> سعرة،{' '}
+              {balance === 'over' ? 'أكثر' : 'أقل'} من هدف اليوم{' '}
+              <Num>{draft.kcal.toLocaleString('en-US')}</Num>.
+            </p>
+            {fittingKcal !== draft.kcal && (
+              <button
+                type="button"
+                onClick={() => setKcal(() => fittingKcal)}
+                className="min-h-11 rounded-full border border-warn/40 px-4 text-[13.5px] font-semibold text-warn transition-colors hover:bg-warn/10"
+              >
+                خلّ السعرات <Num>{fittingKcal.toLocaleString('en-US')}</Num>
+              </button>
+            )}
+          </div>
+        )}
       </section>
 
       <section className="grid gap-4 rounded-[16px] bg-surface p-6 [grid-template-columns:repeat(auto-fit,minmax(180px,1fr))]">
@@ -164,7 +231,9 @@ export function NutritionPlanScreen({
             key={spec.key}
             spec={spec}
             value={draft.values[spec.key]}
+            problem={problems[spec.key]}
             onChange={(value) => setValue(spec.key, value)}
+            onProblem={(problem) => report(spec.key, problem)}
           />
         ))}
       </section>
@@ -208,9 +277,11 @@ export function NutritionPlanScreen({
               className="h-11 min-w-0 rounded-full border border-border bg-input-bg px-4 text-[14.5px] transition-colors placeholder:text-placeholder focus:border-accent-pressed focus:outline-none [flex:3_1_180px]"
             />
             <button
-              onClick={() =>
-                setDraft((c) => ({ ...c, meals: c.meals.filter((m) => m.key !== meal.key) }))
-              }
+              onClick={() => {
+                const filled = meal.name.trim() || meal.description.trim();
+                if (filled && !window.confirm(`حذف وجبة «${meal.name.trim() || index + 1}»؟`)) return;
+                setDraft((c) => ({ ...c, meals: c.meals.filter((m) => m.key !== meal.key) }));
+              }}
               title="حذف الوجبة"
               aria-label={`حذف ${meal.name || `الوجبة ${index + 1}`}`}
               className="grid size-11 flex-none place-items-center rounded-full bg-surface-alt text-[18px] text-accent-pressed transition-colors hover:bg-bad-ghost hover:text-bad"
@@ -240,11 +311,15 @@ export function NutritionPlanScreen({
 function StepperField({
   spec,
   value,
+  problem,
   onChange,
+  onProblem,
 }: {
   spec: FieldSpec;
   value: number;
+  problem?: string;
   onChange: (value: number) => void;
+  onProblem: (problem: string | null) => void;
 }) {
   return (
     <div className="flex flex-col gap-2">
@@ -257,12 +332,20 @@ function StepperField({
         >
           −
         </StepperButton>
-        <Num
-          className="flex-1 text-center font-[family-name:var(--font-display)] text-[22px] font-bold"
-          aria-live="polite"
-        >
-          {value.toLocaleString('en-US')}
-        </Num>
+        <NumberEntry
+          value={value}
+          min={0}
+          max={spec.max}
+          decimals={spec.decimals}
+          label={spec.label}
+          invalid={problem !== undefined}
+          onChange={onChange}
+          onProblem={onProblem}
+          className={cn(
+            'h-11 w-0 min-w-0 flex-1 rounded-full border border-transparent bg-transparent text-center font-[family-name:var(--font-display)] text-[22px] font-bold tabular-nums transition-colors hover:bg-surface focus:border-accent-pressed focus:bg-surface focus:outline-none',
+            problem && 'border-bad text-bad',
+          )}
+        />
         <StepperButton
           onClick={() => onChange(bump(spec, value, 1))}
           disabled={value >= spec.max}
@@ -271,7 +354,13 @@ function StepperField({
           +
         </StepperButton>
       </div>
-      <p className="text-[12.5px] text-text-faint">{spec.hint}</p>
+      {problem ? (
+        <p role="alert" className="text-[12.5px] font-semibold text-bad">
+          {problem}
+        </p>
+      ) : (
+        <p className="text-[12.5px] text-text-faint">{spec.hint}</p>
+      )}
     </div>
   );
 }

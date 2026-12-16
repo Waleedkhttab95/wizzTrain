@@ -8,8 +8,17 @@ export interface LoginResponse {
   user: { id: string; name: string; email: string };
 }
 
-/** How consistently a client has been logging, derived from the last 7 days. */
-export type AdherenceStatus = 'committed' | 'partial' | 'behind';
+/** `POST /auth/password` — a fresh token, since the change ended the old one. */
+export interface PasswordChangedResponse {
+  accessToken: string;
+}
+
+/**
+ * How consistently a client has been logging, derived from the last 7 days.
+ * `new` means there is too little history to judge: an unaccepted invite, or
+ * their first few days. `behind` means nothing logged for three days or more.
+ */
+export type AdherenceStatus = 'new' | 'committed' | 'partial' | 'behind';
 
 /**
  * v0.5 F12. `INVITED` means the client exists but has never set a password,

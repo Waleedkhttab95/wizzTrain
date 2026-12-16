@@ -2,8 +2,9 @@ import { BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import { Role } from '@wizzapp/shared';
+import type { JwtPayload } from '@wizzapp/shared';
 import { AuthRepository } from './auth.repository';
-import { AuthService } from './auth.service';
+import { AuthService, passwordMark } from './auth.service';
 import { InviteService } from './invite.service';
 import { PasswordService } from './password.service';
 
@@ -77,7 +78,11 @@ describe('AuthService', () => {
         role: Role.Trainer,
         user: { id: TRAINER.id, name: TRAINER.name, email: TRAINER.email },
       });
-      expect(jwt.signAsync).toHaveBeenCalledWith({ sub: TRAINER.id, role: Role.Trainer });
+      expect(jwt.signAsync).toHaveBeenCalledWith({
+        sub: TRAINER.id,
+        role: Role.Trainer,
+        pwd: passwordMark(TRAINER.passwordHash),
+      });
     });
 
     it('issues a client token when no trainer owns the email', async () => {
@@ -87,7 +92,11 @@ describe('AuthService', () => {
       const result = await service.login({ email: CLIENT.email, password: 'correct-password' });
 
       expect(result.role).toBe(Role.Client);
-      expect(jwt.signAsync).toHaveBeenCalledWith({ sub: CLIENT.id, role: Role.Client });
+      expect(jwt.signAsync).toHaveBeenCalledWith({
+        sub: CLIENT.id,
+        role: Role.Client,
+        pwd: passwordMark(CLIENT.passwordHash),
+      });
     });
 
     it('normalises the email before looking the account up', async () => {
@@ -126,14 +135,14 @@ describe('AuthService', () => {
 
   describe('validatePayload', () => {
     it('resolves a trainer payload against the trainers table', async () => {
-      accounts.findTrainerById.mockResolvedValue({
-        id: TRAINER.id,
-        name: TRAINER.name,
-        email: TRAINER.email,
-      });
+      accounts.findTrainerById.mockResolvedValue(TRAINER);
 
       await expect(
-        service.validatePayload({ sub: TRAINER.id, role: Role.Trainer }),
+        service.validatePayload({
+          sub: TRAINER.id,
+          role: Role.Trainer,
+          pwd: passwordMark(TRAINER.passwordHash),
+        }),
       ).resolves.toEqual({
         id: TRAINER.id,
         role: Role.Trainer,
@@ -147,19 +156,35 @@ describe('AuthService', () => {
       accounts.findClientById.mockResolvedValue(null);
 
       await expect(
-        service.validatePayload({ sub: 'deleted-client', role: Role.Client }),
+        service.validatePayload({ sub: 'deleted-client', role: Role.Client, pwd: 'x' }),
       ).rejects.toBeInstanceOf(UnauthorizedException);
     });
 
     it('never resolves a client id against the trainers table', async () => {
-      accounts.findTrainerById.mockResolvedValue({
-        id: TRAINER.id,
-        name: TRAINER.name,
-        email: TRAINER.email,
-      });
+      accounts.findTrainerById.mockResolvedValue(TRAINER);
 
       await expect(
-        service.validatePayload({ sub: TRAINER.id, role: Role.Client }),
+        service.validatePayload({ sub: TRAINER.id, role: Role.Client, pwd: 'x' }),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+    });
+
+    it('refuses a token issued under a password that has since changed', async () => {
+      accounts.findTrainerById.mockResolvedValue({ ...TRAINER, passwordHash: 'hashed-new' });
+
+      await expect(
+        service.validatePayload({
+          sub: TRAINER.id,
+          role: Role.Trainer,
+          pwd: passwordMark(TRAINER.passwordHash),
+        }),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+    });
+
+    it('refuses a token that does not say which password it came from', async () => {
+      accounts.findTrainerById.mockResolvedValue(TRAINER);
+
+      await expect(
+        service.validatePayload({ sub: TRAINER.id, role: Role.Trainer } as JwtPayload),
       ).rejects.toBeInstanceOf(UnauthorizedException);
     });
   });
@@ -197,9 +222,17 @@ describe('AuthService', () => {
       passwords.compare.mockResolvedValue(true);
       passwords.hash.mockResolvedValue('hashed-new');
 
-      await service.changePassword(CALLER, {
+      const result = await service.changePassword(CALLER, {
         currentPassword: 'old-password',
         newPassword: 'new-password',
+      });
+
+      // The caller stays signed in on a token tied to the new password.
+      expect(result).toEqual({ accessToken: 'signed.jwt.token' });
+      expect(jwt.signAsync).toHaveBeenCalledWith({
+        sub: TRAINER.id,
+        role: Role.Trainer,
+        pwd: passwordMark('hashed-new'),
       });
 
       expect(passwords.compare).toHaveBeenCalledWith('old-password', TRAINER.passwordHash);

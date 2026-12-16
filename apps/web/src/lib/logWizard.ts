@@ -102,6 +102,24 @@ export function seedValues(existing: DailyLogView | null): Values {
   return values;
 }
 
+/** The questions that take a number — every one but the closing note. */
+const NUMERIC = FIELDS.filter((spec) => spec.field !== null);
+
+/** How many of the day's figures are recorded, out of how many. */
+export function progressOf(log: DailyLogView): { answered: number; total: number } {
+  return { answered: Object.keys(seedValues(log)).length, total: NUMERIC.length };
+}
+
+/**
+ * Where to pick the day up again: the question after the last one answered.
+ * A day answered to the end, or not begun, opens at the first question. Gaps
+ * in the middle are fields the client chose to skip, so they don't count.
+ */
+export function resumeStep(values: Values): number {
+  const last = NUMERIC.findLastIndex((spec) => values[spec.key] !== undefined);
+  return last === NUMERIC.length - 1 ? 0 : last + 1;
+}
+
 /** The client's last reading for this field, to offer rather than assume. */
 export function previousValue(spec: FieldSpec, previous: DailyLogView | null): number | null {
   if (!previous || spec.field === null) return null;
@@ -130,7 +148,7 @@ export function nudge(
  * Reads a typed figure: Arabic or Western digits, either decimal mark, and
  * grouping commas in whole-number fields. Null when it is not a number.
  */
-export function parseEntry(spec: FieldSpec, raw: string): number | null {
+export function parseEntry(spec: Pick<FieldSpec, 'decimals'>, raw: string): number | null {
   const western = raw
     .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
     .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
@@ -143,7 +161,7 @@ export function parseEntry(spec: FieldSpec, raw: string): number | null {
 }
 
 /** Why a figure can't be accepted, or null when it is fine. */
-export function rangeProblem(spec: FieldSpec, value: number): string | null {
+export function rangeProblem(spec: Pick<FieldSpec, 'min' | 'max'>, value: number): string | null {
   if (value >= spec.min && value <= spec.max) return null;
   return `اكتب رقمًا بين ${spec.min.toLocaleString('en-US')} و ${spec.max.toLocaleString('en-US')}`;
 }
