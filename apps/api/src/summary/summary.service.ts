@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import type { AuthenticatedUser, WeeklySummaryView } from '@wizzapp/shared';
+import { CheckInsWeeklyService } from '../checkins/checkins-weekly.service';
 import { ClientAccessService } from '../clients/client-access.service';
 import { createWeekMath, type WeekRange } from '../common/utils/date.util';
 import { DailyLogsRepository } from '../daily-logs/daily-logs.repository';
@@ -27,6 +28,7 @@ export class SummaryService {
     private readonly summary: SummaryRepository,
     private readonly access: ClientAccessService,
     private readonly settings: TrainerSettingsService,
+    private readonly checkIns: CheckInsWeeklyService,
   ) {}
 
   async getWeeklySummary(
@@ -44,12 +46,16 @@ export class SummaryService {
     const previous = weeks.previousWeek(range);
 
     // Everything the summary needs, fetched concurrently: two log windows, the
-    // active targets and the program the adherence rate is measured against.
-    const [logs, previousLogs, targets, program] = await Promise.all([
+    // active targets, the program the adherence rate is measured against, and
+    // the week's check-ins. The week starts on the trainer's day, which is
+    // also the key a submission is filed under, so `range.start` is the
+    // period without further conversion.
+    const [logs, previousLogs, targets, program, checkIns] = await Promise.all([
       this.dailyLogs.findMetricsInRange(clientId, range.start, range.endExclusive),
       this.dailyLogs.findMetricsInRange(clientId, previous.start, previous.endExclusive),
       this.nutrition.findActiveTargets(clientId),
       this.summary.findActiveProgram(clientId),
+      this.checkIns.forWeek(clientId, range.start, range.endExclusive),
     ]);
 
     const [adherence, previousAdherence, adherenceDays] = program
@@ -69,7 +75,7 @@ export class SummaryService {
       previous: { logs: previousLogs, adherence: previousAdherence },
     };
 
-    return computeWeeklySummary(inputs);
+    return { ...computeWeeklySummary(inputs), checkIns };
   }
 
   /**

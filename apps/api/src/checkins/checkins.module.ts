@@ -5,6 +5,7 @@ import { CheckInAssignmentsController } from './checkin-assignments.controller';
 import { CheckInsClientController } from './checkins-client.controller';
 import { CheckInsClientService } from './checkins-client.service';
 import { CheckInsController } from './checkins.controller';
+import { CheckInsWeeklyService } from './checkins-weekly.service';
 import { CheckInsRepository } from './checkins.repository';
 import { CheckInsService } from './checkins.service';
 
@@ -14,8 +15,8 @@ import { CheckInsService } from './checkins.service';
   // the week-start day a check-in period is measured against.
   imports: [ClientsModule, TrainerSettingsModule],
   controllers: [CheckInsController, CheckInAssignmentsController, CheckInsClientController],
-  providers: [CheckInsService, CheckInsClientService, CheckInsRepository],
-  // 4b assigns forms to clients and 4d reads them into the weekly summary.
-  exports: [CheckInsService],
+  providers: [CheckInsService, CheckInsClientService, CheckInsWeeklyService, CheckInsRepository],
+  // The weekly summary reads check-ins into the trainer's screen (4d).
+  exports: [CheckInsService, CheckInsWeeklyService],
 })
 export class CheckInsModule {}

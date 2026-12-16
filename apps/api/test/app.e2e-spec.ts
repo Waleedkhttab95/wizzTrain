@@ -1574,6 +1574,87 @@ describe('Personal Training Platform (e2e)', () => {
       expect(mine.submittedAt).not.toBeNull();
     });
 
+    it('puts the answers on the weekly summary, beside the numbers', async () => {
+      // Re-assign: the previous test stopped it.
+      await http
+        .put(`${API}/clients/${clientId}/checkin-assignments`)
+        .set(asTrainer())
+        .send({ formId, dueDayOfWeek: 7 })
+        .expect(200);
+
+      await http
+        .post(`${API}/checkins/${formId}/submit`)
+        .set(asClient())
+        .send({
+          answers: [
+            { questionId: scaleId, number: 5 },
+            { questionId: choiceId, choices: ['تمام'] },
+            { questionId: textId, text: 'أسبوع ممتاز' },
+          ],
+        })
+        .expect(201);
+
+      const { body } = await http
+        .get(`${API}/clients/${clientId}/weekly-summary`)
+        .set(asTrainer())
+        .expect(200);
+
+      // The numbers are still there — this is one screen, not two.
+      expect(body).toHaveProperty('daysLogged');
+      expect(body).toHaveProperty('adherence');
+
+      const review = body.checkIns.find((entry: { formId: string }) => entry.formId === formId);
+      expect(review.submittedAt).not.toBeNull();
+      expect(review.answers).toHaveLength(3);
+      expect(review.answers).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ prompt: 'نومك؟', number: 5, answered: true }),
+          expect.objectContaining({ prompt: 'التزامك؟', choices: ['تمام'], answered: true }),
+          expect.objectContaining({ prompt: 'أي ملاحظة؟', text: 'أسبوع ممتاز', answered: true }),
+        ]),
+      );
+    });
+
+    it('reports a form that was never answered rather than hiding it', async () => {
+      const { body: form } = await http
+        .post(`${API}/checkin-forms`)
+        .set(asTrainer())
+        .send({ title: 'مراجعة لم تُجب' })
+        .expect(201);
+
+      await http
+        .post(`${API}/checkin-forms/${form.id}/questions`)
+        .set(asTrainer())
+        .send({ prompt: 'سؤال', type: 'TEXT' })
+        .expect(201);
+
+      await http
+        .put(`${API}/clients/${clientId}/checkin-assignments`)
+        .set(asTrainer())
+        .send({ formId: form.id, dueDayOfWeek: 3 })
+        .expect(200);
+
+      const { body } = await http
+        .get(`${API}/clients/${clientId}/weekly-summary`)
+        .set(asTrainer())
+        .expect(200);
+
+      const missed = body.checkIns.find((entry: { formId: string }) => entry.formId === form.id);
+      expect(missed).toMatchObject({ submittedAt: null, answers: [] });
+    });
+
+    it('leaves a week before the form existed alone', async () => {
+      // A form assigned today did not exist in March; reporting it as missed
+      // then would invent a failure the client never had.
+      const { body } = await http
+        .get(`${API}/clients/${clientId}/weekly-summary`)
+        .query({ week: '2026-W10' })
+        .set(asTrainer())
+        .expect(200);
+
+      expect(body.checkIns).toEqual([]);
+    });
+
     it('is closed to the trainer, who has their own routes', async () => {
       await http.get(`${API}/checkins/pending`).set(asTrainer()).expect(403);
     });

@@ -100,3 +100,43 @@ export type PendingRow = Prisma.CheckInAssignmentGetPayload<{ select: typeof pen
 export type SubmissionRow = Prisma.CheckInSubmissionGetPayload<{
   select: typeof submissionSelect;
 }>;
+
+/**
+ * A submission as the trainer reads it: the answers, and the form's questions
+ * so each answer arrives with the question it answers. Archived questions are
+ * included here — a question retired after someone answered it still has to
+ * be shown, or their answer loses its meaning.
+ */
+export const weeklySubmissionSelect = {
+  formId: true,
+  submittedAt: true,
+  form: {
+    select: {
+      title: true,
+      questions: {
+        orderBy: { orderIndex: 'asc' },
+        select: { ...clientQuestionSelect, isArchived: true },
+      },
+    },
+  },
+  answers: {
+    select: {
+      questionId: true,
+      textValue: true,
+      numberValue: true,
+      choiceValues: true,
+    },
+  },
+} satisfies Prisma.CheckInSubmissionSelect;
+
+export const weeklyAssignmentSelect = {
+  formId: true,
+  form: { select: { title: true } },
+} satisfies Prisma.CheckInAssignmentSelect;
+
+export type WeeklySubmissionRow = Prisma.CheckInSubmissionGetPayload<{
+  select: typeof weeklySubmissionSelect;
+}>;
+export type WeeklyAssignmentRow = Prisma.CheckInAssignmentGetPayload<{
+  select: typeof weeklyAssignmentSelect;
+}>;

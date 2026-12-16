@@ -305,6 +305,11 @@ export interface WeeklySummaryView {
   averageSleepHours: number | null;
   adherence: WeeklyAdherence;
   previousWeek: WeekComparison;
+  /**
+   * The week's check-ins, so the trainer reads what the client said beside
+   * what the numbers did. Empty when nothing was assigned that week.
+   */
+  checkIns: WeeklyCheckInView[];
 }
 
 /** Unified error body produced by the global exception filter. */
@@ -513,3 +518,29 @@ export interface CheckInAnswerInput {
 }
 
 export const CHECKIN_TEXT_MAX = 1000;
+
+/** One answer as the trainer reads it, carrying the question it answers. */
+export interface CheckInAnswerView {
+  questionId: string;
+  prompt: string;
+  type: QuestionType;
+  text: string | null;
+  number: number | null;
+  choices: string[];
+  /** True when the question was answered; a skipped optional one is false. */
+  answered: boolean;
+}
+
+/**
+ * A check-in as it appears beside the week's numbers.
+ *
+ * `submittedAt: null` with no answers is a week the client did not check in —
+ * which is the thing the trainer most needs to see, so it is a row rather
+ * than an absence.
+ */
+export interface WeeklyCheckInView {
+  formId: string;
+  title: string;
+  submittedAt: string | null;
+  answers: CheckInAnswerView[];
+}

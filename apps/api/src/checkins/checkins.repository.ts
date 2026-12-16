@@ -7,11 +7,15 @@ import {
   pendingSelect,
   questionSelect,
   submissionSelect,
+  weeklyAssignmentSelect,
+  weeklySubmissionSelect,
   type AssignmentRow,
   type FormRow,
   type PendingRow,
   type QuestionRow,
   type SubmissionRow,
+  type WeeklyAssignmentRow,
+  type WeeklySubmissionRow,
 } from './checkins.select';
 
 @Injectable()
@@ -198,6 +202,36 @@ export class CheckInsRepository {
         where: { id: submission.id },
         select: submissionSelect,
       });
+    });
+  }
+
+  /* ------------------------------------------- the trainer's weekly read */
+
+  submissionsForWeek(clientId: string, periodStart: Date): Promise<WeeklySubmissionRow[]> {
+    return this.prisma.checkInSubmission.findMany({
+      where: { clientId, periodStart },
+      orderBy: { submittedAt: 'asc' },
+      select: weeklySubmissionSelect,
+    });
+  }
+
+  /**
+   * The check-ins that were in force during a given week.
+   *
+   * `createdAt` bounds it: a form assigned this morning did not exist in
+   * March, and reporting it as "not submitted" for March would invent a miss
+   * the client never had.
+   */
+  assignmentsDuring(clientId: string, weekEndExclusive: Date): Promise<WeeklyAssignmentRow[]> {
+    return this.prisma.checkInAssignment.findMany({
+      where: {
+        clientId,
+        isActive: true,
+        createdAt: { lt: weekEndExclusive },
+        form: { isArchived: false },
+      },
+      orderBy: { dueDayOfWeek: 'asc' },
+      select: weeklyAssignmentSelect,
     });
   }
 
