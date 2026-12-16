@@ -1,7 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import request from 'supertest';
-import { EXERCISE_LIBRARY_SEARCH_LIMIT } from '@wizzapp/shared';
+import { CHECKIN_MAX_QUESTIONS, EXERCISE_LIBRARY_SEARCH_LIMIT } from '@wizzapp/shared';
 import type { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp, uniqueEmail } from './setup';
 
@@ -1104,6 +1104,183 @@ describe('Personal Training Platform (e2e)', () => {
 
     it('is closed to clients', () =>
       http.get(`${API}/exercise-library`).set(asClient()).expect(403));
+  });
+
+  describe('F9 (v0.5) — check-in forms', () => {
+    let formId: string;
+
+    it('starts a form with no questions on it', async () => {
+      const { body } = await http
+        .post(`${API}/checkin-forms`)
+        .set(asTrainer())
+        .send({ title: 'مراجعة الأسبوع', description: 'ثلاثة أسئلة كل أحد' })
+        .expect(201);
+
+      expect(body).toMatchObject({ title: 'مراجعة الأسبوع', isArchived: false, questions: [] });
+      formId = body.id;
+    });
+
+    it('keeps a question to the shape its type implies', async () => {
+      const text = await http
+        .post(`${API}/checkin-forms/${formId}/questions`)
+        .set(asTrainer())
+        .send({ prompt: 'كيف كان أسبوعك؟', type: 'TEXT', options: ['تمام'] })
+        .expect(201);
+      // The options were dropped: a TEXT question has none.
+      expect(text.body).toMatchObject({ type: 'TEXT', options: [], scaleMin: null });
+
+      const scale = await http
+        .post(`${API}/checkin-forms/${formId}/questions`)
+        .set(asTrainer())
+        .send({ prompt: 'نومك من ١ إلى ٥؟', type: 'SCALE', scaleMin: 1, scaleMax: 5 })
+        .expect(201);
+      expect(scale.body).toMatchObject({ scaleMin: 1, scaleMax: 5, options: [] });
+
+      const choice = await http
+        .post(`${API}/checkin-forms/${formId}/questions`)
+        .set(asTrainer())
+        .send({
+          prompt: 'التزامك بالخطة؟',
+          type: 'SINGLE_CHOICE',
+          options: ['تمام', 'متوسط', 'ضعيف'],
+        })
+        .expect(201);
+      expect(choice.body.options).toEqual(['تمام', 'متوسط', 'ضعيف']);
+    });
+
+    it('refuses a question that could not be answered', async () => {
+      await http
+        .post(`${API}/checkin-forms/${formId}/questions`)
+        .set(asTrainer())
+        .send({ prompt: 'اختر', type: 'SINGLE_CHOICE' })
+        .expect(400);
+
+      await http
+        .post(`${API}/checkin-forms/${formId}/questions`)
+        .set(asTrainer())
+        .send({ prompt: 'من ٥ إلى ٥؟', type: 'SCALE', scaleMin: 5, scaleMax: 5 })
+        .expect(400);
+    });
+
+    it('stops the form growing past seven questions', async () => {
+      const { body: before } = await http
+        .get(`${API}/checkin-forms/${formId}`)
+        .set(asTrainer())
+        .expect(200);
+
+      for (let i = before.questions.length; i < CHECKIN_MAX_QUESTIONS; i += 1) {
+        await http
+          .post(`${API}/checkin-forms/${formId}/questions`)
+          .set(asTrainer())
+          .send({ prompt: `سؤال رقم ${i}`, type: 'TEXT' })
+          .expect(201);
+      }
+
+      await http
+        .post(`${API}/checkin-forms/${formId}/questions`)
+        .set(asTrainer())
+        .send({ prompt: 'سؤال زائد', type: 'TEXT' })
+        .expect(409);
+    });
+
+    it('deletes a question nobody has answered', async () => {
+      const { body: form } = await http
+        .get(`${API}/checkin-forms/${formId}`)
+        .set(asTrainer())
+        .expect(200);
+      const spare = form.questions[form.questions.length - 1];
+
+      const { body } = await http
+        .delete(`${API}/checkin-forms/${formId}/questions/${spare.id}`)
+        .set(asTrainer())
+        .expect(200);
+
+      expect(body).toEqual({ archived: false });
+    });
+
+    describe('once a question has been answered', () => {
+      let answeredId: string;
+
+      beforeAll(async () => {
+        const { body } = await http
+          .get(`${API}/checkin-forms/${formId}`)
+          .set(asTrainer())
+          .expect(200);
+        answeredId = body.questions.find((q: { type: string }) => q.type === 'SCALE').id;
+
+        // 4a has no submit route yet, so the answer is written directly — the
+        // rule under test is about answers existing, not about how they got in.
+        await prisma.checkInSubmission.create({
+          data: {
+            clientId,
+            formId,
+            periodStart: new Date('2026-12-14T00:00:00.000Z'),
+            answers: { create: [{ questionId: answeredId, numberValue: 4 }] },
+          },
+        });
+      });
+
+      it('reports it as answered, so the editor can grey it out', async () => {
+        const { body } = await http
+          .get(`${API}/checkin-forms/${formId}`)
+          .set(asTrainer())
+          .expect(200);
+
+        const question = body.questions.find((q: { id: string }) => q.id === answeredId);
+        expect(question.hasAnswers).toBe(true);
+      });
+
+      it('refuses to change what it means', async () => {
+        await http
+          .patch(`${API}/checkin-forms/${formId}/questions/${answeredId}`)
+          .set(asTrainer())
+          .send({ prompt: 'سؤال مختلف تمامًا' })
+          .expect(409);
+
+        await http
+          .patch(`${API}/checkin-forms/${formId}/questions/${answeredId}`)
+          .set(asTrainer())
+          .send({ scaleMin: 0, scaleMax: 10 })
+          .expect(409);
+      });
+
+      it('still lets it be reordered, made optional, or archived', async () => {
+        await http
+          .patch(`${API}/checkin-forms/${formId}/questions/${answeredId}`)
+          .set(asTrainer())
+          .send({ isRequired: false, orderIndex: 0 })
+          .expect(200);
+
+        const { body } = await http
+          .delete(`${API}/checkin-forms/${formId}/questions/${answeredId}`)
+          .set(asTrainer())
+          .expect(200);
+        expect(body).toEqual({ archived: true });
+      });
+
+      it('archives the form instead of deleting it', async () => {
+        const { body } = await http
+          .delete(`${API}/checkin-forms/${formId}`)
+          .set(asTrainer())
+          .expect(200);
+        expect(body).toEqual({ archived: true });
+
+        // Gone from the working shelf, still there when asked for.
+        const shelf = await http.get(`${API}/checkin-forms`).set(asTrainer()).expect(200);
+        expect(shelf.body.map((f: { id: string }) => f.id)).not.toContain(formId);
+
+        const all = await http
+          .get(`${API}/checkin-forms?includeArchived=true`)
+          .set(asTrainer())
+          .expect(200);
+        expect(all.body.map((f: { id: string }) => f.id)).toContain(formId);
+      });
+    });
+
+    it('is closed to clients', async () => {
+      await http.get(`${API}/checkin-forms`).set(asClient()).expect(403);
+      await http.post(`${API}/checkin-forms`).set(asClient()).send({ title: 'نموذجي' }).expect(403);
+    });
   });
 
   describe('role and ownership enforcement', () => {

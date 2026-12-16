@@ -43,6 +43,14 @@ export const ApiRoutes = {
     create: '/exercise-library',
     byId: (id: string) => `/exercise-library/${id}`,
   },
+  checkInForms: {
+    list: '/checkin-forms',
+    create: '/checkin-forms',
+    byId: (id: string) => `/checkin-forms/${id}`,
+    questions: (id: string) => `/checkin-forms/${id}/questions`,
+    questionById: (formId: string, questionId: string) =>
+      `/checkin-forms/${formId}/questions/${questionId}`,
+  },
   days: {
     byId: (id: string) => `/days/${id}`,
     exercises: (id: string) => `/days/${id}/exercises`,

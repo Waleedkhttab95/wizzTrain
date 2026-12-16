@@ -289,6 +289,33 @@ autocompletes it. `q` is matched against that normalised form, so Arabic
 diacritics, tatweel and alef variants make no difference; at most 20 rows come
 back, most-used first.
 
+### Check-in forms
+| Method | Route | Role |
+|---|---|---|
+| GET | `/checkin-forms?includeArchived=` | trainer |
+| POST | `/checkin-forms` | trainer |
+| GET / PATCH / DELETE | `/checkin-forms/:id` | trainer |
+| POST | `/checkin-forms/:id/questions` | trainer |
+| PATCH / DELETE | `/checkin-forms/:id/questions/:questionId` | trainer |
+
+The questions the trainer asks week after week (F9). A form is the trainer's,
+not the client's: one form is assigned to many clients, so editing it changes
+what everyone is asked next week.
+
+Two rules are worth knowing before reading the code. **A question that already
+has answers is frozen** — only `isRequired`, `orderIndex` and `isArchived` may
+still move, and anything else is a 409. Changing a prompt or a scale's bounds
+would silently rewrite what past answers meant, so last month's "7" would start
+reading against a different scale. For the same reason **delete archives
+instead of deleting** once there are answers; the response says which of the
+two happened, because the trainer pressed "delete" and deserves to be told
+their form is still on the shelf. A form holds at most seven live questions —
+the spec makes submission rate a success metric, and long forms are how that
+metric dies.
+
+Assignment, the client's side of the form, and the check-in column on the
+weekly summary are phases 4b–4d and are not built yet.
+
 Nothing here is a constraint on a programme. An exercise keeps its own name,
 sets and video, so editing a library entry never rewrites a plan already
 written, and deleting one only clears the back-reference.

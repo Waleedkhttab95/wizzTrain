@@ -366,3 +366,67 @@ export interface ExerciseLibraryItemView {
  * read, not scrolled — past twenty rows the trainer should type another letter.
  */
 export const EXERCISE_LIBRARY_SEARCH_LIMIT = 20;
+
+/* ------------------------------------------------------------------ *
+ * v0.5 F9 — weekly check-ins
+ * ------------------------------------------------------------------ */
+
+/** What a check-in question asks for, and so how its answer is stored. */
+export type QuestionType = 'TEXT' | 'NUMBER' | 'SCALE' | 'SINGLE_CHOICE' | 'MULTI_CHOICE';
+
+/** Display order for the question-type picker: plainest first. */
+export const QUESTION_TYPES: readonly QuestionType[] = [
+  'TEXT',
+  'NUMBER',
+  'SCALE',
+  'SINGLE_CHOICE',
+  'MULTI_CHOICE',
+];
+
+/** The two types whose answers come from a fixed list. */
+export const CHOICE_QUESTION_TYPES: readonly QuestionType[] = ['SINGLE_CHOICE', 'MULTI_CHOICE'];
+
+export interface CheckInQuestionView {
+  id: string;
+  prompt: string;
+  type: QuestionType;
+  isRequired: boolean;
+  orderIndex: number;
+  isArchived: boolean;
+  /** Non-empty only for the choice types. */
+  options: string[];
+  /** Inclusive bounds, `SCALE` only. */
+  scaleMin: number | null;
+  scaleMax: number | null;
+  /**
+   * True once somebody has answered it. The editor uses this to grey out the
+   * prompt, the type and the options — changing those would rewrite what past
+   * answers meant, so the API refuses with a 409.
+   */
+  hasAnswers: boolean;
+}
+
+export interface CheckInFormView {
+  id: string;
+  title: string;
+  description: string | null;
+  isArchived: boolean;
+  questions: CheckInQuestionView[];
+  /** How many clients are currently assigned this form. */
+  assignedCount: number;
+  updatedAt: string;
+}
+
+/**
+ * A form is read week after week on a phone, so it stays short on purpose:
+ * the spec makes submission rate a success metric, and long forms are how
+ * that metric dies.
+ */
+export const CHECKIN_MAX_QUESTIONS = 7;
+
+/** Bounds a `SCALE` question's own bounds must sit inside. */
+export const CHECKIN_SCALE_LIMITS = { min: 0, max: 10 } as const;
+
+/** A choice question needs at least this many options to be worth asking. */
+export const CHECKIN_MIN_OPTIONS = 2;
+export const CHECKIN_MAX_OPTIONS = 8;

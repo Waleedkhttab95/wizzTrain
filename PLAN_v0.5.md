@@ -7,9 +7,17 @@ Everything below was checked against the code as it stands on `main`, not
 against the v0 spec — in several places we have already gone past v0, and in
 one place we built something v0.5 defers.
 
-**Progress:** Phases 0, 1, 2 and 3 are done and on `main`. Phase 4 (F9 weekly
-check-ins) is next, and is blocked on Decisions B and C in §2 — which day the
-week starts, and what the first check-in form asks.
+**Progress:** Phases 0–3 are done and on `main`, and so is **Phase 4a** — the
+five check-in tables and the form/question CRUD behind them. **Phase 4b**
+(assignment) is next and needs nothing settled first.
+
+**Decision B** (which day the week starts) is already parameterised:
+`WEEK_START_DAY` lives in `packages/shared/src/week.ts` and is Monday until
+the trainer says otherwise. It must be settled before **4c**, which writes
+`periodStart` rows against it — changing it after that means rewriting stored
+data, not editing a constant. **Decision C** (what the first form asks) is
+only needed to seed a default form in Phase 5; the trainer can build their own
+form through the API today.
 
 ---
 
