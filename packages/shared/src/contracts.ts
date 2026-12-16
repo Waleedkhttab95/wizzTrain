@@ -459,3 +459,57 @@ export interface CheckInAssignmentView {
   /** True once the form itself has been retired. */
   isFormArchived: boolean;
 }
+
+/**
+ * Where a check-in stands this week, relative to the day it is expected.
+ * There is no `DONE`: `submittedAt` says whether it has been answered, and
+ * keeping the two apart means a late submission still reads as late.
+ */
+export type CheckInStatus = 'UPCOMING' | 'DUE' | 'OVERDUE';
+
+/** A question as the client sees it — no editing metadata. */
+export interface ClientQuestionView {
+  id: string;
+  prompt: string;
+  type: QuestionType;
+  isRequired: boolean;
+  options: string[];
+  scaleMin: number | null;
+  scaleMax: number | null;
+}
+
+/** One check-in the client owes this week. */
+export interface PendingCheckInView {
+  formId: string;
+  title: string;
+  description: string | null;
+  /** First day of the week this is filed under, `YYYY-MM-DD`. */
+  periodStart: string;
+  /** The calendar date the answers are expected, `YYYY-MM-DD`. */
+  dueDate: string;
+  status: CheckInStatus;
+  /** Null until they answer it this week. */
+  submittedAt: string | null;
+  questionCount: number;
+}
+
+/** A check-in opened for answering. */
+export interface ClientCheckInView extends PendingCheckInView {
+  questions: ClientQuestionView[];
+  /** What they already sent this week, so re-opening it is an edit. */
+  answers: CheckInAnswerInput[];
+}
+
+/**
+ * One answer on the way in. Exactly one field is filled, chosen by the
+ * question's type: `TEXT` sends `text`, `NUMBER` and `SCALE` send `number`,
+ * the two choice types send `choices`.
+ */
+export interface CheckInAnswerInput {
+  questionId: string;
+  text?: string;
+  number?: number;
+  choices?: string[];
+}
+
+export const CHECKIN_TEXT_MAX = 1000;

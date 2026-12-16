@@ -46,3 +46,57 @@ export const assignmentSelect = {
 export type AssignmentRow = Prisma.CheckInAssignmentGetPayload<{
   select: typeof assignmentSelect;
 }>;
+
+/** A question as the client answers it — no editing metadata. */
+export const clientQuestionSelect = {
+  id: true,
+  prompt: true,
+  type: true,
+  isRequired: true,
+  options: true,
+  scaleMin: true,
+  scaleMax: true,
+} satisfies Prisma.CheckInQuestionSelect;
+
+/**
+ * An active assignment with everything needed to present it: the form, and
+ * its live questions in display order. Archived questions are filtered out
+ * here rather than downstream, so nothing can accidentally ask one.
+ */
+export const pendingSelect = {
+  formId: true,
+  dueDayOfWeek: true,
+  form: {
+    select: {
+      title: true,
+      description: true,
+      questions: {
+        where: { isArchived: false },
+        orderBy: { orderIndex: 'asc' },
+        select: clientQuestionSelect,
+      },
+    },
+  },
+} satisfies Prisma.CheckInAssignmentSelect;
+
+export const submissionSelect = {
+  id: true,
+  formId: true,
+  submittedAt: true,
+  answers: {
+    select: {
+      questionId: true,
+      textValue: true,
+      numberValue: true,
+      choiceValues: true,
+    },
+  },
+} satisfies Prisma.CheckInSubmissionSelect;
+
+export type ClientQuestionRow = Prisma.CheckInQuestionGetPayload<{
+  select: typeof clientQuestionSelect;
+}>;
+export type PendingRow = Prisma.CheckInAssignmentGetPayload<{ select: typeof pendingSelect }>;
+export type SubmissionRow = Prisma.CheckInSubmissionGetPayload<{
+  select: typeof submissionSelect;
+}>;

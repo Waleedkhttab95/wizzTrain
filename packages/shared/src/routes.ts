@@ -47,6 +47,11 @@ export const ApiRoutes = {
     get: '/trainer/settings',
     update: '/trainer/settings',
   },
+  checkIns: {
+    pending: '/checkins/pending',
+    byForm: (formId: string) => `/checkins/${formId}`,
+    submit: (formId: string) => `/checkins/${formId}/submit`,
+  },
   checkInAssignments: {
     forClient: (clientId: string) => `/clients/${clientId}/checkin-assignments`,
     one: (clientId: string, formId: string) =>

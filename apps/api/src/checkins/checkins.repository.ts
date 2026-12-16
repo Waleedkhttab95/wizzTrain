@@ -4,10 +4,14 @@ import { PrismaService } from '../prisma/prisma.service';
 import {
   assignmentSelect,
   formSelect,
+  pendingSelect,
   questionSelect,
+  submissionSelect,
   type AssignmentRow,
   type FormRow,
+  type PendingRow,
   type QuestionRow,
+  type SubmissionRow,
 } from './checkins.select';
 
 @Injectable()
@@ -122,6 +126,79 @@ export class CheckInsRepository {
 
   countSubmissionsFor(clientId: string, formId: string): Promise<number> {
     return this.prisma.checkInSubmission.count({ where: { clientId, formId } });
+  }
+
+  /* ------------------------------------------------------- the client side */
+
+  /** Every live check-in this client owes, newest-assigned day first. */
+  activeAssignments(clientId: string): Promise<PendingRow[]> {
+    return this.prisma.checkInAssignment.findMany({
+      where: { clientId, isActive: true, form: { isArchived: false } },
+      orderBy: { dueDayOfWeek: 'asc' },
+      select: pendingSelect,
+    });
+  }
+
+  activeAssignment(clientId: string, formId: string): Promise<PendingRow | null> {
+    return this.prisma.checkInAssignment.findFirst({
+      where: { clientId, formId, isActive: true, form: { isArchived: false } },
+      select: pendingSelect,
+    });
+  }
+
+  submissionsIn(clientId: string, periodStart: Date): Promise<SubmissionRow[]> {
+    return this.prisma.checkInSubmission.findMany({
+      where: { clientId, periodStart },
+      select: submissionSelect,
+    });
+  }
+
+  submission(clientId: string, formId: string, periodStart: Date): Promise<SubmissionRow | null> {
+    return this.prisma.checkInSubmission.findUnique({
+      where: { clientId_formId_periodStart: { clientId, formId, periodStart } },
+      select: submissionSelect,
+    });
+  }
+
+  /**
+   * Files a week's answers, replacing anything already filed for it.
+   *
+   * One transaction, and the old answers go before the new ones arrive: a
+   * second submission is a correction of the first, not an addition to it,
+   * and a half-replaced set would read as a client who contradicted
+   * themselves.
+   */
+  async replaceSubmission(
+    clientId: string,
+    formId: string,
+    periodStart: Date,
+    answers: {
+      questionId: string;
+      textValue: string | null;
+      numberValue: number | null;
+      choiceValues: string[];
+    }[],
+  ): Promise<SubmissionRow> {
+    return this.prisma.$transaction(async (tx) => {
+      const submission = await tx.checkInSubmission.upsert({
+        where: { clientId_formId_periodStart: { clientId, formId, periodStart } },
+        create: { clientId, formId, periodStart },
+        update: { submittedAt: new Date() },
+        select: { id: true },
+      });
+
+      await tx.checkInAnswer.deleteMany({ where: { submissionId: submission.id } });
+      if (answers.length > 0) {
+        await tx.checkInAnswer.createMany({
+          data: answers.map((answer) => ({ ...answer, submissionId: submission.id })),
+        });
+      }
+
+      return tx.checkInSubmission.findUniqueOrThrow({
+        where: { id: submission.id },
+        select: submissionSelect,
+      });
+    });
   }
 
   /** Touches the form so `updatedAt` tracks edits to its questions too. */

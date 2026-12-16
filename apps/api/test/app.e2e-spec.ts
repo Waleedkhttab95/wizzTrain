@@ -1422,6 +1422,176 @@ describe('Personal Training Platform (e2e)', () => {
     );
   });
 
+  describe('F9 (v0.5) — the client answering a check-in', () => {
+    let formId: string;
+    let scaleId: string;
+    let choiceId: string;
+    let textId: string;
+
+    beforeAll(async () => {
+      const { body: form } = await http
+        .post(`${API}/checkin-forms`)
+        .set(asTrainer())
+        .send({ title: 'مراجعة المتدرب' })
+        .expect(201);
+      formId = form.id;
+
+      const scale = await http
+        .post(`${API}/checkin-forms/${formId}/questions`)
+        .set(asTrainer())
+        .send({ prompt: 'نومك؟', type: 'SCALE', scaleMin: 1, scaleMax: 5 })
+        .expect(201);
+      scaleId = scale.body.id;
+
+      const choice = await http
+        .post(`${API}/checkin-forms/${formId}/questions`)
+        .set(asTrainer())
+        .send({ prompt: 'التزامك؟', type: 'SINGLE_CHOICE', options: ['تمام', 'متوسط', 'ضعيف'] })
+        .expect(201);
+      choiceId = choice.body.id;
+
+      const text = await http
+        .post(`${API}/checkin-forms/${formId}/questions`)
+        .set(asTrainer())
+        .send({ prompt: 'أي ملاحظة؟', type: 'TEXT', isRequired: false })
+        .expect(201);
+      textId = text.body.id;
+
+      await http
+        .put(`${API}/clients/${clientId}/checkin-assignments`)
+        .set(asTrainer())
+        .send({ formId, dueDayOfWeek: 7 })
+        .expect(200);
+    });
+
+    it('tells the client what they owe this week', async () => {
+      const { body } = await http.get(`${API}/checkins/pending`).set(asClient()).expect(200);
+
+      const mine = body.find((entry: { formId: string }) => entry.formId === formId);
+      expect(mine).toMatchObject({ title: 'مراجعة المتدرب', submittedAt: null, questionCount: 3 });
+      expect(['UPCOMING', 'DUE', 'OVERDUE']).toContain(mine.status);
+      expect(mine.periodStart).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    });
+
+    it('opens the form with its live questions and no editing metadata', async () => {
+      const { body } = await http.get(`${API}/checkins/${formId}`).set(asClient()).expect(200);
+
+      expect(body.questions).toHaveLength(3);
+      expect(body.questions[0]).toEqual({
+        id: scaleId,
+        prompt: 'نومك؟',
+        type: 'SCALE',
+        isRequired: true,
+        options: [],
+        scaleMin: 1,
+        scaleMax: 5,
+      });
+      expect(body.answers).toEqual([]);
+    });
+
+    it('refuses an answer that does not fit its question', async () => {
+      // 7 on a 1–5 scale.
+      await http
+        .post(`${API}/checkins/${formId}/submit`)
+        .set(asClient())
+        .send({ answers: [{ questionId: scaleId, number: 7 }] })
+        .expect(400);
+
+      // A choice the trainer never offered.
+      await http
+        .post(`${API}/checkins/${formId}/submit`)
+        .set(asClient())
+        .send({
+          answers: [
+            { questionId: scaleId, number: 3 },
+            { questionId: choiceId, choices: ['ممتاز'] },
+          ],
+        })
+        .expect(400);
+    });
+
+    it('refuses a submission that leaves a required question blank', async () => {
+      await http
+        .post(`${API}/checkins/${formId}/submit`)
+        .set(asClient())
+        .send({ answers: [{ questionId: scaleId, number: 3 }] })
+        .expect(400);
+    });
+
+    it('files the answers, and says when', async () => {
+      const { body } = await http
+        .post(`${API}/checkins/${formId}/submit`)
+        .set(asClient())
+        .send({
+          answers: [
+            { questionId: scaleId, number: 4 },
+            { questionId: choiceId, choices: ['تمام'] },
+          ],
+        })
+        .expect(201);
+
+      expect(body.submittedAt).not.toBeNull();
+      // The optional question was left out and simply has no answer.
+      expect(body.answers).toHaveLength(2);
+    });
+
+    it('carries the answers back when the form is reopened', async () => {
+      const { body } = await http.get(`${API}/checkins/${formId}`).set(asClient()).expect(200);
+
+      expect(body.submittedAt).not.toBeNull();
+      expect(body.answers).toEqual(
+        expect.arrayContaining([
+          { questionId: scaleId, number: 4 },
+          { questionId: choiceId, choices: ['تمام'] },
+        ]),
+      );
+    });
+
+    it('replaces the week rather than filing a second one', async () => {
+      await http
+        .post(`${API}/checkins/${formId}/submit`)
+        .set(asClient())
+        .send({
+          answers: [
+            { questionId: scaleId, number: 2 },
+            { questionId: choiceId, choices: ['ضعيف'] },
+            { questionId: textId, text: 'أسبوع صعب' },
+          ],
+        })
+        .expect(201);
+
+      const { body } = await http.get(`${API}/checkins/${formId}`).set(asClient()).expect(200);
+      expect(body.answers).toHaveLength(3);
+      expect(body.answers).toEqual(expect.arrayContaining([{ questionId: scaleId, number: 2 }]));
+
+      const rows = await prisma.checkInSubmission.count({ where: { clientId, formId } });
+      expect(rows).toBe(1);
+    });
+
+    it('shows as answered on the pending list', async () => {
+      const { body } = await http.get(`${API}/checkins/pending`).set(asClient()).expect(200);
+      const mine = body.find((entry: { formId: string }) => entry.formId === formId);
+      expect(mine.submittedAt).not.toBeNull();
+    });
+
+    it('is closed to the trainer, who has their own routes', async () => {
+      await http.get(`${API}/checkins/pending`).set(asTrainer()).expect(403);
+    });
+
+    it('hides a form once the assignment is stopped', async () => {
+      await http
+        .delete(`${API}/clients/${clientId}/checkin-assignments/${formId}`)
+        .set(asTrainer())
+        .expect(200);
+
+      const { body } = await http.get(`${API}/checkins/pending`).set(asClient()).expect(200);
+      expect(body.map((entry: { formId: string }) => entry.formId)).not.toContain(formId);
+
+      // And it can no longer be answered.
+      await http.get(`${API}/checkins/${formId}`).set(asClient()).expect(404);
+    });
+  });
+
   describe('role and ownership enforcement', () => {
     let otherClientToken: string;
 
