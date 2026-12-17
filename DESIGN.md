@@ -429,3 +429,32 @@ finished (lime, ✓), started but never ended (pale lime), and untrained (grey).
 Each carries its state in its accessible name as well as its colour, and the
 headline counts a day as trained if it was either logged or finished — a ✓ chip
 above a headline calling the day missed would just look broken.
+
+### A grid of sets
+
+The client's exercise card is a row per planned set: set number, weight, reps.
+Decisions worth keeping:
+
+- **Every set stands alone.** Typing in one row never changes another. An
+  earlier draft carried the weight down into the blank rows below it to save
+  typing; it was cut on purpose. A set is a record of what happened, and
+  prefilling rows the client has not reached puts numbers in the database that
+  nobody entered — the saving is a few keystrokes, the cost is not being able
+  to trust the figures.
+- **Blank means "did not do it".** An empty row is dropped rather than stored
+  as two nulls, so skipping set 3 and doing set 3 badly are different facts.
+  The rows are not renumbered to close the gap.
+- **The grid grows but never shrinks.** If four sets are recorded against a
+  plan that asks for three, the fourth stays on screen — saving replaces the
+  day, so a row that is not shown is a row that would be deleted.
+- **Errors name the set.** `الجولة 2: اكتب الوزن كرقم` with `aria-invalid` on
+  that one field, rather than a count of problems.
+- **Fractions are refused, not rounded.** The shared number parser rounds to
+  the requested precision, which would have turned `9.5` reps into `10` under
+  a success message. Reps are parsed at two decimals purely so a fraction
+  survives long enough to be rejected.
+
+On the trainer's side a session shows one line per exercise with a chip per
+set — `100 كجم × 10` · `100 كجم × 9` · `100 كجم × 9`. Progress between dates is
+measured on the **heaviest** set, not the first, so the bench does not appear
+to jump because a warm-up went unlogged.

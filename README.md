@@ -445,6 +445,19 @@ last seven days they logged: five in seven is *committed*, less is *partial*.
 A client who has not accepted their invite, or is in their first three days, is
 *new*: no verdict, and left out of the roster's average. See `adherence.ts`.
 
+**A log row is one set.** Until v0.5 an exercise was one row and every set
+lived in a free-form string — `10/9/9`. That could not answer the questions a
+training app exists to answer (did the third set drop off? did the weight move
+this week?), and in practice the field also collected `10-9-9`, `8` and
+`20 دقيقة` as if they were the same kind of thing. Each set is now its own row
+with a `setNumber` and a numeric `actualReps`; the client gets one line per
+planned set. **Planned** reps stay free text on the exercise — `8-10`,
+`AMRAP`, `20 دقيقة` — because that is the trainer's instruction, not a count.
+`PUT /exercises/:id/sets` replaces the whole day in one request, so correcting
+set 2 and clearing set 3 is a single save; a set with neither weight nor reps
+is dropped rather than stored, and gaps are kept rather than renumbered,
+because "skipped the second" is a fact worth keeping.
+
 **Ending a workout is something the client says, not something the app works
 out.** Logging an exercise says they started; ending the session says they
 stopped. The two are stored separately — exercise logs, and `workoutDayId` +

@@ -8,7 +8,7 @@ import { useToast } from '@/components/ui/Toast';
 import { ApiError, api } from '@/lib/api';
 import { todayIso } from '@/lib/format';
 import { localDateOf } from '@/lib/workoutDay';
-import { parseWeight } from '@/lib/workoutEntry';
+import { parseRows, rowsFor, type ParsedSets, type SetRow } from '@/lib/workoutSets';
 
 const INPUT =
   'h-[52px] min-w-0 rounded-full border border-border bg-input-bg px-4 text-[19px] font-bold ' +
@@ -36,15 +36,28 @@ export function WorkoutExercise({
 }) {
   const { notify } = useToast();
   const today = todayIso();
-  const todayLogs = exercise.logs.filter((log) => localDateOf(log.completedAt) === today);
+  const isToday = (log: ExerciseLogView) => localDateOf(log.completedAt) === today;
+  const todayLogs = exercise.logs.filter(isToday);
   const done = todayLogs.length > 0;
 
-  const [weight, setWeight] = useState(() => String(todayLogs[0]?.actualWeightKg ?? ''));
-  const [actual, setActual] = useState(() => todayLogs[0]?.actualReps ?? '');
-  const [weightProblem, setWeightProblem] = useState<string | null>(null);
+  const [rows, setRows] = useState<SetRow[]>(() => rowsFor(exercise.sets, todayLogs));
+  const [problem, setProblem] = useState<ParsedSets & { ok: false } | null>(null);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const locked = done && !editing;
+
+  /**
+   * Every cell stands alone. Nothing a client types in one set changes
+   * another: the grid records what happened, and guessing that the next set
+   * used the same weight would be the app putting a number in a row the
+   * client never touched.
+   */
+  function edit(index: number, field: 'weight' | 'reps', value: string) {
+    setProblem(null);
+    setRows((current) =>
+      current.map((row, i) => (i === index ? { ...row, [field]: value } : row)),
+    );
+  }
 
   async function run(work: () => Promise<void>) {
     setSaving(true);
@@ -62,57 +75,43 @@ export function WorkoutExercise({
   }
 
   function save() {
-    const entry = parseWeight(weight);
-    setWeightProblem(entry.ok ? null : entry.problem);
-    if (!entry.ok) return;
-
-    const reps = actual.trim();
-    const [current] = todayLogs;
+    const parsed = parseRows(rows);
+    if (!parsed.ok) {
+      setProblem(parsed);
+      return;
+    }
+    setProblem(null);
 
     void run(async () => {
-      if (current) {
-        const updated = await api.patch<ExerciseLogView>(ApiRoutes.exercises.log(current.id), {
-          actualWeightKg: entry.kg,
-          actualReps: reps || null,
-        });
-        onLogged({
-          ...exercise,
-          logs: exercise.logs.map((log) => (log.id === updated.id ? updated : log)),
-        });
-        notify('تم حفظ التعديل');
-      } else {
-        const created = await api.post<ExerciseLogView>(ApiRoutes.exercises.logs(exercise.id), {
-          actualWeightKg: entry.kg ?? undefined,
-          actualReps: reps || undefined,
-        });
-        onLogged({ ...exercise, logs: [created, ...exercise.logs] });
-        notify('تم تسجيل التمرين');
-      }
-      setWeight(String(entry.kg ?? ''));
+      const logs = await api.put<ExerciseLogView[]>(ApiRoutes.exercises.sets(exercise.id), {
+        sets: parsed.sets,
+      });
+
+      // Today's sets are replaced wholesale; earlier days are untouched.
+      onLogged({
+        ...exercise,
+        logs: [...logs, ...exercise.logs.filter((log) => !isToday(log))],
+      });
+      setRows(rowsFor(exercise.sets, logs));
+      notify(logs.length === 0 ? 'تم مسح تسجيل اليوم' : 'تم حفظ الجولات');
     });
   }
 
   /** Back to what is recorded, as if "تعديل" was never pressed. */
   function cancel() {
-    setWeight(String(todayLogs[0]?.actualWeightKg ?? ''));
-    setActual(todayLogs[0]?.actualReps ?? '');
-    setWeightProblem(null);
+    setRows(rowsFor(exercise.sets, todayLogs));
+    setProblem(null);
     setEditing(false);
   }
 
   function remove() {
     if (!window.confirm(`حذف تسجيل «${exercise.name}» لليوم؟`)) return;
     void run(async () => {
-      for (const log of todayLogs) {
-        await api.del(ApiRoutes.exercises.log(log.id));
-      }
-      onLogged({
-        ...exercise,
-        logs: exercise.logs.filter((log) => !todayLogs.some((t) => t.id === log.id)),
-      });
-      setWeight('');
-      setActual('');
-      setWeightProblem(null);
+      // An empty list is how the day is cleared — one request, not one per set.
+      await api.put<ExerciseLogView[]>(ApiRoutes.exercises.sets(exercise.id), { sets: [] });
+      onLogged({ ...exercise, logs: exercise.logs.filter((log) => !isToday(log)) });
+      setRows(rowsFor(exercise.sets, []));
+      setProblem(null);
       notify('تم حذف التسجيل');
     });
   }
@@ -189,38 +188,56 @@ export function WorkoutExercise({
         </p>
       )}
 
-      <div className="flex flex-wrap gap-2.5">
-        <label className="flex min-w-0 flex-col gap-1.5 text-[12.5px] font-semibold text-text-muted [flex:1_1_130px]">
-          الوزن المستخدم (كجم)
-          <input
-            inputMode="decimal"
-            value={weight}
-            onChange={(e) => {
-              setWeight(e.target.value);
-              setWeightProblem(null);
-            }}
-            aria-invalid={weightProblem !== null}
-            placeholder="60"
-            disabled={locked}
-            className={cn(INPUT, 'tnum disabled:opacity-60', weightProblem && 'border-bad')}
-          />
-          {weightProblem && (
-            <span role="alert" className="text-bad">
-              {weightProblem}
-            </span>
-          )}
-        </label>
-        <label className="flex min-w-0 flex-col gap-1.5 text-[12.5px] font-semibold text-text-muted [flex:1_1_130px]">
-          التكرارات الفعلية
-          <input
-            dir="ltr"
-            value={actual}
-            onChange={(e) => setActual(e.target.value)}
-            placeholder="10/9/9"
-            disabled={locked}
-            className={cn(INPUT, 'disabled:opacity-60')}
-          />
-        </label>
+      {/* One row per planned set. The whole grid saves at once, so a client
+          correcting set 2 and clearing set 3 does it in a single press. */}
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center gap-2 px-1 text-[12.5px] font-semibold text-text-muted">
+          <span className="w-7 flex-none">الجولة</span>
+          <span className="flex-1">الوزن (كجم)</span>
+          <span className="flex-1">التكرارات</span>
+        </div>
+
+        {rows.map((row, index) => {
+          const bad = problem?.setNumber === row.setNumber ? problem : null;
+          return (
+            <div key={row.setNumber} className="flex items-center gap-2">
+              <span
+                className="grid size-7 flex-none place-items-center rounded-full bg-surface-alt text-[12.5px] font-bold text-text-muted"
+                aria-hidden="true"
+              >
+                <Num>{row.setNumber}</Num>
+              </span>
+
+              <input
+                inputMode="decimal"
+                value={row.weight}
+                onChange={(event) => edit(index, 'weight', event.target.value)}
+                aria-label={`الوزن بالكيلوجرام للجولة ${row.setNumber}`}
+                aria-invalid={bad?.field === 'weight'}
+                placeholder="60"
+                disabled={locked}
+                className={cn(INPUT, 'tnum flex-1 disabled:opacity-60', bad?.field === 'weight' && 'border-bad')}
+              />
+
+              <input
+                inputMode="numeric"
+                value={row.reps}
+                onChange={(event) => edit(index, 'reps', event.target.value)}
+                aria-label={`التكرارات للجولة ${row.setNumber}`}
+                aria-invalid={bad?.field === 'reps'}
+                placeholder="10"
+                disabled={locked}
+                className={cn(INPUT, 'tnum flex-1 disabled:opacity-60', bad?.field === 'reps' && 'border-bad')}
+              />
+            </div>
+          );
+        })}
+
+        {problem && (
+          <p role="alert" className="px-1 text-[12.5px] font-semibold text-bad">
+            الجولة <Num>{problem.setNumber}</Num>: {problem.problem}
+          </p>
+        )}
       </div>
 
       {locked ? (

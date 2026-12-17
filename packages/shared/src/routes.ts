@@ -75,6 +75,8 @@ export const ApiRoutes = {
     byId: (id: string) => `/exercises/${id}`,
     logs: (id: string) => `/exercises/${id}/logs`,
     log: (logId: string) => `/exercises/logs/${logId}`,
+    /** Replace today's sets for one exercise, in one request. */
+    sets: (id: string) => `/exercises/${id}/sets`,
   },
   nutrition: {
     active: '/nutrition-plan/active',

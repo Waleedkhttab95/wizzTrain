@@ -419,21 +419,159 @@ describe('Personal Training Platform (e2e)', () => {
       expect(body.meals).toHaveLength(2);
     });
 
-    it('records an exercise log the trainer can see immediately', async () => {
-      await http
-        .post(`${API}/exercises/${exerciseIds[0]}/logs`)
+    /**
+     * A log row is one SET. The free-form "10/9/9" this used to send could not
+     * answer whether the third set dropped off, which is most of what a
+     * trainer reads a log for.
+     */
+    it('records three sets the trainer can see as three sets', async () => {
+      const saved = await http
+        .put(`${API}/exercises/${exerciseIds[0]}/sets`)
         .set(asClient())
-        .send({ actualWeightKg: 40, actualReps: '10/9/9' })
-        .expect(201);
+        .send({
+          sets: [
+            { setNumber: 1, weightKg: 40, reps: 10 },
+            { setNumber: 2, weightKg: 40, reps: 9 },
+            { setNumber: 3, weightKg: 40, reps: 9 },
+          ],
+        })
+        .expect(200);
+
+      expect(saved.body).toHaveLength(3);
 
       const { body } = await http.get(`${API}/programs/${programId}`).set(asTrainer()).expect(200);
-
       const logs = body.days.flatMap((d: { exercises: { logs: unknown[] }[] }) =>
         d.exercises.flatMap((e) => e.logs),
       );
-      expect(logs).toHaveLength(1);
-      expect(logs[0]).toMatchObject({ actualWeightKg: 40, actualReps: '10/9/9' });
+
+      expect(logs).toHaveLength(3);
+      // In planned order, and the tail-off is visible rather than buried.
+      expect(
+        logs.map((log: { setNumber: number; actualReps: number }) => [
+          log.setNumber,
+          log.actualReps,
+        ]),
+      ).toEqual([
+        [1, 10],
+        [2, 9],
+        [3, 9],
+      ]);
       exerciseLogId = logs[0].id;
+    });
+
+    it('replaces the day rather than piling a second session on top', async () => {
+      await http
+        .put(`${API}/exercises/${exerciseIds[0]}/sets`)
+        .set(asClient())
+        .send({ sets: [{ setNumber: 1, weightKg: 45, reps: 8 }] })
+        .expect(200);
+
+      const { body } = await http.get(`${API}/programs/${programId}`).set(asTrainer()).expect(200);
+      const logs = body.days.flatMap((d: { exercises: { logs: { setNumber: number }[] }[] }) =>
+        d.exercises.flatMap((e) => e.logs),
+      );
+
+      expect(logs).toHaveLength(1);
+      expect(logs[0]).toMatchObject({ setNumber: 1, actualWeightKg: 45, actualReps: 8 });
+    });
+
+    it('drops an empty set rather than storing two nulls', async () => {
+      const { body } = await http
+        .put(`${API}/exercises/${exerciseIds[0]}/sets`)
+        .set(asClient())
+        .send({
+          sets: [
+            { setNumber: 1, weightKg: 40, reps: 10 },
+            // The client did not do this one.
+            { setNumber: 2, weightKg: null, reps: null },
+            { setNumber: 3, weightKg: 40, reps: 8 },
+          ],
+        })
+        .expect(200);
+
+      // Set 3 keeps its number: the sets a client did are not renumbered to
+      // close the gap, because "skipped the second" is the fact being kept.
+      expect(body.map((log: { setNumber: number }) => log.setNumber)).toEqual([1, 3]);
+    });
+
+    it('records reps without a weight, for bodyweight work', async () => {
+      const { body } = await http
+        .put(`${API}/exercises/${exerciseIds[1]}/sets`)
+        .set(asClient())
+        .send({ sets: [{ setNumber: 1, weightKg: null, reps: 15 }] })
+        .expect(200);
+
+      expect(body[0]).toMatchObject({ actualWeightKg: null, actualReps: 15 });
+    });
+
+    it('clears the day when sent nothing', async () => {
+      await http
+        .put(`${API}/exercises/${exerciseIds[1]}/sets`)
+        .set(asClient())
+        .send({ sets: [] })
+        .expect(200);
+
+      const { body } = await http.get(`${API}/programs/active`).set(asClient()).expect(200);
+      const cleared = body.days
+        .flatMap((d: { exercises: { id: string; logs: unknown[] }[] }) => d.exercises)
+        .find((e: { id: string }) => e.id === exerciseIds[1]);
+
+      expect(cleared.logs).toHaveLength(0);
+    });
+
+    it('refuses a fractional rep', async () => {
+      await http
+        .put(`${API}/exercises/${exerciseIds[0]}/sets`)
+        .set(asClient())
+        .send({ sets: [{ setNumber: 1, weightKg: 40, reps: 9.5 }] })
+        .expect(400);
+    });
+
+    it('refuses the same set number twice', async () => {
+      await http
+        .put(`${API}/exercises/${exerciseIds[0]}/sets`)
+        .set(asClient())
+        .send({
+          sets: [
+            { setNumber: 1, weightKg: 40, reps: 10 },
+            { setNumber: 1, weightKg: 40, reps: 9 },
+          ],
+        })
+        .expect(400);
+    });
+
+    it('refuses more sets than anyone does', async () => {
+      await http
+        .put(`${API}/exercises/${exerciseIds[0]}/sets`)
+        .set(asClient())
+        .send({
+          sets: Array.from({ length: 21 }, (_, i) => ({ setNumber: i + 1, weightKg: 40, reps: 8 })),
+        })
+        .expect(400);
+    });
+
+    it("refuses to touch another client's exercise", async () => {
+      await http
+        .put(`${API}/exercises/${exerciseIds[0]}/sets`)
+        .set(asTrainer())
+        .send({ sets: [{ setNumber: 1, weightKg: 40, reps: 10 }] })
+        .expect(403);
+    });
+
+    it('restores the three sets the later cases expect', async () => {
+      const { body } = await http
+        .put(`${API}/exercises/${exerciseIds[0]}/sets`)
+        .set(asClient())
+        .send({
+          sets: [
+            { setNumber: 1, weightKg: 40, reps: 10 },
+            { setNumber: 2, weightKg: 40, reps: 9 },
+            { setNumber: 3, weightKg: 40, reps: 9 },
+          ],
+        })
+        .expect(200);
+
+      exerciseLogId = body[0].id;
     });
 
     /**
@@ -542,14 +680,14 @@ describe('Personal Training Platform (e2e)', () => {
         .set(asClient())
         .send({ actualWeightKg: 42.5 })
         .expect(200);
-      expect(body).toMatchObject({ id: exerciseLogId, actualWeightKg: 42.5, actualReps: '10/9/9' });
+      expect(body).toMatchObject({ id: exerciseLogId, actualWeightKg: 42.5, actualReps: 10 });
 
       const cleared = await http
         .patch(`${API}/exercises/logs/${exerciseLogId}`)
         .set(asClient())
         .send({ actualWeightKg: null })
         .expect(200);
-      expect(cleared.body).toMatchObject({ actualWeightKg: null, actualReps: '10/9/9' });
+      expect(cleared.body).toMatchObject({ actualWeightKg: null, actualReps: 10 });
     });
 
     it('refuses a nonsense weight and will not re-date an entry', async () => {

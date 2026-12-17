@@ -290,13 +290,18 @@ async function seedClient(
   const recent = demo.logDays.filter((d) => d <= 7).slice(0, 3);
   if (firstDay && recent.length > 0) {
     await prisma.exerciseLog.createMany({
+      // Three sets each, with the reps tailing off the way real ones do —
+      // the point of per-set logging is that this is now visible.
       data: firstDay.exercises.slice(0, 3).flatMap((exercise, i) =>
-        recent.slice(0, 2).map((daysAgo) => ({
-          exerciseItemId: exercise.id,
-          completedAt: isoDate(daysAgo),
-          actualWeightKg: 40 + i * 5,
-          actualReps: '10/9/9',
-        })),
+        recent.slice(0, 2).flatMap((daysAgo) =>
+          [10, 9, 9].map((reps, setIndex) => ({
+            exerciseItemId: exercise.id,
+            completedAt: isoDate(daysAgo),
+            setNumber: setIndex + 1,
+            actualWeightKg: 40 + i * 5,
+            actualReps: reps,
+          })),
+        ),
       ),
     });
   }

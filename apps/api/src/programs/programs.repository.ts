@@ -1,7 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { workoutProgramSelect, type WorkoutProgramRow } from './programs.select';
+import {
+  exerciseLogSelect,
+  workoutProgramSelect,
+  type ExerciseLogRow,
+  type WorkoutProgramRow,
+} from './programs.select';
 
 /** Just enough of the ownership chain to authorise a request. */
 export interface OwnerRef {
@@ -254,25 +259,68 @@ export class ProgramsRepository {
 
   createLog(
     exerciseItemId: string,
-    data: { actualWeightKg?: number | null; actualReps?: string | null; completedAt?: Date },
+    data: {
+      actualWeightKg?: number | null;
+      actualReps?: number | null;
+      setNumber?: number;
+      completedAt?: Date;
+    },
   ) {
     return this.prisma.exerciseLog.create({
       data: {
         exerciseItemId,
         actualWeightKg: data.actualWeightKg ?? null,
         actualReps: data.actualReps ?? null,
+        setNumber: data.setNumber ?? 1,
         ...(data.completedAt && { completedAt: data.completedAt }),
       },
-      select: { id: true, completedAt: true, actualWeightKg: true, actualReps: true },
+      select: exerciseLogSelect,
     });
   }
 
   /** An undefined field is left as it is; null clears it. */
-  updateLog(id: string, data: { actualWeightKg?: number | null; actualReps?: string | null }) {
+  updateLog(
+    id: string,
+    data: { actualWeightKg?: number | null; actualReps?: number | null; setNumber?: number },
+  ) {
     return this.prisma.exerciseLog.update({
       where: { id },
       data,
-      select: { id: true, completedAt: true, actualWeightKg: true, actualReps: true },
+      select: exerciseLogSelect,
+    });
+  }
+
+  /**
+   * Replaces one exercise's sets for one day.
+   *
+   * Delete-then-create in a transaction rather than diffing: the client's
+   * screen holds the whole day's sets, so what it sends IS the day. Diffing
+   * would mean matching rows by set number and inventing an answer for the
+   * ones that moved, which is work in aid of nothing.
+   */
+  async replaceSetsForDay(
+    exerciseItemId: string,
+    from: Date,
+    toExclusive: Date,
+    sets: { setNumber: number; actualWeightKg: number | null; actualReps: number | null }[],
+    completedAt: Date,
+  ): Promise<ExerciseLogRow[]> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.exerciseLog.deleteMany({
+        where: { exerciseItemId, completedAt: { gte: from, lt: toExclusive } },
+      });
+
+      if (sets.length > 0) {
+        await tx.exerciseLog.createMany({
+          data: sets.map((set) => ({ exerciseItemId, completedAt, ...set })),
+        });
+      }
+
+      return tx.exerciseLog.findMany({
+        where: { exerciseItemId, completedAt: { gte: from, lt: toExclusive } },
+        orderBy: { setNumber: 'asc' },
+        select: exerciseLogSelect,
+      });
     });
   }
 
