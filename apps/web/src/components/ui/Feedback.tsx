@@ -68,7 +68,7 @@ export function Badge({
   tone = 'neutral',
 }: {
   children: ReactNode;
-  tone?: 'neutral' | 'accent' | 'good' | 'warn' | 'info';
+  tone?: 'neutral' | 'accent' | 'good' | 'warn' | 'info' | 'bad';
 }) {
   const tones = {
     neutral: 'bg-surface-3 text-muted border-line',
@@ -76,6 +76,9 @@ export function Badge({
     good: 'bg-good-ghost text-good border-good/30',
     warn: 'bg-warn-ghost text-warn border-warn/30',
     info: 'bg-info-ghost text-info border-info/30',
+    // Added for the admin audit log, where suspending a coach is the one entry
+    // that should stop the eye. Same pairing the destructive Button uses.
+    bad: 'bg-bad-ghost text-bad border-bad/30',
   } as const;
 
   return (
