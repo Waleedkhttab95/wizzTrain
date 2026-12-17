@@ -16,7 +16,7 @@ import type {
 } from '@wizzapp/shared';
 import { ClientAccessService } from '../clients/client-access.service';
 import { ClockService } from '../common/clock/clock.service';
-import { toIsoDate } from '../common/utils/date.util';
+import { addDays, toIsoDate } from '../common/utils/date.util';
 import { DailyLogsRepository } from '../daily-logs/daily-logs.repository';
 import { ExerciseLibraryService } from '../exercise-library/exercise-library.service';
 import { CreateExerciseItemDto } from './dto/create-exercise-item.dto';
@@ -24,6 +24,7 @@ import { CreateExerciseLogDto } from './dto/create-exercise-log.dto';
 import { CreateProgramDto } from './dto/create-program.dto';
 import { CreateWorkoutDayDto } from './dto/create-workout-day.dto';
 import { FinishWorkoutDto } from './dto/finish-workout.dto';
+import { SaveSetsDto } from './dto/save-sets.dto';
 import { UpdateExerciseItemDto } from './dto/update-exercise-item.dto';
 import { UpdateExerciseLogDto } from './dto/update-exercise-log.dto';
 import { UpdateProgramDto } from './dto/update-program.dto';
@@ -495,9 +496,57 @@ export class ProgramsService {
     const row = await this.programs.createLog(exerciseId, {
       actualWeightKg: dto.actualWeightKg ?? null,
       actualReps: dto.actualReps ?? null,
+      setNumber: dto.setNumber,
       ...(dto.completedAt && { completedAt: new Date(dto.completedAt) }),
     });
     return { ...row, completedAt: row.completedAt.toISOString() };
+  }
+
+  /**
+   * `PUT /exercises/:id/sets` — the day's sets, saved together.
+   *
+   * The screen holds every set at once, so it sends every set at once and
+   * this replaces the day. That makes correcting set 2 and deleting set 3 the
+   * same operation as entering them, instead of three endpoints and a diff.
+   *
+   * A set with neither weight nor reps is dropped rather than stored: an
+   * empty row is how the client says they did not do that set, and storing a
+   * row of two nulls would make "skipped" and "did it, recorded nothing"
+   * indistinguishable.
+   */
+  async saveSets(
+    user: AuthenticatedUser,
+    exerciseId: string,
+    dto: SaveSetsDto,
+  ): Promise<ExerciseLogView[]> {
+    await this.assertExerciseAccess(user, exerciseId);
+
+    const seen = new Set<number>();
+    for (const set of dto.sets) {
+      if (seen.has(set.setNumber)) {
+        throw new BadRequestException(`الجولة رقم ${set.setNumber} مكررة`);
+      }
+      seen.add(set.setNumber);
+    }
+
+    const filled = dto.sets
+      .filter((set) => set.weightKg != null || set.reps != null)
+      .map((set) => ({
+        setNumber: set.setNumber,
+        actualWeightKg: set.weightKg ?? null,
+        actualReps: set.reps ?? null,
+      }));
+
+    const today = this.clock.today();
+    const rows = await this.programs.replaceSetsForDay(
+      exerciseId,
+      today,
+      addDays(today, 1),
+      filled,
+      this.clock.now(),
+    );
+
+    return rows.map((row) => ({ ...row, completedAt: row.completedAt.toISOString() }));
   }
 
   /** `PATCH /exercises/logs/:logId` — the client corrects what they recorded. */
@@ -510,6 +559,7 @@ export class ProgramsService {
     const row = await this.programs.updateLog(logId, {
       actualWeightKg: dto.actualWeightKg,
       actualReps: dto.actualReps,
+      setNumber: dto.setNumber,
     });
     return { ...row, completedAt: row.completedAt.toISOString() };
   }

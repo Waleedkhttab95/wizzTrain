@@ -43,13 +43,13 @@ export function ProfileWorkouts({ clientId }: { clientId: string }) {
           <ul>
             {session.entries.map((entry) => (
               <li
-                key={entry.log.id}
+                key={`${session.date}-${entry.exercise}`}
                 className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line-soft py-3 text-[14.5px]"
               >
                 <span className="min-w-[160px] flex-1">
                   <span className="block font-semibold">{entry.exercise}</span>
                   <span className="text-[12.5px] text-text-muted">
-                    المطلوب <Num>{`${entry.sets} × ${entry.reps}`}</Num>
+                    المطلوب <Num>{`${entry.plannedSets} × ${entry.reps}`}</Num>
                   </span>
                 </span>
                 <Result entry={entry} />
@@ -67,24 +67,39 @@ export function ProfileWorkouts({ clientId }: { clientId: string }) {
 }
 
 function Result({ entry }: { entry: ReturnType<typeof workoutHistory>[number]['entries'][number] }) {
-  const { actualWeightKg: weight, actualReps: reps } = entry.log;
+  const done = entry.sets.filter((set) => set.actualWeightKg !== null || set.actualReps !== null);
 
-  if (weight === null && !reps) {
+  if (done.length === 0) {
     return <span className="text-[13.5px] text-text-muted">تم، بدون أرقام</span>;
   }
 
   return (
-    <span className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-      {weight !== null && (
-        <span className="font-bold">
-          <Num>{decimal(weight)}</Num> كجم
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+      {/* Every set, in order. Three chips reading 10 · 9 · 9 say what one
+          averaged number cannot: where the session ran out. */}
+      {done.map((set) => (
+        <span
+          key={set.id}
+          className="rounded-[9px] bg-surface-alt px-2.5 py-1 text-[13px] font-semibold"
+          title={`الجولة ${set.setNumber}`}
+        >
+          {set.actualWeightKg !== null ? (
+            <>
+              <Num>{decimal(set.actualWeightKg)}</Num>
+              <span className="text-[11.5px] text-text-muted"> كجم</span>
+            </>
+          ) : (
+            <span className="text-[12.5px] text-text-muted">وزن الجسم</span>
+          )}
+          {set.actualReps !== null && (
+            <>
+              <span className="px-1 text-text-faint">×</span>
+              <Num>{set.actualReps}</Num>
+            </>
+          )}
         </span>
-      )}
-      {reps && (
-        <span className="text-text-2">
-          <Num>{reps}</Num> <span className="text-[12.5px] text-text-muted">تكرار</span>
-        </span>
-      )}
+      ))}
+
       {entry.deltaKg !== null && entry.deltaKg !== 0 && (
         // Neutral on purpose: a lighter bar is often the plan, not a setback.
         <span className="rounded-full bg-accent-tint px-2.5 py-1 text-[12.5px] font-semibold text-accent-tint-ink">

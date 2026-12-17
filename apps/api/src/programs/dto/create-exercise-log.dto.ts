@@ -1,5 +1,6 @@
-import { Transform, Type } from 'class-transformer';
-import { IsDateString, IsNumber, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { EXERCISE_MAX_SETS } from '@wizzapp/shared';
+import { Type } from 'class-transformer';
+import { IsDateString, IsInt, IsNumber, IsOptional, Max, Min } from 'class-validator';
 
 export class CreateExerciseLogDto {
   @IsOptional()
@@ -9,12 +10,21 @@ export class CreateExerciseLogDto {
   @Max(1000, { message: 'الوزن غير منطقي' })
   actualWeightKg?: number;
 
-  /** e.g. "10/9/9" — one entry per set (spec §F5). */
+  /** Reps performed in this one set (spec §F5). */
   @IsOptional()
-  @IsString()
-  @MaxLength(120, { message: 'التكرارات المسجلة طويلة جدًا' })
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
-  actualReps?: string;
+  @Type(() => Number)
+  @IsInt({ message: 'التكرارات يجب أن تكون رقمًا صحيحًا' })
+  @Min(0, { message: 'التكرارات لا يمكن أن تكون سالبة' })
+  @Max(1000, { message: 'التكرارات غير منطقية' })
+  actualReps?: number;
+
+  /** Which set this is. Defaults to the first. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(EXERCISE_MAX_SETS)
+  setNumber?: number;
 
   /** Defaults to now; lets a client backfill a session they forgot to log. */
   @IsOptional()

@@ -1,5 +1,22 @@
 import { Prisma } from '@prisma/client';
 
+/** One performed set, wherever a log is read. */
+export const exerciseLogSelect = {
+  id: true,
+  completedAt: true,
+  setNumber: true,
+  actualWeightKg: true,
+  actualReps: true,
+} as const;
+
+export type ExerciseLogRow = {
+  id: string;
+  completedAt: Date;
+  setNumber: number;
+  actualWeightKg: number | null;
+  actualReps: number | null;
+};
+
 /**
  * The full active-program tree: days → exercises → logs, ordered for display.
  * Defined once and reused by ProgramsRepository and the client profile query
@@ -32,16 +49,17 @@ export const workoutProgramSelect = {
           videoFile: true,
           orderIndex: true,
           logs: {
-            orderBy: { completedAt: 'desc' },
+            // Newest day first, and within a day the sets in the order they
+            // were planned — a client reading "9, 10, 9" bottom-up would be
+            // reading their own session backwards.
+            orderBy: [{ completedAt: 'desc' }, { setNumber: 'asc' }],
             // A single fetch bounded per exercise — avoids the N+1 that a
             // per-exercise "latest logs" query would create.
-            take: 10,
-            select: {
-              id: true,
-              completedAt: true,
-              actualWeightKg: true,
-              actualReps: true,
-            },
+            // Bounded per exercise to avoid an N+1; 30 is several days of
+            // sets rather than several days of exercises now that a row is
+            // one set.
+            take: 30,
+            select: exerciseLogSelect,
           },
         },
       },

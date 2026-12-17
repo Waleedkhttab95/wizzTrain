@@ -9,6 +9,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
@@ -31,6 +32,7 @@ import { CreateExerciseLogDto } from './dto/create-exercise-log.dto';
 import { CreateProgramDto } from './dto/create-program.dto';
 import { CreateWorkoutDayDto } from './dto/create-workout-day.dto';
 import { FinishWorkoutDto } from './dto/finish-workout.dto';
+import { SaveSetsDto } from './dto/save-sets.dto';
 import { UpdateExerciseItemDto } from './dto/update-exercise-item.dto';
 import { UpdateExerciseLogDto } from './dto/update-exercise-log.dto';
 import { SaveAsTemplateDto } from './dto/save-as-template.dto';
@@ -320,6 +322,22 @@ export class ExercisesController {
     @Body() dto: CreateExerciseLogDto,
   ): Promise<ExerciseLogView> {
     return this.programs.logExercise(user, id, dto);
+  }
+
+  /** Save the whole day's sets for one exercise (spec §F5). */
+  @ApiOperation({
+    summary: "Save today's sets for one exercise",
+    description:
+      'Replaces whatever was recorded for today with the sets sent. A set with no weight and no reps is dropped, so clearing a row is how a client says they skipped it; an empty array clears the day. Sending the whole day at once means correcting one set and deleting another are the same request.',
+  })
+  @Roles(Role.Client)
+  @Put(':id/sets')
+  saveSets(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SaveSetsDto,
+  ): Promise<ExerciseLogView[]> {
+    return this.programs.saveSets(user, id, dto);
   }
 
   /** Correct a logged entry in place, so fixing a typo never risks losing it. */

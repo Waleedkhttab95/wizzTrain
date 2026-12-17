@@ -92,11 +92,35 @@ export interface ClientSelfView {
   trainerName: string;
 }
 
+/** The most sets one exercise can carry, so a typo cannot create thousands. */
+export const EXERCISE_MAX_SETS = 20;
+
+/**
+ * One performed set.
+ *
+ * Until v0.5 a whole exercise was one row and every set lived in a string:
+ * "10/9/9". That could not answer whether the third set dropped off, or
+ * whether the weight moved week to week, because none of it was data.
+ */
 export interface ExerciseLogView {
   id: string;
   completedAt: string;
+  /** 1-based, in the order the trainer planned them. */
+  setNumber: number;
   actualWeightKg: number | null;
-  actualReps: string | null;
+  /**
+   * Reps performed in this set. Null when the client left it blank — the
+   * planned reps stay free text on the exercise ("8-10", "AMRAP",
+   * "20 دقيقة"), because that is the trainer's instruction, not a count.
+   */
+  actualReps: number | null;
+}
+
+/** One set as the client enters it. Both fields blank means "did not do it". */
+export interface ExerciseSetInput {
+  setNumber: number;
+  weightKg: number | null;
+  reps: number | null;
 }
 
 /**

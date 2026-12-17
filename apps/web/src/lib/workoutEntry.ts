@@ -18,3 +18,30 @@ export function parseWeight(raw: string): WeightEntry {
   if (kg > MAX_KG) return { ok: false, problem: 'الوزن لازم يكون 1,000 كجم أو أقل' };
   return { ok: true, kg };
 }
+
+const MAX_REPS = 1000;
+
+export type RepsEntry = { ok: true; count: number | null } | { ok: false; problem: string };
+
+/**
+ * The reps a client typed for one set.
+ *
+ * Whole numbers only: half a rep is not a thing, and accepting "9.5" would
+ * put a number in the database that no one can act on. Blank is fine — it is
+ * how a client says they did not do that set.
+ */
+export function parseReps(raw: string): RepsEntry {
+  if (raw.trim() === '') return { ok: true, count: null };
+
+  // Parsed at two decimals rather than zero so that a fraction survives to be
+  // refused here. Asking parseEntry for a whole number makes it *round*, and
+  // 9.5 would be stored as 10 — a figure the client never typed, under a
+  // success message.
+  const count = parseEntry({ decimals: 2 }, raw.trim());
+  if (count === null) return { ok: false, problem: 'اكتب التكرارات كرقم، مثل 10' };
+  if (!Number.isInteger(count)) {
+    return { ok: false, problem: 'التكرارات لازم تكون رقمًا صحيحًا، مثل 10' };
+  }
+  if (count > MAX_REPS) return { ok: false, problem: 'التكرارات لازم تكون 1,000 أو أقل' };
+  return { ok: true, count };
+}

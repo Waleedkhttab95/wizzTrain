@@ -268,15 +268,29 @@ model ExerciseLibraryItem {
   @@map("exercise_library_items")
 }
 
+/// One **set**, not one exercise.
+///
+/// Until v0.5 this was one row per exercise per day, with every set crammed
+/// into a free-form string: "10/9/9". That shape could not answer the
+/// questions a training app exists to answer — did the third set drop off,
+/// did the weight go up this week — because none of it was data, and it let
+/// through "10-9-9", "20 دقيقة" and "8" as the same kind of thing.
 model ExerciseLog {
   id             String       @id @default(uuid())
   exerciseItemId String
   exerciseItem   ExerciseItem @relation(fields: [exerciseItemId], references: [id], onDelete: Cascade)
   completedAt    DateTime     @default(now())
+  /// 1-based, in the order the trainer planned them. A client who did sets 1
+  /// and 3 but skipped 2 is a real thing to record, so these are not dense.
+  setNumber      Int          @default(1)
   actualWeightKg Float?
-  actualReps     String?
+  /// Reps actually performed in this one set. The *planned* reps stay free
+  /// text on ExerciseItem ("8-10", "AMRAP", "20 دقيقة") — that is the
+  /// trainer's instruction. This is the client's count.
+  actualReps     Int?
 
   @@index([exerciseItemId, completedAt])
+  @@index([exerciseItemId, setNumber])
   @@map("exercise_logs")
 }
 

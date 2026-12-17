@@ -51,6 +51,7 @@ export function toWorkoutProgramView(
         logs: exercise.logs.map((log) => ({
           id: log.id,
           completedAt: log.completedAt.toISOString(),
+          setNumber: log.setNumber,
           actualWeightKg: log.actualWeightKg,
           actualReps: log.actualReps,
         })),
