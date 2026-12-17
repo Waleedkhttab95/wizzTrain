@@ -45,11 +45,37 @@ datasource db {
 }
 
 model Trainer {
-  id           String   @id @default(uuid())
-  name         String
-  email        String   @unique
-  passwordHash String
+  id    String @id @default(uuid())
+  name  String
+  email String @unique
+  /// Null until the coach has set one.
+  ///
+  /// It was non-null while the only coach was the seeded pilot. An admin now
+  /// registers coaches without ever choosing their password — the same shape
+  /// as a trainee's outstanding invite — so a coach exists before a password
+  /// does. Login must not distinguish that state: the refusal is the one a
+  /// wrong password gets, or the account becomes an oracle.
+  passwordHash String?
   createdAt    DateTime @default(now())
+
+  /// SHA-256 of the raw token on the coach's one-time setup link. Mints the
+  /// first password after an admin registers them, and replaces a forgotten
+  /// one after an admin issues a reset; the raw value is returned to the admin
+  /// once and never stored, so a database leak hands over no live links.
+  ///
+  /// Unlike a trainee's invite this survives a password being set, because a
+  /// reset has to work for an account that already has one — what makes it
+  /// single-use is that accepting it clears both columns in the same write.
+  setupTokenHash String?   @unique
+  setupExpiresAt DateTime?
+
+  /// Set when an admin suspends the account. A deactivated coach cannot sign
+  /// in and every session they hold ends at once, because the JWT is checked
+  /// against this on every request — a token lives for days, so refusing only
+  /// at login would leave a suspended coach working for the rest of the week.
+  /// Their trainees, programmes and history are untouched. Clearing it
+  /// restores everything.
+  deactivatedAt DateTime?
 
   /// Which day this trainer's training week begins: 1 = Monday … 7 = Sunday
   /// (ISO numbering). Not a global constant, because the trainer is the one
@@ -68,7 +94,83 @@ model Trainer {
   libraryItems ExerciseLibraryItem[]
   checkInForms CheckInForm[]
 
+  @@index([deactivatedAt])
   @@map("trainers")
+}
+
+/// A platform operator (مشرف النظام) — the third account type.
+///
+/// Its own table rather than a flag on `Trainer`, which is the whole security
+/// argument: a coach who *could* be an admin is a coach who can be escalated,
+/// and every coach-scoped route would then be one forgotten boolean away from
+/// leaking the whole platform. An admin has no trainees, no programmes and no
+/// data of their own; it can only read across coaches and operate accounts.
+///
+/// There is no HTTP route that creates one. The first and every subsequent
+/// admin comes from `prisma/create-admin.ts`, which needs shell access to the
+/// server and a password typed at a prompt — see that file for the reasoning.
+model Admin {
+  id           String   @id @default(uuid())
+  name         String
+  email        String   @unique
+  /// Never null: an admin is created with a password at the prompt, so the
+  /// account never exists in a state a link could claim.
+  passwordHash String
+  createdAt    DateTime @default(now())
+
+  auditEntries AdminAuditLog[]
+
+  @@map("admins")
+}
+
+/// What an admin did. A closed set, because the console filters on it and an
+/// audit vocabulary that drifts is one nobody can query.
+enum AdminAction {
+  COACH_REGISTERED
+  COACH_DEACTIVATED
+  COACH_REACTIVATED
+  COACH_PASSWORD_RESET_ISSUED
+  TRAINEE_REASSIGNED
+}
+
+/// Every state-changing thing an admin has done, in order.
+///
+/// An admin panel without this is one nobody can trust: these are the only
+/// actions in the platform taken *about* an account by someone who does not
+/// own it, so "who suspended this coach, and when" has to be answerable
+/// afterwards. Reads are not logged — logging every page view would bury the
+/// five actions that matter.
+///
+/// The admin's name and email are **snapshots**, not a join, and `adminId` is
+/// `SetNull`: removing an admin account must not quietly erase what they did.
+/// `targetLabel` is a snapshot for the same reason — renaming a coach must not
+/// rewrite the history of a coach by that name.
+model AdminAuditLog {
+  id      String  @id @default(uuid())
+  adminId String?
+  admin   Admin?  @relation(fields: [adminId], references: [id], onDelete: SetNull)
+
+  adminName  String
+  adminEmail String
+
+  action AdminAction
+  /// `coach` or `trainer`'s row, or `trainee` for a client's. Free text rather
+  /// than a foreign key: the row has to outlive the account it describes.
+  targetType  String
+  targetId    String
+  targetLabel String
+
+  /// The few extra facts a line needs to read on its own — which coach a
+  /// trainee moved from and to. Shaped by `AdminAuditDetail` in the shared
+  /// contracts; `{}` when there is nothing to add.
+  detail Json @default("{}")
+
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([action, createdAt])
+  @@index([targetId, createdAt])
+  @@map("admin_audit_logs")
 }
 
 /// A reusable workout plan the trainer keeps on the shelf.
