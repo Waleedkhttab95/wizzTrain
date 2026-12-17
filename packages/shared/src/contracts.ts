@@ -815,9 +815,16 @@ export interface AdminOverview {
     publishedPrograms: number;
   };
   checkIns: {
-    /** Active assignments across the platform — what was expected this week. */
+    /** Active assignments across the platform — what is expected each week. */
     assigned: number;
-    /** Submissions filed for the current period. */
+    /**
+     * Submissions filed in the last 7 days.
+     *
+     * Counted by when they arrived rather than by which period they are filed
+     * under, because `periodStart` is resolved against each coach's own
+     * `weekStartDay` — two coaches on different week starts have different
+     * current periods, and a platform-wide figure cannot be filed under both.
+     */
     submittedThisWeek: number;
     /** `submittedThisWeek / assigned`, 0–1. Null when nothing is assigned. */
     rate: number | null;

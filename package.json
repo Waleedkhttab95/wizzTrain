@@ -14,6 +14,7 @@
     "prisma:migrate": "npm run prisma:migrate --workspace @wizzapp/api",
     "seed": "npm run seed --workspace @wizzapp/api",
     "trainer:password": "npm run trainer:password --workspace @wizzapp/api --",
+    "admin:create": "npm run admin:create --workspace @wizzapp/api --",
     "test": "npm run test --workspace @wizzapp/api && npm run test --workspace @wizzapp/web",
     "test:e2e": "npm run test:e2e --workspace @wizzapp/api",
     "lint": "npm run lint --workspace @wizzapp/api",
