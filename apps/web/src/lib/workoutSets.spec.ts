@@ -1,6 +1,6 @@
 import type { ExerciseLogView } from '@wizzapp/shared';
 import { describe, expect, it } from 'vitest';
-import { carryWeightDown, filledCount, parseRows, rowsFor, type SetRow } from './workoutSets';
+import { filledCount, parseRows, rowsFor, type SetRow } from './workoutSets';
 
 const log = (setNumber: number, kg: number | null, reps: number | null): ExerciseLogView => ({
   id: `s${setNumber}`,
@@ -92,28 +92,6 @@ describe('parseRows', () => {
 
   it('refuses the whole grid rather than saving the good rows', () => {
     expect(parseRows([row(1, '60', '10'), row(2, '60', 'كثير')]).ok).toBe(false);
-  });
-});
-
-describe('carryWeightDown', () => {
-  it('fills the blank rows below with the weight just typed', () => {
-    const next = carryWeightDown([row(1, '80'), row(2), row(3)], 0);
-    expect(next.map((r) => r.weight)).toEqual(['80', '80', '80']);
-  });
-
-  it('never overwrites a weight the client typed themselves', () => {
-    const next = carryWeightDown([row(1, '80'), row(2, '70'), row(3)], 0);
-    expect(next.map((r) => r.weight)).toEqual(['80', '70', '80']);
-  });
-
-  it('leaves the rows above alone', () => {
-    const next = carryWeightDown([row(1), row(2, '90'), row(3)], 1);
-    expect(next.map((r) => r.weight)).toEqual(['', '90', '90']);
-  });
-
-  it('does nothing when the source row is cleared', () => {
-    const rows = [row(1), row(2, '70')];
-    expect(carryWeightDown(rows, 0)).toBe(rows);
   });
 });
 

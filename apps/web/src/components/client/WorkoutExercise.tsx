@@ -8,13 +8,7 @@ import { useToast } from '@/components/ui/Toast';
 import { ApiError, api } from '@/lib/api';
 import { todayIso } from '@/lib/format';
 import { localDateOf } from '@/lib/workoutDay';
-import {
-  carryWeightDown,
-  parseRows,
-  rowsFor,
-  type ParsedSets,
-  type SetRow,
-} from '@/lib/workoutSets';
+import { parseRows, rowsFor, type ParsedSets, type SetRow } from '@/lib/workoutSets';
 
 const INPUT =
   'h-[52px] min-w-0 rounded-full border border-border bg-input-bg px-4 text-[19px] font-bold ' +
@@ -52,15 +46,17 @@ export function WorkoutExercise({
   const [saving, setSaving] = useState(false);
   const locked = done && !editing;
 
+  /**
+   * Every cell stands alone. Nothing a client types in one set changes
+   * another: the grid records what happened, and guessing that the next set
+   * used the same weight would be the app putting a number in a row the
+   * client never touched.
+   */
   function edit(index: number, field: 'weight' | 'reps', value: string) {
     setProblem(null);
-    setRows((current) => {
-      const next = current.map((row, i) => (i === index ? { ...row, [field]: value } : row));
-      // Typing the weight on one set fills the blank ones below it. Sets are
-      // usually the same weight; typing it four times is the kind of friction
-      // that stops people logging at all.
-      return field === 'weight' ? carryWeightDown(next, index) : next;
-    });
+    setRows((current) =>
+      current.map((row, i) => (i === index ? { ...row, [field]: value } : row)),
+    );
   }
 
   async function run(work: () => Promise<void>) {

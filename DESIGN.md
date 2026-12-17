@@ -435,10 +435,12 @@ above a headline calling the day missed would just look broken.
 The client's exercise card is a row per planned set: set number, weight, reps.
 Decisions worth keeping:
 
-- **The weight carries down.** Typing it on set 1 fills the blank weights
-  below. Sets are usually the same load, and typing `100` four times is the
-  friction that stops people logging at all. A weight the client typed is
-  never overwritten — only blanks are filled.
+- **Every set stands alone.** Typing in one row never changes another. An
+  earlier draft carried the weight down into the blank rows below it to save
+  typing; it was cut on purpose. A set is a record of what happened, and
+  prefilling rows the client has not reached puts numbers in the database that
+  nobody entered — the saving is a few keystrokes, the cost is not being able
+  to trust the figures.
 - **Blank means "did not do it".** An empty row is dropped rather than stored
   as two nulls, so skipping set 3 and doing set 3 badly are different facts.
   The rows are not renumbered to close the gap.

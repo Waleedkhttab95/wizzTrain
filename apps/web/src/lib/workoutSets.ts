@@ -65,19 +65,3 @@ export function parseRows(rows: SetRow[]): ParsedSets {
 export function filledCount(rows: SetRow[]): number {
   return rows.filter((row) => row.weight.trim() !== '' || row.reps.trim() !== '').length;
 }
-
-/**
- * Carries the previous set's weight down into blank rows below it.
- *
- * Sets are usually the same weight, so typing it once and having the rest
- * follow is the difference between one entry and four. Only blanks are
- * touched: a weight the client typed is never overwritten.
- */
-export function carryWeightDown(rows: SetRow[], fromIndex: number): SetRow[] {
-  const source = rows[fromIndex]?.weight.trim();
-  if (!source) return rows;
-
-  return rows.map((row, index) =>
-    index > fromIndex && row.weight.trim() === '' ? { ...row, weight: source } : row,
-  );
-}
