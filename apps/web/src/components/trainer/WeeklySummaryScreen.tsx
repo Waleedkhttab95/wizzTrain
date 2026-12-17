@@ -466,9 +466,17 @@ function MacroBars({
 
 function AdherenceCard({ summary }: { summary: WeeklySummaryView }) {
   const days = summary.adherence.days;
-  const done = days.filter((day) => day.logged).length;
+  // A day counts as trained if the client logged something OR said they
+  // finished it. The two can disagree: someone who trained without entering
+  // a single weight has still trained, and a chip reading ✓ above a headline
+  // that called the day missed would just look broken.
+  const trained = (day: (typeof days)[number]) => day.logged || day.finished;
+  const done = days.filter(trained).length;
 
-  const missed = days.filter((day) => !day.logged).map((day) => day.label);
+  const missed = days.filter((day) => !trained(day)).map((day) => day.label);
+  // Started and never ended. Before the client could end a session, every
+  // logged day looked like this one, so there was nothing to tell.
+  const unfinished = days.filter((day) => day.logged && !day.finished).map((day) => day.label);
   const gap =
     summary.adherence.rate !== null && summary.previousWeek.adherenceRate !== null
       ? Math.round((summary.adherence.rate - summary.previousWeek.adherenceRate) * 100)
@@ -505,13 +513,24 @@ function AdherenceCard({ summary }: { summary: WeeklySummaryView }) {
             {days.map((day) => (
               <li
                 key={day.id}
-                title={day.label}
+                // Colour alone never carries the state: the label says it too,
+                // for a screen reader and for a trainer who cannot tell lime
+                // from pale lime.
+                title={`${day.label} — ${dayState(day)}`}
+                aria-label={`${day.label}: ${dayState(day)}`}
                 className={cn(
                   'grid h-10 flex-1 place-items-center rounded-[10px] px-1 text-[12.5px] font-semibold',
-                  day.logged ? 'bg-accent text-accent-ink' : 'bg-border text-text-muted',
+                  day.finished
+                    ? 'bg-accent text-accent-ink'
+                    : day.logged
+                      ? 'bg-accent-tint text-accent-tint-ink'
+                      : 'bg-border text-text-muted',
                 )}
               >
-                <span className="truncate">{day.label}</span>
+                <span className="truncate">
+                  {day.label}
+                  {day.finished && ' ✓'}
+                </span>
               </li>
             ))}
           </ul>
@@ -529,10 +548,26 @@ function AdherenceCard({ summary }: { summary: WeeklySummaryView }) {
             )}
             {missed.length > 0 && <> {missed.join('، ')} هو الأكثر تفويتًا.</>}
           </p>
+
+          {unfinished.length > 0 && (
+            <p className="text-[13.5px] leading-relaxed text-warn">
+              {/* The distinction this card exists to make. */}
+              بدأ ولم يُنهِ: {unfinished.join('، ')}.
+            </p>
+          )}
         </>
       )}
     </section>
   );
+}
+
+/** What a day's chip is saying, in words rather than in colour. */
+function dayState(day: WeeklySummaryView['adherence']['days'][number]): string {
+  // Finished without a single log is its own thing: they trained, they just
+  // did not write any of it down.
+  if (day.finished) return day.logged ? 'أنهاه' : 'أنهاه بدون تسجيل';
+  if (day.logged) return 'بدأه ولم يُنهِه';
+  return 'لم يتدرّب';
 }
 
 // ── Bits ─────────────────────────────────────────────────────────────────

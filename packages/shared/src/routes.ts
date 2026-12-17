@@ -28,6 +28,8 @@ export const ApiRoutes = {
   },
   programs: {
     active: '/programs/active',
+    /** The client ends (POST) or reopens (DELETE) today's session. */
+    finishToday: '/programs/active/finish',
     byId: (id: string) => `/programs/${id}`,
     status: (id: string) => `/programs/${id}/status`,
     saveAsTemplate: (id: string) => `/programs/${id}/save-as-template`,

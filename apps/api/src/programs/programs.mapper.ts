@@ -32,6 +32,9 @@ export function toWorkoutProgramView(
     isActive: row.isActive,
     sourceTemplateId: row.sourceTemplateId,
     createdAt: row.createdAt.toISOString(),
+    // The client's own GET /programs/active replaces this; everyone else,
+    // the trainer included, has no "today's session" to speak of.
+    finishedToday: null,
     days: row.days.map((day) => ({
       id: day.id,
       dayLabel: day.dayLabel,

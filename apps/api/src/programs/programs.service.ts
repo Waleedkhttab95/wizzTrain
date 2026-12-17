@@ -7,6 +7,7 @@ import {
 import { Role } from '@wizzapp/shared';
 import type {
   AuthenticatedUser,
+  FinishedWorkoutView,
   ProgramStatus,
   ProgramTemplateView,
   ExerciseLogView,
@@ -14,11 +15,15 @@ import type {
   WorkoutProgramView,
 } from '@wizzapp/shared';
 import { ClientAccessService } from '../clients/client-access.service';
+import { ClockService } from '../common/clock/clock.service';
+import { toIsoDate } from '../common/utils/date.util';
+import { DailyLogsRepository } from '../daily-logs/daily-logs.repository';
 import { ExerciseLibraryService } from '../exercise-library/exercise-library.service';
 import { CreateExerciseItemDto } from './dto/create-exercise-item.dto';
 import { CreateExerciseLogDto } from './dto/create-exercise-log.dto';
 import { CreateProgramDto } from './dto/create-program.dto';
 import { CreateWorkoutDayDto } from './dto/create-workout-day.dto';
+import { FinishWorkoutDto } from './dto/finish-workout.dto';
 import { UpdateExerciseItemDto } from './dto/update-exercise-item.dto';
 import { UpdateExerciseLogDto } from './dto/update-exercise-log.dto';
 import { UpdateProgramDto } from './dto/update-program.dto';
@@ -30,6 +35,12 @@ import { VideoStorageService } from './video-storage.service';
 
 type ExerciseView = Omit<WorkoutDayView['exercises'][number], 'logs'>;
 
+/** Just the part of a program day the finished-session helpers read. */
+type ProgramDayRow = {
+  id: string;
+  exercises: { logs: { completedAt: Date }[] }[];
+};
+
 @Injectable()
 export class ProgramsService {
   constructor(
@@ -38,6 +49,8 @@ export class ProgramsService {
     private readonly videos: VideoStorageService,
     private readonly templates: TemplatesService,
     private readonly library: ExerciseLibraryService,
+    private readonly dailyLogs: DailyLogsRepository,
+    private readonly clock: ClockService,
   ) {}
 
   /** Bound once so every mapper call resolves upload filenames the same way. */
@@ -101,7 +114,80 @@ export class ProgramsService {
     if (!row) {
       throw new NotFoundException('لا يوجد برنامج تدريبي مُفعّل حاليًا');
     }
-    return toWorkoutProgramView(row, this.fileUrl);
+    return {
+      ...toWorkoutProgramView(row, this.fileUrl),
+      finishedToday: await this.finishedToday(clientId, row),
+    };
+  }
+
+  /**
+   * Ends today's session.
+   *
+   * The client may do this having logged everything, some of it, or none of
+   * it — pressing it is a statement about the session, not about the sets.
+   * Pressing it twice is the same as pressing it once; the second press just
+   * moves the timestamp, which is what someone correcting themselves means.
+   */
+  async finishWorkout(clientId: string, dto: FinishWorkoutDto): Promise<FinishedWorkoutView> {
+    const row = await this.programs.findActiveForClient(clientId);
+    if (!row) {
+      throw new NotFoundException('لا يوجد برنامج تدريبي مُفعّل حاليًا');
+    }
+
+    const day = row.days.find((candidate) => candidate.id === dto.dayId);
+    if (!day) {
+      // 404 rather than 403: a day outside your own program is a day that,
+      // as far as you are concerned, does not exist.
+      throw new NotFoundException('هذا اليوم ليس من برنامجك الحالي');
+    }
+
+    const finishedAt = this.clock.now();
+    await this.dailyLogs.upsert(clientId, this.clock.today(), {
+      workoutDayId: day.id,
+      workoutFinishedAt: finishedAt,
+    });
+
+    return this.toFinishedView(day, finishedAt);
+  }
+
+  /** Reopens today's session, for a client who pressed it too early. */
+  async reopenWorkout(clientId: string): Promise<void> {
+    await this.dailyLogs.clearFinishedWorkout(clientId, this.clock.today());
+  }
+
+  /**
+   * Today's finished session, or null.
+   *
+   * Returns null when the finished day is no longer in the active program —
+   * the trainer deleted it, or published a new program — because the client
+   * is being shown that program, and a session belonging to a day they can no
+   * longer see would be a card pointing at nothing.
+   */
+  private async finishedToday(
+    clientId: string,
+    row: { days: ProgramDayRow[] },
+  ): Promise<FinishedWorkoutView | null> {
+    const finished = await this.dailyLogs.findFinishedWorkout(clientId, this.clock.today());
+    if (!finished) return null;
+
+    const day = row.days.find((candidate) => candidate.id === finished.workoutDayId);
+    if (!day) return null;
+
+    return this.toFinishedView(day, finished.workoutFinishedAt);
+  }
+
+  private toFinishedView(day: ProgramDayRow, finishedAt: Date): FinishedWorkoutView {
+    const today = toIsoDate(this.clock.today());
+    const logged = day.exercises.filter((exercise) =>
+      exercise.logs.some((log) => toIsoDate(this.clock.dayOf(log.completedAt)) === today),
+    ).length;
+
+    return {
+      dayId: day.id,
+      finishedAt: finishedAt.toISOString(),
+      logged,
+      planned: day.exercises.length,
+    };
   }
 
   async getById(user: AuthenticatedUser, programId: string): Promise<WorkoutProgramView> {

@@ -61,6 +61,17 @@ export class SummaryRepository {
           select: { id: true },
           take: 1,
         },
+        // Dates in this week on which the client said they were done. Bounded
+        // the same way as the logs above, so both halves of a day's story are
+        // read from the same window.
+        finishedOn: {
+          where: {
+            logDate: { gte: from, lt: toExclusive },
+            workoutFinishedAt: { not: null },
+          },
+          select: { id: true },
+          take: 1,
+        },
       },
     });
 
@@ -68,6 +79,7 @@ export class SummaryRepository {
       id: day.id,
       label: day.dayLabel,
       logged: day.exercises.length > 0,
+      finished: day.finishedOn.length > 0,
     }));
   }
 }

@@ -44,6 +44,8 @@ export interface DayActivity {
   id: string;
   label: string;
   logged: boolean;
+  /** The client ended a session on this day during the week. */
+  finished: boolean;
 }
 
 export interface WeeklyInputs {

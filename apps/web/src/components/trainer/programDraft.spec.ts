@@ -37,6 +37,8 @@ function program(): WorkoutProgramView {
     isActive: true,
     sourceTemplateId: null,
     createdAt: '2026-09-01T00:00:00.000Z',
+    // A trainer reading a program has no "today's session" to speak of.
+    finishedToday: null,
     days: [
       {
         id: 'd1',

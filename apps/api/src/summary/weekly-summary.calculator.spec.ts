@@ -201,10 +201,11 @@ describe('computeWeeklySummary', () => {
 
     describe('per-day view', () => {
       const days = [
-        { id: 'd1', label: 'دفع', logged: true },
-        { id: 'd2', label: 'سحب', logged: true },
-        { id: 'd3', label: 'أرجل', logged: false },
-        { id: 'd4', label: 'كامل', logged: true },
+        { id: 'd1', label: 'دفع', logged: true, finished: true },
+        // d2 is the case the `finished` flag exists for: logged, never ended.
+        { id: 'd2', label: 'سحب', logged: true, finished: false },
+        { id: 'd3', label: 'أرجل', logged: false, finished: false },
+        { id: 'd4', label: 'كامل', logged: true, finished: true },
       ];
 
       it('passes the training days through in program order', () => {

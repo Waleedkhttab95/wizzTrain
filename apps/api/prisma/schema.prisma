@@ -194,7 +194,9 @@ model WorkoutDay {
   dayLabel   String
   orderIndex Int
 
-  exercises ExerciseItem[]
+  exercises  ExerciseItem[]
+  /// Dates a client ended this day's session. See DailyLog.workoutFinishedAt.
+  finishedOn DailyLog[]
 
   @@index([programId, orderIndex])
   @@map("workout_days")
@@ -325,7 +327,23 @@ model DailyLog {
   stepsActual    Int?
   notes          String?
 
+  /// The program day the client ended on this date, and when they ended it.
+  ///
+  /// A session lives here rather than in its own table because a DailyLog is
+  /// already one row per client per date, which is exactly one workout a day.
+  /// Both columns stay null for every date with no workout — most dates for
+  /// most clients — and `onDelete: SetNull` means a trainer reshaping the
+  /// program never deletes the record that the client trained that day.
+  ///
+  /// This is not the same fact as an exercise log. Logging one exercise says
+  /// the client started; this says they stopped, and the two together are how
+  /// a trainer tells a finished session from an abandoned one.
+  workoutDayId      String?
+  workoutDay        WorkoutDay? @relation(fields: [workoutDayId], references: [id], onDelete: SetNull)
+  workoutFinishedAt DateTime?
+
   @@unique([clientId, logDate])
+  @@index([workoutDayId])
   @@index([clientId, logDate])
   @@map("daily_logs")
 }
