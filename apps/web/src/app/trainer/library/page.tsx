@@ -82,7 +82,7 @@ export default function ExerciseLibraryPage() {
   async function remove(item: ExerciseLibraryItemView) {
     const warning =
       item.usageCount > 0
-        ? `\n\nمستخدَم في ${item.usageCount} من التمارين — التمارين نفسها ما تتأثر، بس يختفي من الاقتراحات.`
+        ? `\n\nمستخدَم في ${item.usageCount} من التمارين — التمارين نفسها لا تتأثر، لكنه يختفي من الاقتراحات.`
         : '';
     if (!confirm(`حذف «${item.name}» من مكتبتك؟${warning}`)) return;
 
@@ -105,7 +105,7 @@ export default function ExerciseLibraryPage() {
     <div className="flex max-w-[980px] flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-[14px] font-semibold text-text-muted">التمارين اللي تستخدمها فعلًا</p>
+          <p className="text-[14px] font-semibold text-text-muted">التمارين التي تستخدمها فعلًا</p>
           <h1 className="font-[family-name:var(--font-display)] text-[38px] leading-[1.15] font-bold">
             مكتبة التمارين
           </h1>
@@ -116,8 +116,8 @@ export default function ExerciseLibraryPage() {
       </header>
 
       <p className="max-w-[70ch] text-[14px] leading-relaxed text-text-muted">
-        المكتبة تنبني وحدها: كل تمرين تكتبه في برنامج ينحفظ هنا، فالمرة الجاية يجيك اقتراح بدل ما
-        تكتبه من جديد. تعديل أي تمرين هنا ما يغيّر برامج مكتوبة — البرنامج يحتفظ بنسخته.
+        المكتبة تُبنى وحدها: كل تمرين تكتبه في برنامج يُحفظ هنا، فيصلك اقتراحًا في المرة التالية بدل أن
+        تكتبه من جديد. وتعديل أي تمرين هنا لا يغيّر برامج مكتوبة — البرنامج يحتفظ بنسخته.
       </p>
 
       <div className="flex flex-wrap items-end gap-3">
@@ -151,11 +151,11 @@ export default function ExerciseLibraryPage() {
         <Loading />
       ) : filtered.length === 0 ? (
         <EmptyState
-          title={query || group ? 'ما فيه نتيجة' : 'المكتبة فاضية'}
+          title={query || group ? 'لا توجد نتيجة' : 'المكتبة فارغة'}
           body={
             query || group
-              ? 'جرّب كلمة أقصر، أو شيل فلتر المجموعة العضلية.'
-              : 'أضف تمرينًا الآن، أو ابنِ برنامجًا — كل تمرين تكتبه ينحفظ هنا تلقائيًا.'
+              ? 'جرّب كلمة أقصر، أو أزل تصفية المجموعة العضلية.'
+              : 'أضف تمرينًا الآن، أو ابنِ برنامجًا — كل تمرين تكتبه يُحفظ هنا تلقائيًا.'
           }
           action={
             <Button variant="solid" onClick={() => open(null)}>
@@ -212,8 +212,8 @@ export default function ExerciseLibraryPage() {
 
           {atLimit && (
             <p className="text-[12.5px] text-text-faint">
-              تعرض أول <Num>{EXERCISE_LIBRARY_SEARCH_LIMIT}</Num> نتيجة فقط — ضيّق البحث لو ما
-              لقيت اللي تدوّر عليه.
+              تعرض أول <Num>{EXERCISE_LIBRARY_SEARCH_LIMIT}</Num> نتيجة فقط — ضيّق البحث إن لم تجد
+              ما تبحث عنه.
             </p>
           )}
         </>
@@ -328,7 +328,7 @@ function LibraryItemDialog({
           placeholder="بنش برس"
           hint={
             item && item.usageCount > 0
-              ? `مستخدَم في ${item.usageCount} من التمارين — تغيير الاسم هنا ما يغيّرها.`
+              ? `مستخدَم في ${item.usageCount} من التمارين — تغيير الاسم هنا لا يغيّرها.`
               : undefined
           }
           value={name}
@@ -363,14 +363,14 @@ function LibraryItemDialog({
           dir="ltr"
           className="text-start"
           placeholder="https://…"
-          hint="ينتقل تلقائيًا لأي تمرين تختاره من المكتبة ولو ما حطيت رابطًا."
+          hint="ينتقل تلقائيًا إلى أي تمرين تختاره من المكتبة، حتى إن لم تضع رابطًا في البرنامج نفسه."
           value={videoUrl}
           onChange={(e) => setVideoUrl(e.target.value)}
         />
         <TextArea
           label="ملاحظات لك"
           placeholder="تنبيهات على الأداء، بدائل، أوزان مرجعية…"
-          hint="لك أنت — المتدرب ما يشوفها."
+          hint="لك أنت — لا يراها المتدرب."
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
         />

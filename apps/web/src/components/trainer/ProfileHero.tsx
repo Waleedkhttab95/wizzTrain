@@ -52,7 +52,7 @@ export function ProfileHero({
     if (
       !archived &&
       !window.confirm(
-        `أرشفة «${client.name}»؟ ما يقدر يدخل التطبيق بعدها، وسجلّه يبقى محفوظًا وتقدر ترجّعه متى ما تبي.`,
+        `أرشفة «${client.name}»؟ لن يستطيع الدخول إلى التطبيق بعدها، وسجلّه يبقى محفوظًا ويمكنك إرجاعه متى شئت.`,
       )
     ) {
       return;
@@ -62,7 +62,7 @@ export function ProfileHero({
     try {
       if (archived) {
         await api.del(route);
-        notify('رجع المتدرب للوحة');
+        notify('أُعيد المتدرب إلى اللوحة');
       } else {
         await api.post<void>(route);
         notify('تمت أرشفة المتدرب');
@@ -80,7 +80,7 @@ export function ProfileHero({
       {archived && (
         <p className="w-full rounded-[12px] border border-line bg-surface px-4 py-3 text-[13.5px] leading-relaxed text-text-muted">
           هذا المتدرب مؤرشف. سجلّه محفوظ كاملًا، لكنه خارج اللوحة والإحصاءات ولا يستطيع
-          الدخول للتطبيق.
+          الدخول إلى التطبيق.
         </p>
       )}
       <div
@@ -156,7 +156,7 @@ export function ProfileHero({
         ) : (
           <div className="flex w-full flex-wrap items-center justify-between gap-3 rounded-[12px] border border-line bg-surface px-4 py-3">
             <p className="min-w-[220px] flex-1 text-[13.5px] leading-relaxed text-text-muted">
-              <strong className="font-bold text-text">ما فعّل حسابه بعد.</strong> أنشئ رابط دعوة
+              <strong className="font-bold text-text">لم يفعّل حسابه بعد.</strong> أنشئ رابط دعوة
               جديدًا وأرسله له — الرابط السابق يتوقف مباشرة.
             </p>
             <button

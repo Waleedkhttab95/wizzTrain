@@ -31,7 +31,7 @@ export function SaveAsTemplateDialog({
     setError(null);
     try {
       await api.post(ApiRoutes.programs.saveAsTemplate(program.id), { title: title.trim() });
-      notify('انحفظ في جداول التمارين');
+      notify('حُفظ في جداول التمارين');
       onClose();
     } catch (caught) {
       setError(

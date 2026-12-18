@@ -33,8 +33,8 @@ export default function ClientNutritionPage() {
     return (
       <div className="p-5">
         <EmptyState
-          title="ما فيه خطة غذائية بعد"
-          body="بتلاقي أهدافك اليومية ووجباتك هنا أول ما مدربك يجهّزها."
+          title="لا توجد خطة غذائية بعد"
+          body="تجد أهدافك اليومية ووجباتك هنا فور أن يجهّزها مدربك."
         />
       </div>
     );
@@ -60,7 +60,7 @@ export default function ClientNutritionPage() {
   const rings = [
     { label: 'بروتين', have: log.data?.proteinGActual ?? null, goal: p.proteinG, unit: 'جم' },
     { label: 'كارب', have: log.data?.carbsGActual ?? null, goal: p.carbsG, unit: 'جم' },
-    { label: 'فات', have: log.data?.fatGActual ?? null, goal: p.fatG, unit: 'جم' },
+    { label: 'دهون', have: log.data?.fatGActual ?? null, goal: p.fatG, unit: 'جم' },
   ];
 
   const minimums = [
@@ -86,7 +86,7 @@ export default function ClientNutritionPage() {
           </p>
           <p className="text-[13.5px] opacity-90">
             {eaten === null ? (
-              'ما سجّلت أكلك اليوم'
+              'لم تسجّل أكلك اليوم'
             ) : (
               <>
                 أكلت اليوم <Num>{num(eaten)}</Num> ·{' '}

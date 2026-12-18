@@ -106,7 +106,7 @@ export function CheckInQuestionEditor({
       <form id="question-form" onSubmit={submit} className="flex flex-col gap-4">
         {frozen && (
           <p className="rounded-[10px] bg-surface px-3 py-2 text-[13px] leading-relaxed text-text-muted">
-            في إجابات على هذا السؤال، فما عاد نصه ولا نوعه يتغيّر — لو تغيّر، صارت إجابات
+            على هذا السؤال إجابات، فلم يعد نصه ولا نوعه قابلًا للتغيير — فلو تغيّر، أصبحت إجابات
             الأسابيع الماضية مقروءة على سؤال آخر. أرشفه وأضف سؤالًا جديدًا بدله.
           </p>
         )}

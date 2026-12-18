@@ -53,7 +53,7 @@ export class CheckInsClientService {
 
   async getOne(clientId: string, formId: string): Promise<ClientCheckInView> {
     const assignment = await this.repo.activeAssignment(clientId, formId);
-    if (!assignment) throw new NotFoundException('ما عندك مراجعة بهذا النموذج');
+    if (!assignment) throw new NotFoundException('لا توجد لديك مراجعة بهذا النموذج');
 
     const weekStartDay = await this.settings.weekStartDayForClient(clientId);
     const period = periodFor(this.clock.today(), weekStartDay, assignment.dueDayOfWeek);
@@ -84,7 +84,7 @@ export class CheckInsClientService {
     dto: SubmitCheckInDto,
   ): Promise<ClientCheckInView> {
     const assignment = await this.repo.activeAssignment(clientId, formId);
-    if (!assignment) throw new NotFoundException('ما عندك مراجعة بهذا النموذج');
+    if (!assignment) throw new NotFoundException('لا توجد لديك مراجعة بهذا النموذج');
 
     const weekStartDay = await this.settings.weekStartDayForClient(clientId);
     const period = periodFor(this.clock.today(), weekStartDay, assignment.dueDayOfWeek);

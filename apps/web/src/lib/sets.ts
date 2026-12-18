@@ -9,7 +9,7 @@ export function setsProblem(raw: string): string | null {
   const value = /^\d+$/.test(raw.trim()) ? Number(raw) : 0;
   return value >= 1 && value <= MAX_SETS
     ? null
-    : `عدد المجموعات لازم يكون رقمًا صحيحًا من 1 إلى ${MAX_SETS}`;
+    : `عدد المجموعات يجب أن يكون رقمًا صحيحًا من 1 إلى ${MAX_SETS}`;
 }
 
 /** The first problem among the rows that will be saved; blank rows are dropped. */

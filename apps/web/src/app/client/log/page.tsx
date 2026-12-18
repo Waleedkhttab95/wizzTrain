@@ -214,7 +214,7 @@ export default function LogWizardPage() {
   async function submit(finalSkipped: Set<FieldKey>) {
     const body = buildPayload(date, values, note, finalSkipped, opened.current);
     if (isEmptyPayload(body)) {
-      setError('ما سجّلت أي رقم بعد — ارجع وعبّي خانة واحدة على الأقل.');
+      setError('لم تسجّل أي رقم بعد — ارجع واملأ خانة واحدة على الأقل.');
       return;
     }
 
@@ -304,15 +304,15 @@ export default function LogWizardPage() {
 
         <p aria-live="polite" className="min-h-5 text-[12.5px] font-semibold">
           {saveState === 'failed' ? (
-            <span className="text-bad">آخر خطوة ما انحفظت — بنحاول مع الخطوة الجاية.</span>
+            <span className="text-bad">لم تُحفظ الخطوة الأخيرة — سنعيد المحاولة مع الخطوة التالية.</span>
           ) : saveState === 'idle' ? null : (
-            <span className="text-good">✓ محفوظ ووصل لمدربك — تقدر تكمّل لاحقًا.</span>
+            <span className="text-good">✓ محفوظ ووصل إلى مدربك — يمكنك الإكمال لاحقًا.</span>
           )}
         </p>
 
         {resumed && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] bg-accent-tint px-4 py-2">
-            <p className="text-[13.5px] font-semibold">كمّلنا من حيث وقفت.</p>
+            <p className="text-[13.5px] font-semibold">أكملنا من حيث توقّفت.</p>
             <button
               onClick={() => goTo(0)}
               className="min-h-11 px-2 text-[13.5px] font-semibold underline underline-offset-4"
@@ -342,7 +342,7 @@ export default function LogWizardPage() {
               rows={4}
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="مثال: نمت متأخر، التمرين كان ثقيل شوي."
+              placeholder="مثال: نمت متأخرًا، وكان التمرين ثقيلًا بعض الشيء."
               className="resize-y rounded-[14px] border border-border bg-input-bg px-4.5 py-3.5 text-right text-[15.5px] leading-relaxed transition-colors placeholder:text-placeholder focus:border-accent-pressed focus:outline-none"
             />
             <div className="flex flex-wrap justify-center gap-2">
@@ -436,7 +436,7 @@ export default function LogWizardPage() {
             disabled={saving || (!isNote && value === undefined && !raw)}
             className="h-[60px] rounded-full bg-accent font-[family-name:var(--font-display)] text-[20px] font-bold text-accent-ink shadow-[0_10px_24px_-12px_rgba(11,16,51,.45)] transition-colors hover:bg-accent-hover active:translate-y-px disabled:cursor-not-allowed disabled:opacity-45"
           >
-            {saving ? 'جارٍ الإرسال…' : step === total - 1 ? 'خلّصنا — أرسل لمدربي' : 'التالي'}
+            {saving ? 'جارٍ الإرسال…' : step === total - 1 ? 'انتهينا — أرسل إلى مدربي' : 'التالي'}
           </button>
           <button
             onClick={skip}
@@ -500,11 +500,11 @@ function DoneScreen({
       </h1>
 
       <p className="max-w-[300px] text-[14.5px] leading-[1.7] text-text-muted">
-        وصل لمدربك على طول.
+        وصل إلى مدربك فورًا.
         {streak.length > 1 && (
           <>
             {' '}
-            سلسلتك صارت{' '}
+            سلسلتك أصبحت{' '}
             {counted(streak.length, {
               one: 'يومًا واحدًا متتابعًا',
               two: 'يومين متتابعين',

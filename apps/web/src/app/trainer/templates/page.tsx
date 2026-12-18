@@ -21,7 +21,7 @@ export default function TemplatesPage() {
   );
 
   async function remove(template: ProgramTemplateSummary) {
-    if (!confirm(`حذف جدول «${template.title}»؟ البرامج المبنية منه ما تتأثر.`)) return;
+    if (!confirm(`حذف جدول «${template.title}»؟ البرامج المبنية منه لا تتأثر.`)) return;
 
     setBusy(template.id);
     try {
@@ -53,8 +53,8 @@ export default function TemplatesPage() {
       </header>
 
       <p className="max-w-[70ch] text-[14px] leading-relaxed text-text-muted">
-        الجدول قالب تحفظه مرة وتستخدمه مع أي متدرب. وقت ما تطبّقه على متدرب بيتنسخ نسخة مستقلة —
-        فتعديل برنامج المتدرب ما يغيّر الجدول، وتعديل الجدول ما يغيّر برامج شغّالة.
+        الجدول قالب تحفظه مرة وتستخدمه مع أي متدرب. وحين تطبّقه على متدرب تُنسخ منه نسخة مستقلة —
+        فتعديل برنامج المتدرب لا يغيّر الجدول، وتعديل الجدول لا يغيّر برامج قائمة.
       </p>
 
       {templates.loading ? (
@@ -63,8 +63,8 @@ export default function TemplatesPage() {
         <ErrorNote message={templates.error.message} onRetry={templates.reload} />
       ) : (templates.data?.length ?? 0) === 0 ? (
         <EmptyState
-          title="ما فيه جداول محفوظة"
-          body="ابنِ جدولك الأول — مثلاً «تقسيم دفع/سحب/أرجل» — وبعدين طبّقه على أي متدرب بضغطة."
+          title="لا توجد جداول محفوظة"
+          body="ابنِ جدولك الأول — مثلاً «تقسيم دفع/سحب/أرجل» — ثم طبّقه على أي متدرب بضغطة."
           action={
             <Link
               href="/trainer/templates/new"

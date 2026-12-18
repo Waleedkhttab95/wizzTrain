@@ -40,10 +40,10 @@ export function validateAnswers(
   for (const input of inputs) {
     const question = byId.get(input.questionId);
     if (!question) {
-      throw new BadRequestException('في إجابة على سؤال لا ينتمي لهذا النموذج');
+      throw new BadRequestException('توجد إجابة على سؤال لا ينتمي إلى هذا النموذج');
     }
     if (seen.has(question.id)) {
-      throw new BadRequestException(`في إجابتان على نفس السؤال: «${question.prompt}»`);
+      throw new BadRequestException(`توجد إجابتان على نفس السؤال: «${question.prompt}»`);
     }
     seen.add(question.id);
 
@@ -82,7 +82,7 @@ function rowFor(question: AnswerableQuestion, input: CheckInAnswerInput): Answer
     case 'NUMBER': {
       if (input.number === undefined || input.number === null) return null;
       if (!Number.isFinite(input.number)) {
-        throw new BadRequestException(`إجابة «${question.prompt}» لازم تكون رقمًا`);
+        throw new BadRequestException(`إجابة «${question.prompt}» يجب أن تكون رقمًا`);
       }
       return { ...blank, numberValue: input.number };
     }
@@ -91,11 +91,11 @@ function rowFor(question: AnswerableQuestion, input: CheckInAnswerInput): Answer
       if (input.number === undefined || input.number === null) return null;
       const { scaleMin, scaleMax } = question;
       if (!Number.isInteger(input.number) || scaleMin === null || scaleMax === null) {
-        throw new BadRequestException(`إجابة «${question.prompt}» لازم تكون رقمًا صحيحًا`);
+        throw new BadRequestException(`إجابة «${question.prompt}» يجب أن تكون رقمًا صحيحًا`);
       }
       if (input.number < scaleMin || input.number > scaleMax) {
         throw new BadRequestException(
-          `إجابة «${question.prompt}» لازم تكون بين ${scaleMin} و ${scaleMax}`,
+          `إجابة «${question.prompt}» يجب أن تكون بين ${scaleMin} و ${scaleMax}`,
         );
       }
       return { ...blank, numberValue: input.number };
@@ -110,7 +110,7 @@ function rowFor(question: AnswerableQuestion, input: CheckInAnswerInput): Answer
         throw new BadRequestException(`«${question.prompt}» تقبل خيارًا واحدًا`);
       }
       if (new Set(choices).size !== choices.length) {
-        throw new BadRequestException(`في خيار مكرر في «${question.prompt}»`);
+        throw new BadRequestException(`يوجد خيار مكرر في «${question.prompt}»`);
       }
       // Membership is checked against the question's own options, so an answer
       // cannot invent a value the trainer never offered.
