@@ -1,15 +1,19 @@
-import type { AdminAuditEntry } from '@wizzapp/shared';
-import Link from 'next/link';
-import { Badge } from '@/components/ui/Feedback';
-import { actionFilterLabel, actionTone, auditSentence } from '@/components/admin/adminCopy';
+import type { AdminAuditEntry } from "@wizzapp/shared";
+import Link from "next/link";
+import { Badge } from "@/components/ui/Feedback";
+import {
+  actionFilterLabel,
+  actionTone,
+  auditSentence,
+} from "@/components/admin/adminCopy";
 
 /** `18 ديسمبر 2026 · 14:32`, with Latin numerals like everything else. */
-const AT = new Intl.DateTimeFormat('ar-EG-u-nu-latn', {
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
+const AT = new Intl.DateTimeFormat("ar-EG-u-nu-latn", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
   hour12: false,
 });
 
@@ -48,24 +52,31 @@ export function AuditList({
           className="flex flex-col gap-1.5 border-b border-line-soft px-5 py-4 last:border-0"
         >
           <div className="flex flex-wrap items-center gap-2.5">
-            <Badge tone={actionTone(entry.action)}>{actionFilterLabel(entry.action)}</Badge>
-            <p className="text-[14.5px] font-semibold">{auditSentence(entry)}</p>
+            <Badge tone={actionTone(entry.action)}>
+              {actionFilterLabel(entry.action)}
+            </Badge>
+            <p className="text-[14.5px] font-semibold">
+              {auditSentence(entry)}
+            </p>
           </div>
 
           <p className="text-[12.5px] text-text-faint">
-            {entry.adminName}{' '}
-            <span dir="ltr" className="inline-block">({entry.adminEmail})</span> ·{' '}
-            {AT.format(new Date(entry.at))}
+            {entry.adminName}{" "}
+            <span dir="ltr" className="inline-block">
+              ({entry.adminEmail})
+            </span>{" "}
+            · {AT.format(new Date(entry.at))}
           </p>
 
-          {entry.targetType === 'coach' && entry.targetId !== currentCoachId && (
-            <Link
-              href={`/admin/coaches/${entry.targetId}`}
-              className="w-fit text-[13px] font-semibold text-text-muted transition-colors hover:text-accent-pressed"
-            >
-              افتح ملف المدرب ←
-            </Link>
-          )}
+          {entry.targetType === "coach" &&
+            entry.targetId !== currentCoachId && (
+              <Link
+                href={`/admin/coaches/${entry.targetId}`}
+                className="w-fit text-[13px] font-semibold text-text-muted transition-colors hover:text-accent-pressed"
+              >
+                افتح ملف المدرب ←
+              </Link>
+            )}
         </li>
       ))}
     </ol>

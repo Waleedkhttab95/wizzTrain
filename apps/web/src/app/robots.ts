@@ -1,4 +1,4 @@
-import type { MetadataRoute } from 'next';
+import type { MetadataRoute } from "next";
 
 /**
  * Crawlers are blocked unless someone deliberately says otherwise.
@@ -23,21 +23,31 @@ import type { MetadataRoute } from 'next';
  * It discourages indexing; it does not restrict access. Anyone with the link
  * can still open the landing page, which is what a landing page is for.
  */
-const indexable = process.env.SITE_INDEXABLE === 'true';
+const indexable = process.env.SITE_INDEXABLE === "true";
 
 export default function robots(): MetadataRoute.Robots {
   if (!indexable) {
-    return { rules: { userAgent: '*', disallow: '/' } };
+    return { rules: { userAgent: "*", disallow: "/" } };
   }
 
   return {
     rules: {
-      userAgent: '*',
-      allow: '/',
+      userAgent: "*",
+      allow: "/",
       // Everything behind a sign-in. All of it already 401s or redirects, so
       // this saves crawl budget rather than protecting anything — and keeps a
       // bare login form out of the results for our own brand name.
-      disallow: ['/trainer/', '/client/', '/login', '/invite/'],
+      //
+      // `/coach-setup/` carries a single-use token in the path, which is the one
+      // entry here that would be a real leak rather than wasted crawl budget.
+      disallow: [
+        "/trainer/",
+        "/client/",
+        "/admin/",
+        "/coach-setup/",
+        "/login",
+        "/invite/",
+      ],
     },
   };
 }

@@ -1,8 +1,8 @@
-'use client';
+"use client";
 
-import { useRef, useState } from 'react';
-import { cn } from '@/components/ui/cn';
-import { longDate } from '@/lib/format';
+import { useRef, useState } from "react";
+import { cn } from "@/components/ui/cn";
+import { longDate } from "@/lib/format";
 
 /**
  * A coach's one-time setup link.
@@ -43,27 +43,35 @@ export function SetupLinkPanel({
       // one keystroke away, and say so — a button that does nothing is worse.
       setCopied(false);
       setRefused(true);
-      if (linkRef.current) window.getSelection()?.selectAllChildren(linkRef.current);
+      if (linkRef.current)
+        window.getSelection()?.selectAllChildren(linkRef.current);
     }
   }
 
   return (
-    <section className={cn('flex flex-col gap-3.5 rounded-[16px] bg-surface-alt p-6', className)}>
+    <section
+      className={cn(
+        "flex flex-col gap-3.5 rounded-[16px] bg-surface-alt p-6",
+        className,
+      )}
+    >
       <h2 className="font-[family-name:var(--font-display)] text-[22px] font-bold">
-        {isReset ? 'رابط إعادة تعيين كلمة المرور' : 'رابط تفعيل حساب المدرب'}
+        {isReset ? "رابط إعادة تعيين كلمة المرور" : "رابط تفعيل حساب المدرب"}
       </h2>
 
       <p className="text-[14px] leading-relaxed text-text-muted">
-        أرسله للمدرب — يفتحه ويختار كلمة مروره بنفسه، فما تمرّ من يدك أبدًا. يُستخدم مرة
-        واحدة، وصالح إلى {longDate(expiresAt.slice(0, 10))}.{' '}
-        <strong className="font-bold text-text">لن يظهر مرة أخرى بعد مغادرة هذه الصفحة.</strong>{' '}
-        لو ضاع، أصدر رابطًا جديدًا من ملف المدرب.
+        أرسله إلى المدرب — يفتحه ويختار كلمة مروره بنفسه، فما تمرّ من يدك أبدًا.
+        يُستخدم مرة واحدة، وصالح إلى {longDate(expiresAt.slice(0, 10))}.{" "}
+        <strong className="font-bold text-text">
+          لن يظهر مرة أخرى بعد مغادرة هذه الصفحة.
+        </strong>{" "}
+        إن ضاع، فأصدر رابطًا جديدًا من ملف المدرب.
       </p>
 
       {isReset && (
         <p className="rounded-[12px] border border-warn/30 bg-warn-ghost px-4 py-3 text-[13.5px] leading-relaxed text-warn">
-          جلسات المدرب الحالية تظل سارية إلى أن يفتح الرابط ويختار كلمة مرور جديدة —
-          وعندها تنتهي كل جلساته القديمة.
+          جلسات المدرب الحالية تظل سارية إلى أن يفتح الرابط ويختار كلمة مرور
+          جديدة — وعندها تنتهي كل جلساته القديمة.
         </p>
       )}
 
@@ -80,7 +88,7 @@ export function SetupLinkPanel({
         onClick={copy}
         className="h-12 self-start rounded-full bg-accent px-7 text-[15px] font-bold text-accent-ink transition-colors hover:bg-accent-hover"
       >
-        {copied ? 'تم النسخ ✓' : 'انسخ الرابط'}
+        {copied ? "تم النسخ ✓" : "انسخ الرابط"}
       </button>
 
       {refused && (

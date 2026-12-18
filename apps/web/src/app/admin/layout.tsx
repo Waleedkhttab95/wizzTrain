@@ -1,7 +1,7 @@
-import { Role } from '@wizzapp/shared';
-import type { ReactNode } from 'react';
-import { AdminShell } from '@/components/shell/AdminShell';
-import { RoleGate } from '@/components/shell/RoleGate';
+import { Role } from "@wizzapp/shared";
+import type { ReactNode } from "react";
+import { AdminShell } from "@/components/shell/AdminShell";
+import { RoleGate } from "@/components/shell/RoleGate";
 
 /**
  * The gate here is a courtesy, not the control: it keeps a coach who types

@@ -1,17 +1,17 @@
-'use client';
+"use client";
 
-import type { AdminTraineeRow } from '@wizzapp/shared';
-import { useState } from 'react';
-import { ReassignDialog } from '@/components/admin/ReassignDialog';
+import type { AdminTraineeRow } from "@wizzapp/shared";
+import { useState } from "react";
+import { ReassignDialog } from "@/components/admin/ReassignDialog";
 import {
   STATE_TONES,
   TRAINEE_STATE_LABELS,
   lastSeenLabel,
   traineeState,
-} from '@/components/admin/adminCopy';
-import { Badge } from '@/components/ui/Feedback';
-import { Num, formatNumber } from '@/components/ui/Num';
-import { todayIso } from '@/lib/format';
+} from "@/components/admin/adminCopy";
+import { Badge } from "@/components/ui/Feedback";
+import { Num, formatNumber } from "@/components/ui/Num";
+import { todayIso } from "@/lib/format";
 
 /**
  * Trainees, with the coach they belong to.
@@ -79,16 +79,26 @@ export function TraineeTable({
             {trainees.map((trainee) => {
               const state = traineeState(trainee);
               return (
-                <tr key={trainee.id} className="border-b border-line-soft last:border-0">
+                <tr
+                  key={trainee.id}
+                  className="border-b border-line-soft last:border-0"
+                >
                   <td className="px-5 py-3.5">
                     <p className="font-semibold">{trainee.name}</p>
-                    <p dir="ltr" className="text-start text-[12.5px] text-text-faint">
+                    <p
+                      dir="ltr"
+                      className="text-start text-[12.5px] text-text-faint"
+                    >
                       {trainee.email}
                     </p>
                   </td>
-                  {showCoach && <td className="px-5 py-3.5">{trainee.coachName}</td>}
+                  {showCoach && (
+                    <td className="px-5 py-3.5">{trainee.coachName}</td>
+                  )}
                   <td className="px-5 py-3.5">
-                    <Badge tone={STATE_TONES[state]}>{TRAINEE_STATE_LABELS[state]}</Badge>
+                    <Badge tone={STATE_TONES[state]}>
+                      {TRAINEE_STATE_LABELS[state]}
+                    </Badge>
                   </td>
                   <td className="px-5 py-3.5 text-[13.5px] text-text-muted">
                     {lastSeenLabel(trainee.lastLogDate, today)}
@@ -104,7 +114,7 @@ export function TraineeTable({
                       onClick={() => setMoving(trainee)}
                       className="min-h-10 rounded-full border border-border px-4 text-[13px] font-semibold whitespace-nowrap transition-colors hover:bg-surface-alt"
                     >
-                      نقل لمدرب آخر
+                      نقل إلى مدرب آخر
                     </button>
                   </td>
                 </tr>
@@ -125,16 +135,21 @@ export function TraineeTable({
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="truncate font-semibold">{trainee.name}</p>
-                    <p dir="ltr" className="truncate text-start text-[12.5px] text-text-faint">
+                    <p
+                      dir="ltr"
+                      className="truncate text-start text-[12.5px] text-text-faint"
+                    >
                       {trainee.email}
                     </p>
                   </div>
-                  <Badge tone={STATE_TONES[state]}>{TRAINEE_STATE_LABELS[state]}</Badge>
+                  <Badge tone={STATE_TONES[state]}>
+                    {TRAINEE_STATE_LABELS[state]}
+                  </Badge>
                 </div>
 
                 <p className="text-[13px] text-text-muted">
                   {showCoach && <>مدربه {trainee.coachName} · </>}
-                  {lastSeenLabel(trainee.lastLogDate, today)} ·{' '}
+                  {lastSeenLabel(trainee.lastLogDate, today)} ·{" "}
                   <Num>{`${formatNumber(trainee.daysLoggedThisWeek)} / 7`}</Num>
                 </p>
 
@@ -143,7 +158,7 @@ export function TraineeTable({
                   onClick={() => setMoving(trainee)}
                   className="min-h-11 self-start rounded-full border border-border px-4 text-[13px] font-semibold transition-colors hover:bg-surface-alt"
                 >
-                  نقل لمدرب آخر
+                  نقل إلى مدرب آخر
                 </button>
               </li>
             );
