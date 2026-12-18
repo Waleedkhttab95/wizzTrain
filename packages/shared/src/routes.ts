@@ -26,6 +26,29 @@ export const ApiRoutes = {
     lookup: (token: string) => `/auth/invite/${encodeURIComponent(token)}`,
     accept: '/auth/accept-invite',
   },
+  /**
+   * A coach setting their own password, from a one-time link an admin hands
+   * over. Public by construction, like the trainee invite above — and for the
+   * same reason: nobody but the coach should ever know the value.
+   */
+  coachSetup: {
+    lookup: (token: string) => `/auth/coach-setup/${encodeURIComponent(token)}`,
+    accept: '/auth/coach-setup',
+  },
+  /**
+   * Platform operation. Every one of these is `@Roles(Role.Admin)` — a coach's
+   * or a trainee's token reaches none of them.
+   */
+  admin: {
+    overview: '/admin/overview',
+    coaches: '/admin/coaches',
+    coachById: (id: string) => `/admin/coaches/${id}`,
+    coachPasswordReset: (id: string) => `/admin/coaches/${id}/password-reset`,
+    coachDeactivate: (id: string) => `/admin/coaches/${id}/deactivate`,
+    trainees: '/admin/trainees',
+    traineeCoach: (id: string) => `/admin/trainees/${id}/coach`,
+    auditLog: '/admin/audit-log',
+  },
   programs: {
     active: '/programs/active',
     /** The client ends (POST) or reopens (DELETE) today's session. */

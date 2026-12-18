@@ -1,9 +1,15 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import type { AuthenticatedUser, LoginResponse, PasswordChangedResponse } from '@wizzapp/shared';
+import type {
+  AuthenticatedUser,
+  CoachSetupLookupResponse,
+  LoginResponse,
+  PasswordChangedResponse,
+} from '@wizzapp/shared';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { Public } from '../common/decorators/public.decorator';
 import { AuthService } from './auth.service';
+import { AcceptCoachSetupDto } from './dto/accept-coach-setup.dto';
 import { AcceptInviteDto } from './dto/accept-invite.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
@@ -31,9 +37,9 @@ export class AuthController {
   /** Tighter limit than the global one: login is the credential-stuffing target. */
   @Public()
   @ApiOperation({
-    summary: 'Log in as a trainer or a client',
+    summary: 'Log in as an admin, a coach or a trainee',
     description:
-      'Resolves the email against both account tables and returns a JWT carrying the role. No bearer token is required.',
+      'Resolves the email against all three account tables and returns a JWT carrying the role. No bearer token is required.',
   })
   @Throttle({ default: { limit: LOGIN_RATE_LIMIT, ttl: LOGIN_RATE_TTL_MS } })
   @HttpCode(HttpStatus.OK)
@@ -71,6 +77,40 @@ export class AuthController {
   @Post('accept-invite')
   acceptInvite(@Body() dto: AcceptInviteDto): Promise<LoginResponse> {
     return this.authService.acceptInvite(dto);
+  }
+
+  /**
+   * A coach's setup link, looked up before the form is shown.
+   *
+   * Public and guessable by construction, exactly like the trainee invite
+   * above, so it is throttled the same way and answers with one generic
+   * message for every failure: expired, spent, unknown and suspended are
+   * indistinguishable from outside.
+   */
+  @Public()
+  @ApiOperation({
+    summary: 'Look up a coach setup link',
+    description:
+      'Returns the coach name, and whether the link resets a password rather than setting the first. 400 for any invalid or expired token.',
+  })
+  @Throttle({ default: { limit: INVITE_RATE_LIMIT, ttl: LOGIN_RATE_TTL_MS } })
+  @Get('coach-setup/:token')
+  lookupCoachSetup(@Param('token') token: string): Promise<CoachSetupLookupResponse> {
+    return this.authService.lookupCoachSetup(token);
+  }
+
+  /** Sets the coach's password and signs them straight in. Single use. */
+  @Public()
+  @ApiOperation({
+    summary: 'Accept a coach setup link',
+    description:
+      'Sets the password on the coach the token belongs to and returns a JWT. Single use, and it ends every session opened under the previous password.',
+  })
+  @Throttle({ default: { limit: INVITE_RATE_LIMIT, ttl: LOGIN_RATE_TTL_MS } })
+  @HttpCode(HttpStatus.OK)
+  @Post('coach-setup')
+  acceptCoachSetup(@Body() dto: AcceptCoachSetupDto): Promise<LoginResponse> {
+    return this.authService.acceptCoachSetup(dto);
   }
 
   /**

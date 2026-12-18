@@ -13,6 +13,14 @@ const TRAINER = {
   name: 'المدرب',
   email: 'trainer@wizzapp.local',
   passwordHash: 'hashed-trainer',
+  deactivatedAt: null as Date | null,
+};
+
+const ADMIN = {
+  id: 'admin-1',
+  name: 'مشرف النظام',
+  email: 'admin@wizzapp.local',
+  passwordHash: 'hashed-admin',
 };
 
 const CLIENT = {
@@ -33,10 +41,14 @@ describe('AuthService', () => {
     accounts = {
       findTrainerByEmail: jest.fn().mockResolvedValue(null),
       findClientByEmail: jest.fn().mockResolvedValue(null),
+      findAdminByEmail: jest.fn().mockResolvedValue(null),
       findTrainerById: jest.fn().mockResolvedValue(null),
       findClientById: jest.fn().mockResolvedValue(null),
+      findAdminById: jest.fn().mockResolvedValue(null),
       findAccountById: jest.fn().mockResolvedValue(null),
       updatePassword: jest.fn().mockResolvedValue(undefined),
+      findTrainerBySetupHash: jest.fn().mockResolvedValue(null),
+      acceptCoachSetup: jest.fn().mockResolvedValue(undefined),
     } as unknown as jest.Mocked<AuthRepository>;
 
     passwords = {
@@ -206,6 +218,198 @@ describe('AuthService', () => {
       await service.login({ email: CLIENT.email, password: 'correct' }).catch(() => undefined);
 
       expect(passwords.compare).toHaveBeenCalledWith('correct', CLIENT.passwordHash);
+    });
+  });
+
+  describe('admins', () => {
+    it('issues an admin token when the admin credentials match', async () => {
+      accounts.findAdminByEmail.mockResolvedValue(ADMIN);
+      passwords.compare.mockResolvedValue(true);
+
+      const result = await service.login({ email: ADMIN.email, password: 'correct-password' });
+
+      expect(result.role).toBe(Role.Admin);
+      expect(jwt.signAsync).toHaveBeenCalledWith({
+        sub: ADMIN.id,
+        role: Role.Admin,
+        pwd: passwordMark(ADMIN.passwordHash),
+      });
+    });
+
+    it('never looks an admin id up in the trainers or clients tables', async () => {
+      accounts.findAdminById.mockResolvedValue(ADMIN);
+
+      await expect(
+        service.validatePayload({
+          sub: ADMIN.id,
+          role: Role.Admin,
+          pwd: passwordMark(ADMIN.passwordHash),
+        }),
+      ).resolves.toEqual({
+        id: ADMIN.id,
+        role: Role.Admin,
+        email: ADMIN.email,
+        name: ADMIN.name,
+      });
+
+      expect(accounts.findTrainerById).not.toHaveBeenCalled();
+      expect(accounts.findClientById).not.toHaveBeenCalled();
+    });
+
+    /**
+     * The escalation this guards against: a coach's own id presented with
+     * `role: 'admin'`. The signature would verify — it is their own token,
+     * re-encoded — so the only thing standing between them and the console is
+     * that the id is looked up in the table the *claimed* role names.
+     */
+    it('refuses a coach id presented as an admin', async () => {
+      accounts.findTrainerById.mockResolvedValue({ ...TRAINER });
+      accounts.findAdminById.mockResolvedValue(null);
+
+      await expect(
+        service.validatePayload({
+          sub: TRAINER.id,
+          role: Role.Admin,
+          pwd: passwordMark(TRAINER.passwordHash),
+        }),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+    });
+
+    /** The `pwd` claim has to keep working for the third role too. */
+    it('refuses an admin token issued under a password that has since changed', async () => {
+      accounts.findAdminById.mockResolvedValue({ ...ADMIN, passwordHash: 'hashed-new' });
+
+      await expect(
+        service.validatePayload({
+          sub: ADMIN.id,
+          role: Role.Admin,
+          pwd: passwordMark(ADMIN.passwordHash),
+        }),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+    });
+
+    it('routes an admin caller changing their password to the admins table', async () => {
+      accounts.findAccountById.mockResolvedValue(ADMIN);
+      passwords.compare.mockResolvedValue(true);
+      passwords.hash.mockResolvedValue('hashed-new');
+
+      await service.changePassword(
+        { id: ADMIN.id, role: Role.Admin, email: ADMIN.email, name: ADMIN.name },
+        { currentPassword: 'old-password', newPassword: 'new-password' },
+      );
+
+      expect(accounts.findAccountById).toHaveBeenCalledWith(Role.Admin, ADMIN.id);
+      expect(accounts.updatePassword).toHaveBeenCalledWith(Role.Admin, ADMIN.id, 'hashed-new');
+    });
+  });
+
+  describe('deactivated coaches', () => {
+    it('refuses a deactivated coach even with the right password', async () => {
+      accounts.findTrainerByEmail.mockResolvedValue({ ...TRAINER, deactivatedAt: new Date() });
+      passwords.compare.mockResolvedValue(true);
+
+      await expect(service.login({ email: TRAINER.email, password: 'correct' })).rejects.toThrow(
+        'هذا الحساب موقوف. تواصل مع إدارة المنصة.',
+      );
+    });
+
+    it('still checks the password of a deactivated coach, so timing says nothing', async () => {
+      accounts.findTrainerByEmail.mockResolvedValue({ ...TRAINER, deactivatedAt: new Date() });
+      passwords.compare.mockResolvedValue(true);
+
+      await service.login({ email: TRAINER.email, password: 'correct' }).catch(() => undefined);
+
+      expect(passwords.compare).toHaveBeenCalledWith('correct', TRAINER.passwordHash);
+    });
+
+    /**
+     * The one that matters. A token lives for days; if suspension only bit at
+     * login, a coach suspended on Monday would keep working all week.
+     */
+    it('ends a live session the moment the coach is deactivated', async () => {
+      accounts.findTrainerById.mockResolvedValue({ ...TRAINER, deactivatedAt: new Date() });
+
+      await expect(
+        service.validatePayload({
+          sub: TRAINER.id,
+          role: Role.Trainer,
+          pwd: passwordMark(TRAINER.passwordHash),
+        }),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+    });
+
+    it('refuses a coach whose password has never been set', async () => {
+      accounts.findTrainerByEmail.mockResolvedValue({ ...TRAINER, passwordHash: null });
+      passwords.compare.mockResolvedValue(true);
+
+      await expect(
+        service.login({ email: TRAINER.email, password: 'anything-at-all' }),
+      ).rejects.toThrow('البريد الإلكتروني أو كلمة المرور غير صحيحة');
+      expect(jwt.signAsync).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('coach setup links', () => {
+    const invites = new InviteService({ webBaseUrl: 'https://app.test' } as never);
+    const TOKEN = 'a-coach-setup-token';
+    const live = () => ({
+      id: TRAINER.id,
+      name: TRAINER.name,
+      email: TRAINER.email,
+      setupTokenHash: invites.hash(TOKEN),
+      setupExpiresAt: new Date(Date.now() + 60_000),
+      passwordHash: null as string | null,
+      deactivatedAt: null as Date | null,
+    });
+
+    it('reports the coach name, and that this is a first password', async () => {
+      accounts.findTrainerBySetupHash.mockResolvedValue(live());
+
+      await expect(service.lookupCoachSetup(TOKEN)).resolves.toEqual({
+        coachName: TRAINER.name,
+        isReset: false,
+      });
+    });
+
+    it('reports a reset when the coach already had a password', async () => {
+      accounts.findTrainerBySetupHash.mockResolvedValue({ ...live(), passwordHash: 'old-hash' });
+
+      await expect(service.lookupCoachSetup(TOKEN)).resolves.toMatchObject({ isReset: true });
+    });
+
+    it('sets the password and signs the coach in', async () => {
+      accounts.findTrainerBySetupHash.mockResolvedValue(live());
+      passwords.hash.mockResolvedValue('hashed-new');
+      passwords.compare.mockResolvedValue(true);
+
+      const result = await service.acceptCoachSetup({ token: TOKEN, password: 'brand-new-pass' });
+
+      expect(result.role).toBe(Role.Trainer);
+      expect(accounts.acceptCoachSetup).toHaveBeenCalledWith(TRAINER.id, 'hashed-new');
+      // The new mark is what ends every session opened under the old password.
+      expect(jwt.signAsync).toHaveBeenCalledWith({
+        sub: TRAINER.id,
+        role: Role.Trainer,
+        pwd: passwordMark('hashed-new'),
+      });
+    });
+
+    it.each([
+      ['an unknown token', null],
+      ['an expired link', { ...live(), setupExpiresAt: new Date(Date.now() - 1000) }],
+      ['a link with no expiry at all', { ...live(), setupExpiresAt: null }],
+      ['a spent link', { ...live(), setupTokenHash: null }],
+      ['a suspended coach', { ...live(), deactivatedAt: new Date() }],
+    ])('refuses %s with the one generic message', async (_case, row) => {
+      accounts.findTrainerBySetupHash.mockResolvedValue(row);
+
+      await expect(service.lookupCoachSetup(TOKEN)).rejects.toThrow(
+        'الرابط غير صالح أو انتهت صلاحيته. اطلب رابطًا جديدًا من إدارة المنصة.',
+      );
+      await expect(
+        service.acceptCoachSetup({ token: TOKEN, password: 'brand-new-pass' }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(accounts.acceptCoachSetup).not.toHaveBeenCalled();
     });
   });
 

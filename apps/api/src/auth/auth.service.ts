@@ -3,12 +3,14 @@ import { JwtService } from '@nestjs/jwt';
 import { Role } from '@wizzapp/shared';
 import type {
   AuthenticatedUser,
+  CoachSetupLookupResponse,
   JwtPayload,
   LoginResponse,
   PasswordChangedResponse,
 } from '@wizzapp/shared';
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { AuthRepository } from './auth.repository';
+import { AuthRepository, type CoachSetupCandidate } from './auth.repository';
+import { AcceptCoachSetupDto } from './dto/accept-coach-setup.dto';
 import { AcceptInviteDto } from './dto/accept-invite.dto';
 import { InviteService } from './invite.service';
 import { ChangePasswordDto } from './dto/change-password.dto';
@@ -27,11 +29,23 @@ export class AuthService {
   async login(dto: LoginDto): Promise<LoginResponse> {
     const email = dto.email.trim().toLowerCase();
 
-    // Trainer first: there is exactly one, and the two tables share a unique
-    // email space in practice, so at most one branch can match.
+    // Admin first, then trainer, then client. The three tables share a unique
+    // email space in practice, so at most one branch can match; the order is
+    // only about which lookup to spend first.
+    const admin = await this.accounts.findAdminByEmail(email);
+    if (admin) {
+      return this.issue(admin, Role.Admin, dto.password);
+    }
+
     const trainer = await this.accounts.findTrainerByEmail(email);
     if (trainer) {
-      return this.issue(trainer, Role.Trainer, dto.password);
+      // Check the password first regardless, so a suspended account cannot be
+      // distinguished from a live one by how fast the request comes back.
+      const response = await this.issue(trainer, Role.Trainer, dto.password);
+      if (trainer.deactivatedAt) {
+        throw new UnauthorizedException(DEACTIVATED_MESSAGE);
+      }
+      return response;
     }
 
     const client = await this.accounts.findClientByEmail(email);
@@ -96,7 +110,9 @@ export class AuthService {
         ? await this.accounts.findTrainerById(payload.sub)
         : payload.role === Role.Client
           ? await this.accounts.findClientById(payload.sub)
-          : null;
+          : payload.role === Role.Admin
+            ? await this.accounts.findAdminById(payload.sub)
+            : null;
 
     // The account may have been deleted since the token was issued.
     if (!account) {
@@ -108,6 +124,12 @@ export class AuthService {
     // week.
     if ('archivedAt' in account && account.archivedAt) {
       throw new UnauthorizedException(ARCHIVED_MESSAGE);
+    }
+
+    // The same argument for a coach an admin has suspended — and it matters
+    // more, because a coach holds other people's data.
+    if ('deactivatedAt' in account && account.deactivatedAt) {
+      throw new UnauthorizedException(DEACTIVATED_MESSAGE);
     }
 
     // Changing a password is how someone shuts out whoever learned the old
@@ -144,6 +166,62 @@ export class AuthService {
     await this.accounts.acceptInvite(client.id, passwordHash);
 
     return this.issue({ ...client, passwordHash }, Role.Client, dto.password);
+  }
+
+  /**
+   * `GET /auth/coach-setup/:token`
+   *
+   * The coach half of the admin's "register a coach" and "issue a reset"
+   * actions. Public and guessable by construction, so it says as little as the
+   * trainee invite above: the coach's name if the link is live, and one
+   * generic message for every other case.
+   */
+  async lookupCoachSetup(token: string): Promise<CoachSetupLookupResponse> {
+    const coach = await this.resolveCoachSetup(token);
+    // Whether this is a first password or a replacement is the one extra fact
+    // the page needs, and it gives nothing away: the holder of a live link
+    // already has the account.
+    return { coachName: coach.name, isReset: coach.passwordHash !== null };
+  }
+
+  /**
+   * `POST /auth/coach-setup`
+   *
+   * Sets the password and signs them straight in, so the admin never knows it
+   * and the coach never has to log in twice. Setting it changes the `pwd`
+   * claim, which ends every session opened under the old password — which is
+   * the point of a reset.
+   */
+  async acceptCoachSetup(dto: AcceptCoachSetupDto): Promise<LoginResponse> {
+    const coach = await this.resolveCoachSetup(dto.token);
+    const passwordHash = await this.passwords.hash(dto.password);
+
+    await this.accounts.acceptCoachSetup(coach.id, passwordHash);
+
+    return this.issue({ ...coach, passwordHash }, Role.Trainer, dto.password);
+  }
+
+  /**
+   * The shared half of the two endpoints above. Never explains itself.
+   *
+   * Unlike a trainee's invite this does *not* refuse an account that already
+   * has a password — a reset has to work for exactly that account. What keeps
+   * the link single-use is that accepting it clears both columns in one write.
+   */
+  private async resolveCoachSetup(token: string): Promise<CoachSetupCandidate> {
+    const coach = await this.accounts.findTrainerBySetupHash(this.invites.hash(token));
+
+    if (
+      !coach ||
+      !coach.setupTokenHash ||
+      !this.invites.matches(coach.setupTokenHash, this.invites.hash(token)) ||
+      this.invites.isExpired(coach.setupExpiresAt) ||
+      coach.deactivatedAt !== null
+    ) {
+      throw new BadRequestException(INVALID_SETUP_MESSAGE);
+    }
+
+    return coach;
   }
 
   /** The shared half of the two endpoints above. Never explains itself. */
@@ -211,6 +289,14 @@ const INVALID_INVITE_MESSAGE = 'الرابط غير صالح أو انتهت ص�
 
 /** Says the account is closed without hinting at why, or by whom. */
 const ARCHIVED_MESSAGE = 'هذا الحساب موقوف. تواصل مع مدربك.';
+
+/** The same, for a coach an admin suspended. Points at the only party who can
+    undo it without naming them as an administrator. */
+const DEACTIVATED_MESSAGE = 'هذا الحساب موقوف. تواصل مع إدارة المنصة.';
+
+/** One message for every way a coach setup link can fail, so it reveals nothing. */
+const INVALID_SETUP_MESSAGE =
+  'الرابط غير صالح أو انتهت صلاحيته. اطلب رابطًا جديدًا من إدارة المنصة.';
 
 /** A real bcrypt hash of a value nobody can guess; only used to equalise timing. */
 const DUMMY_HASH = '$2b$12$C6UzMDM.H6dfI/f/IKcEeO6b5T3dGX4z3n0lQm0K4qBqNqQ8oNQZa';

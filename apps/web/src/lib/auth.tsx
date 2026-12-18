@@ -28,7 +28,13 @@ interface AuthState {
 
 const AuthContext = createContext<AuthState | null>(null);
 
+/**
+ * Where a role lands after signing in. `useRequireRole` also sends anyone who
+ * wanders into the wrong section here, so every role in the union needs a
+ * home — a missing branch would bounce them into a redirect loop.
+ */
 export function homeFor(role: Role): string {
+  if (role === Role.Admin) return '/admin';
   return role === Role.Trainer ? '/trainer' : '/client';
 }
 

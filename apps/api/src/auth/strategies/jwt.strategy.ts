@@ -7,6 +7,14 @@ import { ExtractJwt, Strategy } from 'passport-jwt';
 import { authConfig } from '../../config/auth.config';
 import { AuthService } from '../auth.service';
 
+/**
+ * Roles this build knows how to resolve into a principal. Checked as a closed
+ * set rather than a chain of `!==`, so an unknown or invented `role` claim is
+ * refused here instead of reaching `validatePayload` — a token claiming a role
+ * the API has never heard of is not a token to look up.
+ */
+const KNOWN_ROLES: ReadonlySet<string> = new Set<string>([Role.Trainer, Role.Client, Role.Admin]);
+
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
   constructor(
@@ -26,7 +34,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
    * rather than at token expiry.
    */
   async validate(payload: JwtPayload): Promise<AuthenticatedUser> {
-    if (!payload?.sub || (payload.role !== Role.Trainer && payload.role !== Role.Client)) {
+    if (!payload?.sub || !KNOWN_ROLES.has(payload.role)) {
       throw new UnauthorizedException('رمز الدخول غير صالح');
     }
     return this.authService.validatePayload(payload);

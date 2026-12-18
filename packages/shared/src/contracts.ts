@@ -646,3 +646,218 @@ export const ACCESS_REQUEST = {
 export interface AccessRequestReceived {
   received: true;
 }
+
+/* ------------------------------------------------------------------ *
+ * Platform administration (مشرف النظام)
+ *
+ * Everything below is served only to `Role.Admin`. The vocabulary is the
+ * schema's, not the console's: a **coach** is a `Trainer` (المدرب) and a
+ * **trainee** is a `Client` (المتدرب). The admin console reads across every
+ * coach, which is the one thing no coach-scoped route may ever do.
+ * ------------------------------------------------------------------ */
+
+/**
+ * A coach as the console lists them.
+ *
+ * `setupStatus` reuses `InviteStatus` on purpose: a coach an admin has just
+ * registered is in exactly the state a freshly-invited trainee is in — the
+ * account exists, has no password, and cannot sign in until they follow their
+ * one-time link.
+ */
+export interface AdminCoachRow {
+  id: string;
+  name: string;
+  email: string;
+  setupStatus: InviteStatus;
+  createdAt: string;
+  /**
+   * When an admin suspended the account, or null while it is live. A
+   * deactivated coach cannot sign in and every session they had ends at once;
+   * their trainees, programmes and history are untouched.
+   */
+  deactivatedAt: string | null;
+  /** Trainees currently on their roster. */
+  traineeCount: number;
+  /** Trainees they archived — kept, but off the roster. */
+  archivedTraineeCount: number;
+}
+
+/** One coach, opened. */
+export interface AdminCoachDetail extends AdminCoachRow {
+  /** 1 = Monday … 7 = Sunday. Their own setting, shown read-only here. */
+  weekStartDay: WeekStartDay;
+  /** Workout programmes across their whole roster. */
+  programCount: number;
+  /** How many of those the trainee can actually see. */
+  publishedProgramCount: number;
+  templateCount: number;
+  libraryItemCount: number;
+  checkInFormCount: number;
+  /** Their roster, newest first. */
+  trainees: AdminTraineeRow[];
+  /** Admin actions taken against this coach, newest first. */
+  recentActions: AdminAuditEntry[];
+}
+
+/**
+ * A trainee as the console lists them — every trainee on the platform, each
+ * carrying the coach they belong to.
+ *
+ * Deliberately thinner than the coach's own `ClientSummary`: an operator is
+ * triaging accounts, not coaching anyone, so there is no weight, no goal and
+ * no programme here.
+ */
+export interface AdminTraineeRow {
+  id: string;
+  name: string;
+  email: string;
+  coachId: string;
+  coachName: string;
+  setupStatus: InviteStatus;
+  createdAt: string;
+  archivedAt: string | null;
+  /** ISO date of their most recent daily log, or null if they never logged. */
+  lastLogDate: string | null;
+  /** Days logged in the last 7 calendar days, 0–7. */
+  daysLoggedThisWeek: number;
+}
+
+/**
+ * `POST /admin/coaches` and `POST /admin/coaches/:id/password-reset`.
+ *
+ * The admin never learns, sets or is shown a password: both endpoints answer
+ * with a one-time link the coach follows to choose their own. This response
+ * is the only place the raw token ever exists outside the coach's browser.
+ */
+export interface CoachSetupLinkResponse {
+  coachId: string;
+  setupUrl: string;
+  /** When the link stops working, ISO-8601. */
+  expiresAt: string;
+}
+
+/** `GET /auth/coach-setup/:token` — what the setup page shows before the form. */
+export interface CoachSetupLookupResponse {
+  coachName: string;
+  /** True when this link is resetting a password rather than setting the first. */
+  isReset: boolean;
+}
+
+/**
+ * What an admin did, as a closed set. Strings rather than free text because
+ * the console filters on them and because an audit trail whose vocabulary
+ * drifts is an audit trail nobody can query.
+ */
+export type AdminAction =
+  | 'COACH_REGISTERED'
+  | 'COACH_DEACTIVATED'
+  | 'COACH_REACTIVATED'
+  | 'COACH_PASSWORD_RESET_ISSUED'
+  | 'TRAINEE_REASSIGNED';
+
+export const ADMIN_ACTIONS: readonly AdminAction[] = [
+  'COACH_REGISTERED',
+  'COACH_DEACTIVATED',
+  'COACH_REACTIVATED',
+  'COACH_PASSWORD_RESET_ISSUED',
+  'TRAINEE_REASSIGNED',
+];
+
+/** What kind of account an audit entry was about. */
+export type AdminTargetType = 'coach' | 'trainee';
+
+/**
+ * One line of the audit trail.
+ *
+ * `adminName` and `adminEmail` are snapshots taken when the action happened,
+ * not a join: an admin account removed later must not quietly erase who did
+ * what. `detail` holds the few extra facts a line needs to be readable on its
+ * own — which coach a trainee moved from and to, for instance.
+ */
+export interface AdminAuditEntry {
+  id: string;
+  /** ISO-8601 timestamp. */
+  at: string;
+  adminName: string;
+  adminEmail: string;
+  action: AdminAction;
+  targetType: AdminTargetType;
+  targetId: string;
+  /** The name the target had at the time, so a rename does not rewrite history. */
+  targetLabel: string;
+  detail: AdminAuditDetail;
+}
+
+/** The extra facts an entry carries. Every field is optional by design. */
+export interface AdminAuditDetail {
+  fromCoachId?: string;
+  fromCoachName?: string;
+  toCoachId?: string;
+  toCoachName?: string;
+}
+
+/** The audit log never returns more than this in one page. */
+export const ADMIN_AUDIT_PAGE_SIZE = 50;
+
+/** One week of new accounts, for the signups strip on the dashboard. */
+export interface AdminSignupPoint {
+  /** First day of the week, `YYYY-MM-DD`. */
+  weekStart: string;
+  coaches: number;
+  trainees: number;
+}
+
+/** How many weeks of signups the dashboard plots. */
+export const ADMIN_SIGNUP_WEEKS = 8;
+
+/**
+ * `GET /admin/overview` — the numbers an operator opens the console for.
+ *
+ * Counts are platform-wide and include every coach. "This week" means the
+ * platform week (`WEEK_START_DAY`) in `APP_TIMEZONE`, resolved on the server,
+ * so two admins in two timezones read the same figures.
+ */
+export interface AdminOverview {
+  /** The server's calendar day the figures were computed for, `YYYY-MM-DD`. */
+  asOf: string;
+  coaches: {
+    total: number;
+    active: number;
+    deactivated: number;
+    /** Registered, link issued, password never set. */
+    pendingSetup: number;
+  };
+  trainees: {
+    total: number;
+    active: number;
+    archived: number;
+    pendingInvite: number;
+  };
+  activity: {
+    /** Active trainees with a daily log dated today. */
+    loggedToday: number;
+    /** Active trainees with at least one log in the last 7 days. */
+    loggedThisWeek: number;
+    /** Active trainees with no log for three days or more. */
+    quiet: number;
+    activePrograms: number;
+    publishedPrograms: number;
+  };
+  checkIns: {
+    /** Active assignments across the platform — what is expected each week. */
+    assigned: number;
+    /**
+     * Submissions filed in the last 7 days.
+     *
+     * Counted by when they arrived rather than by which period they are filed
+     * under, because `periodStart` is resolved against each coach's own
+     * `weekStartDay` — two coaches on different week starts have different
+     * current periods, and a platform-wide figure cannot be filed under both.
+     */
+    submittedThisWeek: number;
+    /** `submittedThisWeek / assigned`, 0–1. Null when nothing is assigned. */
+    rate: number | null;
+  };
+  /** Oldest week first, ending with the current one. */
+  signups: AdminSignupPoint[];
+}

@@ -1,4 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import request from 'supertest';
 import {
@@ -13,6 +14,18 @@ import { createTestApp, uniqueEmail } from './setup';
 const API = '/api/v1';
 const TRAINER_PASSWORD = 'TrainerPass123';
 const CLIENT_PASSWORD = 'ClientPass123';
+
+/**
+ * Reads a token's claims without verifying it.
+ *
+ * Only used to lift the `pwd` claim off a real token so the forgery tests can
+ * re-sign it under a different role — which is the attack those tests are
+ * checking, and it needs the genuine mark to get as far as the role check.
+ */
+function decodeJwt(token: string): { sub: string; role: string; pwd: string } {
+  const [, payload] = token.split('.');
+  return JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+}
 
 /** Today in UTC as YYYY-MM-DD — the same convention DailyLog stores. */
 const TODAY = new Date().toISOString().slice(0, 10);
@@ -2027,6 +2040,602 @@ describe('Personal Training Platform (e2e)', () => {
 
       // And it can no longer be answered.
       await http.get(`${API}/checkins/${formId}`).set(asClient()).expect(404);
+    });
+  });
+
+  /**
+   * The admin console (مشرف النظام).
+   *
+   * The first block below is the one that matters most on this whole feature:
+   * a coach's token and a trainee's token must reach **none** of these routes.
+   * It is written against a list of every admin route rather than a sample, so
+   * a route added without `@Roles(Role.Admin)` fails here rather than shipping.
+   */
+  describe('the admin console', () => {
+    const ADMIN_PASSWORD = 'AdminPass123';
+
+    let adminId: string;
+    let adminToken: string;
+    let adminEmail: string;
+    /** Coaches this block registers, torn down afterwards. */
+    const registeredCoachIds: string[] = [];
+
+    const asAdmin = () => ({ Authorization: `Bearer ${adminToken}` });
+
+    beforeAll(async () => {
+      adminEmail = uniqueEmail('admin');
+      const admin = await prisma.admin.create({
+        data: {
+          name: 'مشرف الاختبار',
+          email: adminEmail,
+          passwordHash: await bcrypt.hash(ADMIN_PASSWORD, 10),
+        },
+      });
+      adminId = admin.id;
+
+      const { body } = await http
+        .post(`${API}/auth/login`)
+        .send({ email: adminEmail, password: ADMIN_PASSWORD })
+        .expect(200);
+
+      expect(body.role).toBe('admin');
+      adminToken = body.accessToken;
+    }, 30_000);
+
+    afterAll(async () => {
+      for (const id of registeredCoachIds) {
+        await prisma.trainer.delete({ where: { id } }).catch(() => undefined);
+      }
+      if (adminId) {
+        // Cascades nothing; the audit entries keep their snapshots with
+        // adminId nulled, which is the behaviour asserted further down.
+        await prisma.admin.delete({ where: { id: adminId } }).catch(() => undefined);
+      }
+    });
+
+    /** Every route on the admin controller, as a method/path pair. */
+    const ADMIN_ROUTES: [string, string][] = [
+      ['get', '/admin/overview'],
+      ['get', '/admin/coaches'],
+      ['post', '/admin/coaches'],
+      ['get', '/admin/coaches/00000000-0000-4000-8000-000000000000'],
+      ['post', '/admin/coaches/00000000-0000-4000-8000-000000000000/password-reset'],
+      ['post', '/admin/coaches/00000000-0000-4000-8000-000000000000/deactivate'],
+      ['delete', '/admin/coaches/00000000-0000-4000-8000-000000000000/deactivate'],
+      ['get', '/admin/trainees'],
+      ['post', '/admin/trainees/00000000-0000-4000-8000-000000000000/coach'],
+      ['get', '/admin/audit-log'],
+    ];
+
+    describe('is closed to every other role', () => {
+      it.each(ADMIN_ROUTES)('refuses a coach token on %s %s', (method, path) =>
+        http[method as 'get'](`${API}${path}`).set(asTrainer()).expect(403),
+      );
+
+      it.each(ADMIN_ROUTES)('refuses a trainee token on %s %s', (method, path) =>
+        http[method as 'get'](`${API}${path}`).set(asClient()).expect(403),
+      );
+
+      it.each(ADMIN_ROUTES)('refuses an unauthenticated request on %s %s', (method, path) =>
+        http[method as 'get'](`${API}${path}`).expect(401),
+      );
+
+      /**
+       * The escalation attempt this role is built against: a coach re-signs
+       * their *own* payload with `role: "admin"`. The signature verifies —
+       * it is a genuinely signed token — so the only thing between them and
+       * the console is that `validatePayload` looks the id up in the table
+       * the claimed role names, finds no admin, and refuses.
+       *
+       * Signed here with the application's real secret, so this is not a
+       * test of a fake token: it is the real forgery.
+       */
+      it('refuses a coach id re-signed as an admin', async () => {
+        const jwt = app.get(JwtService);
+        const theirs = decodeJwt(trainerToken);
+
+        const forged = await jwt.signAsync({
+          sub: trainerId,
+          role: 'admin',
+          pwd: theirs.pwd,
+        });
+
+        await http
+          .get(`${API}/admin/overview`)
+          .set({ Authorization: `Bearer ${forged}` })
+          .expect(401);
+      });
+
+      /** And the same forgery in the other direction, for completeness. */
+      it('refuses an admin id re-signed as a coach', async () => {
+        const jwt = app.get(JwtService);
+        const theirs = decodeJwt(adminToken);
+
+        const forged = await jwt.signAsync({ sub: adminId, role: 'trainer', pwd: theirs.pwd });
+
+        await http
+          .get(`${API}/clients`)
+          .set({ Authorization: `Bearer ${forged}` })
+          .expect(401);
+      });
+
+      /** An invented role must not even reach a lookup. */
+      it('refuses a token claiming a role that does not exist', async () => {
+        const jwt = app.get(JwtService);
+        const theirs = decodeJwt(adminToken);
+
+        const forged = await jwt.signAsync({ sub: adminId, role: 'superadmin', pwd: theirs.pwd });
+
+        await http
+          .get(`${API}/admin/overview`)
+          .set({ Authorization: `Bearer ${forged}` })
+          .expect(401);
+      });
+
+      /** There must be no way to mint an admin over HTTP, from any role. */
+      it.each([
+        ['/admin/admins', 'post'],
+        ['/auth/register-admin', 'post'],
+        ['/admin/coaches/promote', 'post'],
+      ])('has no %s route that could create one', (path) =>
+        http.post(`${API}${path}`).set(asAdmin()).expect(404),
+      );
+    });
+
+    describe('the dashboard', () => {
+      it('reports platform-wide figures', async () => {
+        const { body } = await http.get(`${API}/admin/overview`).set(asAdmin()).expect(200);
+
+        expect(body.asOf).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+        // At minimum this run's own trainer and clients.
+        expect(body.coaches.total).toBeGreaterThanOrEqual(1);
+        expect(body.trainees.total).toBeGreaterThanOrEqual(1);
+        expect(body.coaches.active).toBe(body.coaches.total - body.coaches.deactivated);
+        expect(body.signups).toHaveLength(8);
+        expect(body.signups[7].weekStart).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      });
+    });
+
+    describe('registering a coach', () => {
+      let newCoachId: string;
+      let setupToken: string;
+      let newCoachEmail: string;
+
+      it('creates the account and hands back a one-time link, never a password', async () => {
+        newCoachEmail = uniqueEmail('coach');
+
+        const { body, text } = await http
+          .post(`${API}/admin/coaches`)
+          .set(asAdmin())
+          .send({ name: 'مدرب جديد', email: newCoachEmail })
+          .expect(201);
+
+        newCoachId = body.coachId;
+        registeredCoachIds.push(newCoachId);
+        setupToken = String(body.setupUrl).split('/').pop() as string;
+
+        expect(body.setupUrl).toContain('/coach-setup/');
+        expect(body.expiresAt).toEqual(expect.any(String));
+        // Nothing resembling a credential comes back with it.
+        expect(text).not.toContain('passwordHash');
+        expect(text).not.toContain('setupTokenHash');
+        expect(body).not.toHaveProperty('password');
+      });
+
+      it('stores only the hash of that token', async () => {
+        const row = await prisma.trainer.findUnique({
+          where: { id: newCoachId },
+          select: { passwordHash: true, setupTokenHash: true },
+        });
+
+        expect(row?.passwordHash).toBeNull();
+        expect(row?.setupTokenHash).not.toBe(setupToken);
+        expect(row?.setupTokenHash).toHaveLength(64); // sha256, hex
+      });
+
+      it('leaves the coach unable to sign in until they follow the link', () =>
+        http
+          .post(`${API}/auth/login`)
+          .send({ email: newCoachEmail, password: 'AnyPassword123' })
+          .expect(401));
+
+      it('refuses a second coach on the same address', () =>
+        http
+          .post(`${API}/admin/coaches`)
+          .set(asAdmin())
+          .send({ name: 'مكرر', email: newCoachEmail })
+          .expect(409));
+
+      it('refuses an address already belonging to a trainee', () =>
+        http
+          .post(`${API}/admin/coaches`)
+          .set(asAdmin())
+          .send({ name: 'مكرر', email: clientEmail })
+          .expect(409));
+
+      /**
+       * `CreateCoachDto` has no password field, and `forbidNonWhitelisted` on
+       * the global pipe turns that absence into a refusal rather than a silent
+       * strip. So an admin trying to choose a coach's password does not get a
+       * coach with a different password than they asked for — they get a 400,
+       * and no account at all.
+       */
+      it('refuses the request outright if a password is smuggled in', async () => {
+        const email = uniqueEmail('nopass');
+
+        await http
+          .post(`${API}/admin/coaches`)
+          .set(asAdmin())
+          .send({ name: 'بدون كلمة مرور', email, password: 'SmuggledIn123' })
+          .expect(400);
+
+        expect(await prisma.trainer.count({ where: { email } })).toBe(0);
+      });
+
+      it('tells the setup page who the link belongs to', async () => {
+        const { body } = await http.get(`${API}/auth/coach-setup/${setupToken}`).expect(200);
+
+        expect(body).toEqual({ coachName: 'مدرب جديد', isReset: false });
+      });
+
+      it('says nothing at all about an unknown link', async () => {
+        const { body } = await http.get(`${API}/auth/coach-setup/not-a-real-token`).expect(400);
+
+        expect(body.message).toBe(
+          'الرابط غير صالح أو انتهت صلاحيته. اطلب رابطًا جديدًا من إدارة المنصة.',
+        );
+      });
+
+      it('lets the coach set their own password and signs them straight in', async () => {
+        const { body } = await http
+          .post(`${API}/auth/coach-setup`)
+          .send({ token: setupToken, password: 'CoachChosen123' })
+          .expect(200);
+
+        expect(body.role).toBe('trainer');
+        expect(body.accessToken).toEqual(expect.any(String));
+
+        // And the new credentials really work on a coach-scoped route.
+        await http
+          .get(`${API}/clients`)
+          .set({ Authorization: `Bearer ${body.accessToken}` })
+          .expect(200);
+      });
+
+      it('spends the link, so it cannot be replayed', () =>
+        http
+          .post(`${API}/auth/coach-setup`)
+          .send({ token: setupToken, password: 'SomeoneElse123' })
+          .expect(400));
+    });
+
+    describe('resetting a coach password', () => {
+      let coachId: string;
+      let coachEmail: string;
+      let coachToken: string;
+
+      beforeAll(async () => {
+        coachEmail = uniqueEmail('resettable');
+        const { body } = await http
+          .post(`${API}/admin/coaches`)
+          .set(asAdmin())
+          .send({ name: 'مدرب للإعادة', email: coachEmail })
+          .expect(201);
+
+        coachId = body.coachId;
+        registeredCoachIds.push(coachId);
+
+        const token = String(body.setupUrl).split('/').pop() as string;
+        const { body: signedIn } = await http
+          .post(`${API}/auth/coach-setup`)
+          .send({ token, password: 'FirstPassword123' })
+          .expect(200);
+
+        coachToken = signedIn.accessToken;
+      }, 30_000);
+
+      it('issues a fresh link without ending the coach’s current session', async () => {
+        const { body, text } = await http
+          .post(`${API}/admin/coaches/${coachId}/password-reset`)
+          .set(asAdmin())
+          .expect(200);
+
+        expect(body.setupUrl).toContain('/coach-setup/');
+        expect(text).not.toContain('passwordHash');
+
+        // Nothing about the password has changed yet, so the coach stays in.
+        await http
+          .get(`${API}/clients`)
+          .set({ Authorization: `Bearer ${coachToken}` })
+          .expect(200);
+      });
+
+      it('reports the link as a reset rather than a first password', async () => {
+        const { body: issued } = await http
+          .post(`${API}/admin/coaches/${coachId}/password-reset`)
+          .set(asAdmin())
+          .expect(200);
+
+        const token = String(issued.setupUrl).split('/').pop() as string;
+        const { body } = await http.get(`${API}/auth/coach-setup/${token}`).expect(200);
+
+        expect(body).toEqual({ coachName: 'مدرب للإعادة', isReset: true });
+      });
+
+      /**
+       * The `pwd` claim, doing its job for a reset the coach did not start.
+       * Without it a stolen token would outlive the reset meant to kill it.
+       */
+      it('ends every old session the moment the coach sets a new password', async () => {
+        const { body: issued } = await http
+          .post(`${API}/admin/coaches/${coachId}/password-reset`)
+          .set(asAdmin())
+          .expect(200);
+
+        const token = String(issued.setupUrl).split('/').pop() as string;
+        await http
+          .post(`${API}/auth/coach-setup`)
+          .send({ token, password: 'SecondPassword123' })
+          .expect(200);
+
+        await http
+          .get(`${API}/clients`)
+          .set({ Authorization: `Bearer ${coachToken}` })
+          .expect(401);
+      });
+    });
+
+    describe('suspending a coach', () => {
+      let coachId: string;
+      let coachEmail: string;
+      let coachToken: string;
+
+      beforeAll(async () => {
+        coachEmail = uniqueEmail('suspendable');
+        const { body } = await http
+          .post(`${API}/admin/coaches`)
+          .set(asAdmin())
+          .send({ name: 'مدرب للإيقاف', email: coachEmail })
+          .expect(201);
+
+        coachId = body.coachId;
+        registeredCoachIds.push(coachId);
+
+        const token = String(body.setupUrl).split('/').pop() as string;
+        const { body: signedIn } = await http
+          .post(`${API}/auth/coach-setup`)
+          .send({ token, password: 'WorkingPassword123' })
+          .expect(200);
+
+        coachToken = signedIn.accessToken;
+      }, 30_000);
+
+      /**
+       * A token lives seven days. If suspension only bit at login, a coach
+       * suspended on Monday would keep working until the following Monday.
+       */
+      it('ends the coach’s live session immediately, not at token expiry', async () => {
+        await http
+          .get(`${API}/clients`)
+          .set({ Authorization: `Bearer ${coachToken}` })
+          .expect(200);
+
+        await http.post(`${API}/admin/coaches/${coachId}/deactivate`).set(asAdmin()).expect(204);
+
+        await http
+          .get(`${API}/clients`)
+          .set({ Authorization: `Bearer ${coachToken}` })
+          .expect(401);
+      });
+
+      it('refuses the suspended coach at login too', () =>
+        http
+          .post(`${API}/auth/login`)
+          .send({ email: coachEmail, password: 'WorkingPassword123' })
+          .expect(401));
+
+      it('keeps the account and its data, and lists it under the suspended coaches', async () => {
+        const { body } = await http
+          .get(`${API}/admin/coaches`)
+          .query({ deactivated: 'true' })
+          .set(asAdmin())
+          .expect(200);
+
+        expect(body.map((row: { id: string }) => row.id)).toContain(coachId);
+      });
+
+      it('leaves them out of the live list', async () => {
+        const { body } = await http.get(`${API}/admin/coaches`).set(asAdmin()).expect(200);
+
+        expect(body.map((row: { id: string }) => row.id)).not.toContain(coachId);
+      });
+
+      it('will not issue a setup link for a suspended account', () =>
+        http.post(`${API}/admin/coaches/${coachId}/password-reset`).set(asAdmin()).expect(409));
+
+      it('puts them back, and lets them sign in again', async () => {
+        await http.delete(`${API}/admin/coaches/${coachId}/deactivate`).set(asAdmin()).expect(204);
+
+        await http
+          .post(`${API}/auth/login`)
+          .send({ email: coachEmail, password: 'WorkingPassword123' })
+          .expect(200);
+      });
+    });
+
+    describe('trainees, and the coach they belong to', () => {
+      it('lists every trainee on the platform with their coach', async () => {
+        const { body, text } = await http.get(`${API}/admin/trainees`).set(asAdmin()).expect(200);
+
+        const mine = body.find((row: { id: string }) => row.id === clientId);
+        expect(mine).toMatchObject({ coachId: trainerId, setupStatus: 'ACTIVE' });
+        expect(mine.coachName).toEqual(expect.any(String));
+        expect(text).not.toContain('passwordHash');
+      });
+
+      it('narrows to one coach’s roster', async () => {
+        const { body } = await http
+          .get(`${API}/admin/trainees`)
+          .query({ coachId: trainerId })
+          .set(asAdmin())
+          .expect(200);
+
+        expect(body.length).toBeGreaterThan(0);
+        expect(body.every((row: { coachId: string }) => row.coachId === trainerId)).toBe(true);
+      });
+
+      it('searches by name or email', async () => {
+        const { body } = await http
+          .get(`${API}/admin/trainees`)
+          .query({ search: clientEmail })
+          .set(asAdmin())
+          .expect(200);
+
+        expect(body).toHaveLength(1);
+        expect(body[0].id).toBe(clientId);
+      });
+
+      it('moves a trainee to another coach, keeping their history', async () => {
+        const email = uniqueEmail('movable');
+        const { body: created } = await http
+          .post(`${API}/clients`)
+          .set(asTrainer())
+          .send({ name: 'متدرب للنقل', email, password: CLIENT_PASSWORD })
+          .expect(201);
+
+        // A log, so there is history that has to survive the move.
+        const { body: login } = await http
+          .post(`${API}/auth/login`)
+          .send({ email, password: CLIENT_PASSWORD })
+          .expect(200);
+        await http
+          .post(`${API}/daily-logs`)
+          .set({ Authorization: `Bearer ${login.accessToken}` })
+          .send({ logDate: TODAY, weightKg: 80 })
+          .expect(201);
+
+        const destination = uniqueEmail('destination');
+        const { body: coach } = await http
+          .post(`${API}/admin/coaches`)
+          .set(asAdmin())
+          .send({ name: 'المدرب المستقبِل', email: destination })
+          .expect(201);
+        registeredCoachIds.push(coach.coachId);
+
+        const { body: moved } = await http
+          .post(`${API}/admin/trainees/${created.id}/coach`)
+          .set(asAdmin())
+          .send({ coachId: coach.coachId })
+          .expect(200);
+
+        expect(moved).toMatchObject({
+          id: created.id,
+          coachId: coach.coachId,
+          coachName: 'المدرب المستقبِل',
+        });
+
+        // The old coach can no longer see them; the log is still there.
+        await http.get(`${API}/clients/${created.id}`).set(asTrainer()).expect(404);
+        const logs = await prisma.dailyLog.count({ where: { clientId: created.id } });
+        expect(logs).toBe(1);
+      });
+
+      it('refuses a move to the coach they are already with', () =>
+        http
+          .post(`${API}/admin/trainees/${clientId}/coach`)
+          .set(asAdmin())
+          .send({ coachId: trainerId })
+          .expect(400));
+
+      it('404s on a trainee that does not exist', () =>
+        http
+          .post(`${API}/admin/trainees/00000000-0000-4000-8000-000000000000/coach`)
+          .set(asAdmin())
+          .send({ coachId: trainerId })
+          .expect(404));
+    });
+
+    describe('the audit trail', () => {
+      it('has an entry for everything this suite did, newest first', async () => {
+        const { body } = await http.get(`${API}/admin/audit-log`).set(asAdmin()).expect(200);
+
+        const mine = body.filter((row: { adminEmail: string }) => row.adminEmail === adminEmail);
+        const actions = new Set(mine.map((row: { action: string }) => row.action));
+
+        expect(actions).toContain('COACH_REGISTERED');
+        expect(actions).toContain('COACH_DEACTIVATED');
+        expect(actions).toContain('COACH_REACTIVATED');
+        expect(actions).toContain('COACH_PASSWORD_RESET_ISSUED');
+        expect(actions).toContain('TRAINEE_REASSIGNED');
+
+        const times = mine.map((row: { at: string }) => Date.parse(row.at));
+        expect(times).toEqual([...times].sort((a, b) => b - a));
+      });
+
+      it('names the admin who acted, as a snapshot rather than a join', async () => {
+        const { body } = await http
+          .get(`${API}/admin/audit-log`)
+          .query({ action: 'COACH_REGISTERED' })
+          .set(asAdmin())
+          .expect(200);
+
+        expect(body[0]).toMatchObject({
+          adminEmail,
+          adminName: 'مشرف الاختبار',
+          targetType: 'coach',
+        });
+        expect(body[0].targetLabel).toEqual(expect.any(String));
+      });
+
+      it('records both ends of a reassignment', async () => {
+        const { body } = await http
+          .get(`${API}/admin/audit-log`)
+          .query({ action: 'TRAINEE_REASSIGNED' })
+          .set(asAdmin())
+          .expect(200);
+
+        expect(body[0].detail).toMatchObject({
+          fromCoachName: expect.any(String),
+          toCoachName: 'المدرب المستقبِل',
+        });
+      });
+
+      it('narrows to one account’s history', async () => {
+        const { body: all } = await http.get(`${API}/admin/audit-log`).set(asAdmin()).expect(200);
+        const target = all.find(
+          (row: { action: string; adminEmail: string }) =>
+            row.action === 'COACH_DEACTIVATED' && row.adminEmail === adminEmail,
+        );
+
+        const { body } = await http
+          .get(`${API}/admin/audit-log`)
+          .query({ targetId: target.targetId })
+          .set(asAdmin())
+          .expect(200);
+
+        expect(body.length).toBeGreaterThan(0);
+        expect(body.every((row: { targetId: string }) => row.targetId === target.targetId)).toBe(
+          true,
+        );
+      });
+
+      it('rejects a filter naming an action that does not exist', () =>
+        http
+          .get(`${API}/admin/audit-log`)
+          .query({ action: 'DELETE_EVERYTHING' })
+          .set(asAdmin())
+          .expect(400));
+
+      /** Reads are not logged — only the five actions that change something. */
+      it('does not log the pages an admin merely looked at', async () => {
+        const before = await prisma.adminAuditLog.count({ where: { adminEmail } });
+
+        await http.get(`${API}/admin/overview`).set(asAdmin()).expect(200);
+        await http.get(`${API}/admin/coaches`).set(asAdmin()).expect(200);
+        await http.get(`${API}/admin/trainees`).set(asAdmin()).expect(200);
+
+        expect(await prisma.adminAuditLog.count({ where: { adminEmail } })).toBe(before);
+      });
     });
   });
 
