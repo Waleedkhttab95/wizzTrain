@@ -489,3 +489,41 @@ model CheckInAnswer {
   @@index([questionId])
   @@map("checkin_answers")
 }
+
+/// How many trainees a coach follows today, as a band rather than a figure.
+///
+/// A band is what the landing-page form can honestly ask for — nobody knows
+/// their exact count mid-form — and it is the segmentation the pricing
+/// decision needs. Values are spelled out because a Prisma enum member cannot
+/// begin with a digit.
+enum TraineeBand {
+  UP_TO_5
+  FROM_6_TO_15
+  FROM_16_TO_30
+  OVER_30
+}
+
+/// A coach asking for an account, from the landing page's request-access form.
+///
+/// There is no self-service trainer sign-up, so this is the only door on the
+/// public page and the row exists to let a human reply on WhatsApp.
+///
+/// It holds the least that makes that call possible and nothing else: a name,
+/// a number, a band, and when it arrived. Deliberately no email, no free-text
+/// field, no IP address and no user agent — this is an unauthenticated public
+/// write, and anything collected here is personal data belonging to someone
+/// who has not yet agreed to anything. The contents are never logged: the
+/// HTTP interceptor records method, path, status and duration only.
+model AccessRequest {
+  id          String      @id @default(uuid())
+  name        String
+  /// As the coach typed it, normalised to `+` and digits by the DTO. Not
+  /// unique: a coach who asks twice is a coach to call, not an error.
+  whatsapp    String
+  traineeBand TraineeBand
+  createdAt   DateTime    @default(now())
+
+  /// The only way this table is ever read: newest first.
+  @@index([createdAt])
+  @@map("access_requests")
+}

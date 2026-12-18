@@ -2098,6 +2098,67 @@ describe('Personal Training Platform (e2e)', () => {
     });
   });
 
+  describe('request access (public landing-page form)', () => {
+    const form = (over: Record<string, unknown> = {}) => ({
+      name: 'مدرب من الصفحة',
+      whatsapp: '0501234567',
+      traineeBand: 'FROM_6_TO_15',
+      ...over,
+    });
+
+    /** Namespaced by name so the suite only ever removes its own rows. */
+    afterAll(async () => {
+      await prisma.accessRequest.deleteMany({ where: { name: { contains: 'من الصفحة' } } });
+    });
+
+    it('takes a request with no token at all and answers only "received"', async () => {
+      const { body } = await http.post(`${API}/access-requests`).send(form()).expect(201);
+
+      expect(body).toEqual({ received: true });
+    });
+
+    it('stores the three fields, the number normalised, and nothing more', async () => {
+      await http
+        .post(`${API}/access-requests`)
+        .send(form({ name: 'فهد من الصفحة', whatsapp: '+966 50 765 4321', traineeBand: 'OVER_30' }))
+        .expect(201);
+
+      const row = await prisma.accessRequest.findFirst({
+        where: { name: 'فهد من الصفحة' },
+        orderBy: { createdAt: 'desc' },
+      });
+
+      expect(row).toMatchObject({
+        name: 'فهد من الصفحة',
+        whatsapp: '+966507654321',
+        traineeBand: 'OVER_30',
+      });
+      expect(Object.keys(row ?? {}).sort()).toEqual([
+        'createdAt',
+        'id',
+        'name',
+        'traineeBand',
+        'whatsapp',
+      ]);
+    });
+
+    it('refuses junk in Arabic rather than storing it', async () => {
+      const { body } = await http
+        .post(`${API}/access-requests`)
+        .send(form({ whatsapp: 'كلّمني' }))
+        .expect(400);
+
+      expect(String(body.message)).toContain('رقم واتساب غير صالح');
+    });
+
+    it('refuses a band it does not define', async () => {
+      await http
+        .post(`${API}/access-requests`)
+        .send(form({ traineeBand: 'MANY' }))
+        .expect(400);
+    });
+  });
+
   describe('health', () => {
     it('is public and reports the database', async () => {
       const { body } = await http.get(`${API}/health`).expect(200);

@@ -617,3 +617,32 @@ export interface WeeklyCheckInView {
   submittedAt: string | null;
   answers: CheckInAnswerView[];
 }
+
+/* ── Request access (public landing page) ──────────────────────────────── */
+
+/**
+ * How many trainees a coach follows today. A band, not a figure: nobody knows
+ * their exact count while filling in a form, and the band is what a pricing
+ * decision can actually be made on.
+ */
+export const TRAINEE_BANDS = ['UP_TO_5', 'FROM_6_TO_15', 'FROM_16_TO_30', 'OVER_30'] as const;
+export type TraineeBand = (typeof TRAINEE_BANDS)[number];
+
+/** Field limits the public request-access endpoint enforces. */
+export const ACCESS_REQUEST = {
+  nameMin: 2,
+  nameMax: 120,
+  /** Digits after normalisation, `+` excluded: 9 covers `5XXXXXXXX`, 15 is E.164. */
+  whatsappMinDigits: 9,
+  whatsappMaxDigits: 15,
+} as const;
+
+/**
+ * All the endpoint says back.
+ *
+ * Deliberately not the stored row: an unauthenticated caller gets no id to
+ * probe with and no echo of what was written.
+ */
+export interface AccessRequestReceived {
+  received: true;
+}
