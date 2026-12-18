@@ -1,7 +1,7 @@
 import { ADMIN_SIGNUP_WEEKS } from '@wizzapp/shared';
 import { parseIsoDate } from '../common/utils/date.util';
 import type { PlatformCounts } from './admin.repository';
-import { bucketSignups, signupWindowStart, toOverview } from './platform-stats';
+import { bucketSignups, countAnswered, signupWindowStart, toOverview } from './platform-stats';
 
 /** A Monday, so the buckets below line up with WEEK_START_DAY = 1. */
 const WEEK_START = parseIsoDate('2026-12-14');
@@ -152,5 +152,47 @@ describe('toOverview', () => {
 
   it('stamps the day the figures were computed for', () => {
     expect(toOverview(NO_COUNTS, [], WEEK_START).asOf).toBe('2026-12-14');
+  });
+});
+
+describe('countAnswered', () => {
+  const pair = (clientId: string, formId: string) => ({ clientId, formId });
+
+  it('counts an assignment once however many times its pair submitted', () => {
+    // The bug this replaced: one weekly assignment can hold two submissions
+    // inside a seven-day window — last period answered late, this period
+    // answered early — and counting raw submissions put the rate at 200%.
+    const assignments = [pair('c1', 'f1')];
+    const submissions = [pair('c1', 'f1'), pair('c1', 'f1')];
+
+    expect(countAnswered(assignments, submissions)).toBe(1);
+  });
+
+  it('never exceeds the number of assignments', () => {
+    const assignments = [pair('c1', 'f1'), pair('c2', 'f1')];
+    const submissions = [
+      pair('c1', 'f1'),
+      pair('c1', 'f1'),
+      pair('c2', 'f1'),
+      pair('c3', 'f1'),
+      pair('c2', 'f2'),
+    ];
+
+    expect(countAnswered(assignments, submissions)).toBeLessThanOrEqual(assignments.length);
+    expect(countAnswered(assignments, submissions)).toBe(2);
+  });
+
+  it('ignores a submission whose assignment is no longer active', () => {
+    // c2's assignment was switched off, so it is absent from the denominator
+    // and its submission must be absent from the numerator too.
+    expect(countAnswered([pair('c1', 'f1')], [pair('c1', 'f1'), pair('c2', 'f1')])).toBe(1);
+  });
+
+  it("does not match a client against another client's form", () => {
+    expect(countAnswered([pair('c1', 'f1')], [pair('c1', 'f2'), pair('c2', 'f1')])).toBe(0);
+  });
+
+  it('counts nothing when there are no submissions', () => {
+    expect(countAnswered([pair('c1', 'f1'), pair('c2', 'f2')], [])).toBe(0);
   });
 });

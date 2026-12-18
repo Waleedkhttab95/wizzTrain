@@ -62,7 +62,7 @@ export function SetupLinkPanel({
 
       {isReset && (
         <p className="rounded-[12px] border border-warn/30 bg-warn-ghost px-4 py-3 text-[13.5px] leading-relaxed text-warn">
-          جلسات المدرب الحالية تستمر شغّالة إلى أن يفتح الرابط ويختار كلمة مرور جديدة —
+          جلسات المدرب الحالية تظل سارية إلى أن يفتح الرابط ويختار كلمة مرور جديدة —
           وعندها تنتهي كل جلساته القديمة.
         </p>
       )}

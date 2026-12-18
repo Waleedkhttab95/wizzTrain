@@ -28,8 +28,9 @@
  *   Creating one has to be a thing somebody meant to do.
  *
  * The password is read from a prompt, never from an argument or an env var, so
- * it stays out of shell history and process listings, and it is never echoed
- * back or logged. Nobody but the person at the keyboard learns it. The display
+ * it stays out of shell history and process listings, and it is not echoed as
+ * it is typed — readline echoes by default, so the prompt writes through a
+ * stream that is muted for the duration of the answer. Nobody but the person at the keyboard learns it. The display
  * name *is* an argument, because it is not a secret — and keeping the prompt
  * to a single question is what lets the command be driven from a script when
  * someone needs to, without the password ever becoming an argument too.
@@ -37,6 +38,7 @@
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { createInterface } from 'node:readline/promises';
+import { Writable } from 'node:stream';
 
 /** Matching the API's own floor and bcrypt's 72-byte truncation point. */
 const MIN_PASSWORD = 8;
@@ -79,11 +81,31 @@ async function main(): Promise<void> {
     if (trainer) throw new Error(`${email} is already a coach. Use a separate address.`);
     if (client) throw new Error(`${email} is already a trainee. Use a separate address.`);
 
-    const prompt = createInterface({ input: process.stdin, output: process.stdout });
-    const password = (
-      await prompt.question(`Password for ${email} (${MIN_PASSWORD}-${MAX_PASSWORD} chars): `)
-    ).trim();
+    // Muted only while the answer is being typed: the question itself is
+    // written by `question()` before `muted` flips, so the prompt still shows.
+    let muted = false;
+    const output = new Writable({
+      write(chunk: Buffer | string, encoding, done) {
+        if (!muted) process.stdout.write(chunk, encoding);
+        done();
+      },
+    });
+
+    const prompt = createInterface({ input: process.stdin, output, terminal: true });
+    const answer = prompt.question(
+      `Password for ${email} (${MIN_PASSWORD}-${MAX_PASSWORD} chars): `,
+    );
+    muted = true;
+    // Not trimmed. `POST /auth/login` compares the password exactly as sent,
+    // so trimming here would hash something other than what the admin types
+    // at the sign-in form — and with no admin reset route and this command
+    // refusing an address that already exists, that is a locked-out account
+    // only a hand-written DELETE can recover.
+    const password = await answer;
+    muted = false;
     prompt.close();
+    // The newline the terminal would have echoed with Return.
+    process.stdout.write('\n');
 
     if (password.length < MIN_PASSWORD || password.length > MAX_PASSWORD) {
       throw new Error(`The password must be ${MIN_PASSWORD} to ${MAX_PASSWORD} characters.`);

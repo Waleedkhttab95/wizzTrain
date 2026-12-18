@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { countAnswered } from './platform-stats';
 
 /** A coach row as the console lists them, before the counts are attached. */
 export interface CoachRow {
@@ -275,8 +276,8 @@ export class AdminRepository {
       quiet,
       activePrograms,
       publishedPrograms,
-      assignedCheckIns,
-      checkInsSubmittedRecently,
+      assignments,
+      submissions,
     ] = await this.prisma.$transaction([
       this.prisma.trainer.count(),
       this.prisma.trainer.count({ where: { deactivatedAt: { not: null } } }),
@@ -295,11 +296,27 @@ export class AdminRepository {
       }),
       this.prisma.workoutProgram.count({ where: { isActive: true } }),
       this.prisma.workoutProgram.count({ where: { isActive: true, status: 'PUBLISHED' } }),
-      this.prisma.checkInAssignment.count({
+      // Both sides of the check-in rate are read as (client, form) pairs so
+      // the ratio is between comparable things. Counting raw submissions
+      // instead let one assignment contribute twice — a late submission for
+      // last period and an early one for this period both land inside a
+      // seven-day window, and `@@unique([clientId, formId, periodStart])`
+      // permits exactly that — which put the rate above 100%.
+      this.prisma.checkInAssignment.findMany({
         where: { isActive: true, client: { archivedAt: null } },
+        select: { clientId: true, formId: true },
       }),
-      this.prisma.checkInSubmission.count({ where: { submittedAt: { gte: weekStart } } }),
+      this.prisma.checkInSubmission.findMany({
+        where: { submittedAt: { gte: weekStart }, client: { archivedAt: null } },
+        distinct: ['clientId', 'formId'],
+        select: { clientId: true, formId: true },
+      }),
     ]);
+
+    // An assignment counts as answered only if that same pair submitted. A
+    // submission whose assignment has since been switched off is not counted,
+    // because its assignment is not in the denominator either.
+    const answered = countAnswered(assignments, submissions);
 
     return {
       coachesTotal,
@@ -313,8 +330,8 @@ export class AdminRepository {
       quiet,
       activePrograms,
       publishedPrograms,
-      assignedCheckIns,
-      checkInsSubmittedRecently,
+      assignedCheckIns: assignments.length,
+      checkInsSubmittedRecently: answered,
     };
   }
 

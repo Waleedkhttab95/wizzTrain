@@ -72,6 +72,35 @@ export function bucketSignups(
   return points;
 }
 
+/** A check-in assignment, or a submission, reduced to the pair that identifies it. */
+export interface CheckInPair {
+  clientId: string;
+  formId: string;
+}
+
+/**
+ * How many of `assignments` were answered by something in `submissions`.
+ *
+ * Both sides are (client, form) pairs so that the rate is a ratio between
+ * comparable things. Counting raw submissions instead let a single assignment
+ * contribute twice — a late submission for last period and an early one for
+ * this period both fall inside a seven-day window, which the submission's own
+ * `@@unique([clientId, formId, periodStart])` expressly allows — and the
+ * dashboard then showed a submission rate above 100%.
+ *
+ * The result is a subset of `assignments`, so the rate cannot exceed 1 by
+ * construction rather than by clamping a figure that was already wrong.
+ */
+export function countAnswered(assignments: CheckInPair[], submissions: CheckInPair[]): number {
+  const submitted = new Set(submissions.map(keyOf));
+  return assignments.filter((pair) => submitted.has(keyOf(pair))).length;
+}
+
+/** NUL-joined: neither id can contain one, so the pair cannot be ambiguous. */
+function keyOf(pair: CheckInPair): string {
+  return `${pair.clientId}\u0000${pair.formId}`;
+}
+
 /**
  * Turns the raw counts into the dashboard's shape.
  *
