@@ -6,6 +6,16 @@ import { appConfig } from '../config/app.config';
 /** How long an invite stays usable (v0.5 §F12). */
 const INVITE_TTL_DAYS = 7;
 
+/**
+ * A coach's setup link is shorter-lived than a trainee's invite.
+ *
+ * A trainee's week is generous because the coach often sends it and then
+ * chases. A coach's link is handed over by an admin who is usually already in
+ * touch, and it is the more valuable of the two: following it yields an
+ * account that manages other people's accounts.
+ */
+const COACH_SETUP_TTL_HOURS = 48;
+
 export interface MintedInvite {
   /** Shown to the trainer exactly once. Never stored. */
   url: string;
@@ -32,13 +42,28 @@ export class InviteService {
   constructor(@Inject(appConfig.KEY) private readonly config: ConfigType<typeof appConfig>) {}
 
   mint(): MintedInvite {
+    return this.mintAt('invite', INVITE_TTL_DAYS * 24 * 60 * 60 * 1000);
+  }
+
+  /**
+   * A coach's one-time link for setting their own password, after an admin
+   * registers them or issues a reset.
+   *
+   * Same construction as a trainee's invite, and deliberately so: the admin
+   * never chooses, sees or is told a password, exactly as a coach never learns
+   * their trainee's. What differs is only the landing page and the shorter life.
+   */
+  mintCoachSetup(): MintedInvite {
+    return this.mintAt('coach-setup', COACH_SETUP_TTL_HOURS * 60 * 60 * 1000);
+  }
+
+  private mintAt(path: string, ttlMs: number): MintedInvite {
     const token = randomBytes(32).toString('base64url');
-    const expiresAt = new Date(Date.now() + INVITE_TTL_DAYS * 24 * 60 * 60 * 1000);
 
     return {
-      url: `${this.config.webBaseUrl}/invite/${token}`,
+      url: `${this.config.webBaseUrl}/${path}/${token}`,
       tokenHash: this.hash(token),
-      expiresAt,
+      expiresAt: new Date(Date.now() + ttlMs),
     };
   }
 
