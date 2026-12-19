@@ -128,14 +128,14 @@ function Roster() {
           {showingArchived ? (
             <p className="rounded-[14px] border border-line bg-surface-alt px-5 py-4 text-[14px] leading-relaxed text-text-muted">
               هؤلاء متدربون أوقفت العمل معهم. سجلّهم وبرامجهم محفوظة بالكامل، وهم خارج
-              الإحصاءات ولا يستطيعون الدخول للتطبيق. افتح ملف أي منهم لإرجاعه.
+              الإحصاءات ولا يستطيعون الدخول إلى التطبيق. افتح ملف أي منهم لإرجاعه.
             </p>
           ) : (
             <div className="grid gap-3.5 [grid-template-columns:repeat(auto-fit,minmax(180px,1fr))]">
               <StatTile label="متدربين نشطين" value={formatNumber(stats.total)} />
               <StatTile label="سجّلوا اليوم" value={formatNumber(stats.loggedToday)} tone="good" />
               <StatTile
-                label="متأخرين بالتسجيل"
+                label="متأخرون في التسجيل"
                 value={formatNumber(stats.behind)}
                 tone="accent"
               />
@@ -209,7 +209,7 @@ function Roster() {
               {visible.length === 0 ? (
                 <p className="py-12 text-center text-[14px] text-text-muted">
                   {!query.trim() && filter === 'behind' ? (
-                    'ما فيه أحد متأخر — الكل سجّل خلال آخر ثلاثة أيام.'
+                    'لا أحد متأخر — الجميع سجّل خلال آخر ثلاثة أيام.'
                   ) : (
                     <>
                       لا نتائج مطابقة

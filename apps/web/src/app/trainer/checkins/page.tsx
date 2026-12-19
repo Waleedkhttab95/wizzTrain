@@ -108,7 +108,7 @@ export default function CheckInsPage() {
         <div>
           <h1 className="text-[22px] font-bold text-text">المراجعة الأسبوعية</h1>
           <p className="pt-1 text-[14px] text-text-muted">
-            الأسئلة اللي تسألها لمتدربيك كل أسبوع. النموذج ملكك — تسنده لمن تشاء، وتعديله
+            الأسئلة التي تسألها متدربيك كل أسبوع. النموذج ملكك — تسنده لمن تشاء، وتعديله
             يغيّر ما يُسأل الجميع الأسبوع القادم.
           </p>
         </div>
@@ -119,7 +119,7 @@ export default function CheckInsPage() {
         <section className="flex flex-wrap items-end gap-3 rounded-[12px] border border-border bg-surface px-4 py-3">
           <Select
             label="متى يبدأ أسبوعك؟"
-            hint="يحدّد الأيام اللي يجمعها الملخص الأسبوعي، والأسبوع اللي تُحسب عليه المراجعة."
+            hint="يحدّد الأيام التي يجمعها الملخص الأسبوعي، والأسبوع الذي تُحسب عليه المراجعة."
             className="min-w-[200px]"
             value={weekStartDay}
             disabled={savingWeek}
@@ -139,7 +139,7 @@ export default function CheckInsPage() {
 
       {forms && forms.length === 0 && (
         <EmptyState
-          title="ما عندك نموذج مراجعة بعد"
+          title="لا نموذج مراجعة لديك بعد"
           body="ابنِ نموذجًا من سؤال أو سؤالين، ثم أسنده لمتدربيك من ملف كل واحد."
           action={<Button onClick={() => setFormDialog(true)}>+ نموذج جديد</Button>}
         />
@@ -270,7 +270,7 @@ function QuestionList({
       const result = await api.del<{ archived: boolean }>(
         ApiRoutes.checkInForms.questionById(form.id, question.id),
       );
-      notify(result.archived ? 'أُرشف السؤال — في إجابات عليه' : 'تم حذف السؤال');
+      notify(result.archived ? 'أُرشف السؤال — عليه إجابات' : 'تم حذف السؤال');
       onChanged();
     } catch (caught) {
       notify(caught instanceof ApiError ? caught.message : 'تعذّر الحذف', 'bad');
@@ -282,7 +282,7 @@ function QuestionList({
   return (
     <div className="flex flex-col gap-2 pt-3">
       {live.length === 0 && (
-        <p className="text-[13px] text-text-muted">ما فيه أسئلة بعد — أضف أول سؤال.</p>
+        <p className="text-[13px] text-text-muted">لا توجد أسئلة بعد — أضف أول سؤال.</p>
       )}
 
       {live.map((question) => (
@@ -331,7 +331,7 @@ function QuestionList({
         </Button>
         {atLimit && (
           <span className="text-[12px] text-text-muted">
-            وصلت الحد — <Num>{CHECKIN_MAX_QUESTIONS}</Num> أسئلة. النموذج القصير هو اللي
+            بلغت الحد — <Num>{CHECKIN_MAX_QUESTIONS}</Num> أسئلة. النموذج القصير هو الذي
             يُعبّأ.
           </span>
         )}

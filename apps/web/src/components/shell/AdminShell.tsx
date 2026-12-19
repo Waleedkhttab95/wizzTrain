@@ -1,16 +1,16 @@
-'use client';
+"use client";
 
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ADMIN_LABEL } from '@/components/admin/adminCopy';
-import { ChangePasswordDialog } from '@/components/ui/ChangePasswordDialog';
-import { cn } from '@/components/ui/cn';
-import { useAuth } from '@/lib/auth';
-import { initials } from '@/lib/format';
-import { palette } from '@/lib/palette';
-import { Brand } from './Brand';
-import { Glow } from './Glow';
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ADMIN_LABEL } from "@/components/admin/adminCopy";
+import { ChangePasswordDialog } from "@/components/ui/ChangePasswordDialog";
+import { cn } from "@/components/ui/cn";
+import { useAuth } from "@/lib/auth";
+import { initials } from "@/lib/format";
+import { palette } from "@/lib/palette";
+import { Brand } from "./Brand";
+import { Glow } from "./Glow";
 
 /**
  * The operator's shell.
@@ -33,10 +33,15 @@ interface NavItem {
 }
 
 const NAV: NavItem[] = [
-  { href: '/admin', label: 'لوحة المنصة', dot: palette.navy },
-  { href: '/admin/coaches', label: 'المدربون', dot: palette.success, prefix: true },
-  { href: '/admin/trainees', label: 'المتدربون', dot: palette.warn },
-  { href: '/admin/audit', label: 'سجل الإجراءات', dot: '#1d6b7a' },
+  { href: "/admin", label: "لوحة المنصة", dot: palette.navy },
+  {
+    href: "/admin/coaches",
+    label: "المدربون",
+    dot: palette.success,
+    prefix: true,
+  },
+  { href: "/admin/trainees", label: "المتدربون", dot: palette.warn },
+  { href: "/admin/audit", label: "سجل الإجراءات", dot: "#1d6b7a" },
 ];
 
 export function AdminShell({ children }: { children: ReactNode }) {
@@ -47,8 +52,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     phoneNav.current
-      ?.querySelector('[aria-current]')
-      ?.scrollIntoView({ inline: 'center', block: 'nearest' });
+      ?.querySelector("[aria-current]")
+      ?.scrollIntoView({ inline: "center", block: "nearest" });
   }, [pathname]);
 
   const isActive = (item: NavItem) =>
@@ -68,14 +73,14 @@ export function AdminShell({ children }: { children: ReactNode }) {
               <Link
                 key={item.href}
                 href={item.href}
-                aria-current={active ? 'page' : undefined}
+                aria-current={active ? "page" : undefined}
                 className={cn(
-                  'flex items-center gap-2.5 rounded-full px-3.5 py-3 text-start',
-                  'font-[family-name:var(--font-display)] text-[16px] font-bold',
-                  'transition-colors duration-150',
+                  "flex items-center gap-2.5 rounded-full px-3.5 py-3 text-start",
+                  "font-[family-name:var(--font-display)] text-[16px] font-bold",
+                  "transition-colors duration-150",
                   active
-                    ? 'bg-surface text-accent-pressed shadow-[0_1px_2px_rgba(11,16,51,.08)]'
-                    : 'text-text hover:bg-surface/60',
+                    ? "bg-surface text-accent-pressed shadow-[0_1px_2px_rgba(11,16,51,.08)]"
+                    : "text-text hover:bg-surface/60",
                 )}
               >
                 <span
@@ -95,8 +100,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
             صلاحية على المنصة كاملة
           </p>
           <p className="text-[13px] leading-relaxed text-text-muted">
-            هذي الشاشات تقرأ بيانات كل المدربين. كل إجراء تسوّيه هنا ينحفظ باسمك في سجل
-            الإجراءات.
+            هذه الشاشات تقرأ بيانات كل المدربين. كل إجراء تنفّذه هنا يُحفظ باسمك
+            في سجل الإجراءات.
           </p>
           <Link
             href="/admin/audit"
@@ -109,7 +114,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <div className="flex flex-col gap-2 px-1.5">
           <div className="flex items-center gap-2.5">
             <div className="grid size-9 flex-none place-items-center rounded-full bg-brand-navy text-[14px] font-bold text-brand-lime">
-              {initials(user?.name ?? '')}
+              {initials(user?.name ?? "")}
             </div>
             <div className="min-w-0 flex-1">
               <p className="truncate text-[14px] font-semibold">{user?.name}</p>
@@ -160,13 +165,18 @@ export function AdminShell({ children }: { children: ReactNode }) {
             <Link
               key={item.href}
               href={item.href}
-              aria-current={isActive(item) ? 'page' : undefined}
+              aria-current={isActive(item) ? "page" : undefined}
               className={cn(
-                'flex min-h-11 shrink-0 items-center gap-2 rounded-full px-3.5 text-[13.5px] font-semibold transition-colors',
-                isActive(item) ? 'bg-accent-tint-2 text-accent-pressed' : 'text-text-muted',
+                "flex min-h-11 shrink-0 items-center gap-2 rounded-full px-3.5 text-[13.5px] font-semibold transition-colors",
+                isActive(item)
+                  ? "bg-accent-tint-2 text-accent-pressed"
+                  : "text-text-muted",
               )}
             >
-              <span className="size-2 flex-none rounded-full" style={{ background: item.dot }} />
+              <span
+                className="size-2 flex-none rounded-full"
+                style={{ background: item.dot }}
+              />
               {item.label}
             </Link>
           ))}
@@ -177,7 +187,10 @@ export function AdminShell({ children }: { children: ReactNode }) {
         </main>
       </div>
 
-      <ChangePasswordDialog open={passwordOpen} onClose={() => setPasswordOpen(false)} />
+      <ChangePasswordDialog
+        open={passwordOpen}
+        onClose={() => setPasswordOpen(false)}
+      />
     </div>
   );
 }

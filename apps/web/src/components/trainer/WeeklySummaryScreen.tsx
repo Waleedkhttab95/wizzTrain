@@ -419,7 +419,7 @@ function MacroBars({
   const bars = [
     { label: 'بروتين', have: summary.nutrition.protein.dailyAverage, goal: plan?.proteinG ?? null, unit: 'جم' },
     { label: 'كارب', have: summary.nutrition.carbs.dailyAverage, goal: plan?.carbsG ?? null, unit: 'جم' },
-    { label: 'فات', have: summary.nutrition.fat.dailyAverage, goal: plan?.fatG ?? null, unit: 'جم' },
+    { label: 'دهون', have: summary.nutrition.fat.dailyAverage, goal: plan?.fatG ?? null, unit: 'جم' },
     { label: 'ماء', have: summary.nutrition.waterL.dailyAverage, goal: plan?.waterMinL ?? null, unit: 'لتر' },
   ];
 

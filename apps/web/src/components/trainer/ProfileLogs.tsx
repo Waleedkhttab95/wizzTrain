@@ -61,8 +61,8 @@ export function ProfileLogs({ clientId }: { clientId: string }) {
         <ErrorNote message={logs.error.message} onRetry={logs.reload} />
       ) : rows.length === 0 ? (
         <EmptyState
-          title="ما فيه تسجيلات بهالفترة"
-          body="بتظهر هنا أرقام المتدرب اليومية أول ما يبدأ يسجّل."
+          title="لا توجد تسجيلات في هذه الفترة"
+          body="تظهر هنا أرقام المتدرب اليومية فور أن يبدأ التسجيل."
         />
       ) : (
         <div className="overflow-x-auto rounded-[16px] bg-surface p-3">
@@ -105,7 +105,7 @@ export function ProfileLogs({ clientId }: { clientId: string }) {
                         تم
                       </span>
                     ) : (
-                      <span className="text-[13px] whitespace-nowrap text-text-faint">ما سجّل تمرين</span>
+                      <span className="text-[13px] whitespace-nowrap text-text-faint">لم يسجّل تمرينًا</span>
                     )}
                   </td>
                 </tr>

@@ -1,15 +1,15 @@
-'use client';
+"use client";
 
-import { ApiRoutes } from '@wizzapp/shared';
-import type { AdminCoachRow, AdminTraineeRow } from '@wizzapp/shared';
-import { useMemo, useState } from 'react';
-import { Button } from '@/components/ui/Button';
-import { ErrorNote, Loading } from '@/components/ui/Feedback';
-import { Modal } from '@/components/ui/Modal';
-import { Select } from '@/components/ui/Field';
-import { useToast } from '@/components/ui/Toast';
-import { ApiError, api } from '@/lib/api';
-import { useApi } from '@/lib/useApi';
+import { ApiRoutes } from "@wizzapp/shared";
+import type { AdminCoachRow, AdminTraineeRow } from "@wizzapp/shared";
+import { useMemo, useState } from "react";
+import { Button } from "@/components/ui/Button";
+import { ErrorNote, Loading } from "@/components/ui/Feedback";
+import { Modal } from "@/components/ui/Modal";
+import { Select } from "@/components/ui/Field";
+import { useToast } from "@/components/ui/Toast";
+import { ApiError, api } from "@/lib/api";
+import { useApi } from "@/lib/useApi";
 
 /**
  * Moving a trainee to a different coach.
@@ -35,7 +35,7 @@ export function ReassignDialog({
   onMoved: () => void;
 }) {
   const { notify } = useToast();
-  const [coachId, setCoachId] = useState('');
+  const [coachId, setCoachId] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -56,7 +56,7 @@ export function ReassignDialog({
   );
 
   function close() {
-    setCoachId('');
+    setCoachId("");
     setError(null);
     onClose();
   }
@@ -68,11 +68,13 @@ export function ReassignDialog({
     setError(null);
     try {
       await api.post(ApiRoutes.admin.traineeCoach(trainee.id), { coachId });
-      notify('تم نقل المتدرب');
-      setCoachId('');
+      notify("تم نقل المتدرب");
+      setCoachId("");
       onMoved();
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'تعذّر نقل المتدرب');
+      setError(
+        caught instanceof ApiError ? caught.message : "تعذّر نقل المتدرب",
+      );
     } finally {
       setSaving(false);
     }
@@ -82,13 +84,18 @@ export function ReassignDialog({
     <Modal
       open={open}
       onClose={close}
-      title={trainee ? `نقل ${trainee.name}` : 'نقل متدرب'}
+      title={trainee ? `نقل ${trainee.name}` : "نقل متدرب"}
       footer={
         <>
           <Button variant="ghost" onClick={close} disabled={saving}>
             إلغاء
           </Button>
-          <Button variant="accent" onClick={submit} loading={saving} disabled={!coachId}>
+          <Button
+            variant="accent"
+            onClick={submit}
+            loading={saving}
+            disabled={!coachId}
+          >
             انقل المتدرب
           </Button>
         </>
@@ -109,7 +116,7 @@ export function ReassignDialog({
           <ErrorNote message={coaches.error.message} onRetry={coaches.reload} />
         ) : options.length === 0 ? (
           <p className="text-[14px] leading-relaxed text-text-muted">
-            ما في مدرب ثاني نشط على المنصة. أضف مدربًا أولًا.
+            لا يوجد مدرب آخر نشط على المنصة. أضف مدربًا أولًا.
           </p>
         ) : (
           <Select
@@ -127,14 +134,17 @@ export function ReassignDialog({
         )}
 
         <div className="rounded-[12px] bg-surface-alt px-4 py-3.5 text-[13.5px] leading-relaxed text-text-muted">
-          <p className="mb-1.5 font-bold text-text">وش اللي يصير بالضبط:</p>
+          <p className="mb-1.5 font-bold text-text">ما الذي يحدث بالضبط:</p>
           <ul className="flex list-inside list-disc flex-col gap-1">
-            <li>سجلّاته اليومية وتمارينه ومراجعاته كلها تنتقل معه — ما ينضيع شيء.</li>
             <li>
-              برنامجه الحالي وخطة أكله يبقون كما هم، والمدرب الجديد يورثهم ويقدر يعدّلهم.
+              سجلّاته اليومية وتمارينه ومراجعاته كلها تنتقل معه — لا يضيع شيء.
             </li>
-            <li>المدرب القديم ما يعود يشوف ملفه.</li>
-            <li>الإجراء ينحفظ باسمك في سجل الإجراءات.</li>
+            <li>
+              برنامجه الحالي وخطته الغذائية يبقيان كما هما، والمدرب الجديد
+              يرثهما ويمكنه تعديلهما.
+            </li>
+            <li>المدرب القديم لا يعود يرى ملفه.</li>
+            <li>يُحفظ الإجراء باسمك في سجل الإجراءات.</li>
           </ul>
         </div>
       </div>

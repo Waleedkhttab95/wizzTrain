@@ -88,7 +88,7 @@ export function ResetClientPasswordDialog({
       ) : (
         <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
           <p className="text-[14px] leading-relaxed text-text-muted">
-            كلمة المرور الحالية لن تعمل بعد الحفظ. جلسات المتدرب المفتوحة تبقى شغّالة حتى تنتهي
+            كلمة المرور الحالية لن تعمل بعد الحفظ. جلسات المتدرب المفتوحة تبقى عاملة حتى تنتهي
             صلاحيتها.
           </p>
 

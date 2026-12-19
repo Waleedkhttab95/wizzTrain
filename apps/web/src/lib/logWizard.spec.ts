@@ -203,7 +203,7 @@ describe('hintFor', () => {
   });
 
   it('keeps a fixed hint that does not depend on the plan', () => {
-    expect(hintFor(spec('weight'), plan)).toBe('الصبح على الفاضي أفضل قياس');
+    expect(hintFor(spec('weight'), plan)).toBe('الصباح على معدة فارغة أفضل قياس');
   });
 
   it('is empty when the client has no plan', () => {

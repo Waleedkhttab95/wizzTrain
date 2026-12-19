@@ -15,7 +15,7 @@ export const STATUS = {
     chipInk: palette.textMuted,
   },
   committed: {
-    label: 'منتظم بالتسجيل',
+    label: 'منتظم في التسجيل',
     filter: 'ملتزم',
     dot: palette.success,
     chipBg: palette.successTint,
@@ -29,7 +29,7 @@ export const STATUS = {
     chipInk: palette.warn,
   },
   behind: {
-    label: 'ما سجّل من فترة',
+    label: 'لم يسجّل منذ فترة',
     filter: 'متأخر',
     dot: palette.bad,
     chipBg: palette.badTint,

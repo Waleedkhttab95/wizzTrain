@@ -62,7 +62,7 @@ export function PendingCheckIns() {
               })}{' '}
               ·{' '}
               {sent
-                ? 'تقدر تعدّلها'
+                ? 'يمكنك تعديلها'
                 : `${entry.status === 'OVERDUE' ? 'كانت' : 'موعدها'} ${longDate(entry.dueDate)}`}
             </span>
           </span>

@@ -1,26 +1,34 @@
-'use client';
+"use client";
 
-import { ApiRoutes } from '@wizzapp/shared';
-import type { AdminCoachDetail, CoachSetupLinkResponse } from '@wizzapp/shared';
-import Link from 'next/link';
-import { useParams } from 'next/navigation';
-import { useState } from 'react';
-import { AuditList } from '@/components/admin/AuditList';
-import { SetupLinkPanel } from '@/components/admin/SetupLinkPanel';
-import { TraineeTable } from '@/components/admin/TraineeTable';
+import { ApiRoutes } from "@wizzapp/shared";
+import type { AdminCoachDetail, CoachSetupLinkResponse } from "@wizzapp/shared";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useState } from "react";
+import { AuditList } from "@/components/admin/AuditList";
+import { SetupLinkPanel } from "@/components/admin/SetupLinkPanel";
+import { TraineeTable } from "@/components/admin/TraineeTable";
 import {
   COACH_STATE_LABELS,
   STATE_TONES,
   coachState,
-} from '@/components/admin/adminCopy';
-import { Badge, ErrorNote, Loading } from '@/components/ui/Feedback';
-import { Num, formatNumber } from '@/components/ui/Num';
-import { useToast } from '@/components/ui/Toast';
-import { ApiError, api } from '@/lib/api';
-import { longDate } from '@/lib/format';
-import { useApi } from '@/lib/useApi';
+} from "@/components/admin/adminCopy";
+import { Badge, ErrorNote, Loading } from "@/components/ui/Feedback";
+import { Num, formatNumber } from "@/components/ui/Num";
+import { useToast } from "@/components/ui/Toast";
+import { ApiError, api } from "@/lib/api";
+import { longDate } from "@/lib/format";
+import { useApi } from "@/lib/useApi";
 
-const WEEKDAYS = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'];
+const WEEKDAYS = [
+  "الاثنين",
+  "الثلاثاء",
+  "الأربعاء",
+  "الخميس",
+  "الجمعة",
+  "السبت",
+  "الأحد",
+];
 
 /**
  * One coach: who they are, what they hold, and the three things an operator
@@ -37,7 +45,12 @@ export default function CoachDetailPage() {
   const { notify } = useToast();
 
   const coach = useApi<AdminCoachDetail>(
-    (signal) => api.get<AdminCoachDetail>(ApiRoutes.admin.coachById(id), undefined, signal),
+    (signal) =>
+      api.get<AdminCoachDetail>(
+        ApiRoutes.admin.coachById(id),
+        undefined,
+        signal,
+      ),
     [id],
   );
 
@@ -51,38 +64,44 @@ export default function CoachDetailPage() {
         ApiRoutes.admin.coachPasswordReset(id),
       );
       setIssued(result);
-      notify('تم إصدار رابط جديد');
+      notify("تم إصدار رابط جديد");
       coach.reload();
     } catch (caught) {
-      notify(caught instanceof ApiError ? caught.message : 'تعذّر إصدار الرابط', 'bad');
+      notify(
+        caught instanceof ApiError ? caught.message : "تعذّر إصدار الرابط",
+        "bad",
+      );
     } finally {
       setBusy(false);
     }
   }
 
   async function setSuspended(suspend: boolean) {
-    const name = coach.data?.name ?? '';
+    const name = coach.data?.name ?? "";
     // House convention is window.confirm for anything destructive. The copy
     // avoids a counted noun so it needs no plural agreement — `counted()`
     // returns a ReactNode and cannot go in here.
     const question = suspend
-      ? `إيقاف حساب ${name}؟\n\nما راح يقدر يدخل التطبيق، وكل جلساته الحالية تنتهي فورًا. متدربوه وبرامجه وسجلّاتهم تبقى محفوظة بالكامل، وتقدر ترجّعه في أي وقت.`
-      : `إعادة تفعيل حساب ${name}؟\n\nراح يقدر يدخل التطبيق بكلمة مروره السابقة.`;
+      ? `إيقاف حساب ${name}؟\n\nلن يتمكّن من الدخول إلى التطبيق، وتنتهي كل جلساته الحالية فورًا. متدربوه وبرامجه وسجلّاتهم تبقى محفوظة بالكامل، ويمكنك إعادته في أي وقت.`
+      : `إعادة تفعيل حساب ${name}؟\n\nسيتمكّن من الدخول إلى التطبيق بكلمة مروره السابقة.`;
     if (!window.confirm(question)) return;
 
     setBusy(true);
     try {
       if (suspend) {
         await api.post(ApiRoutes.admin.coachDeactivate(id));
-        notify('تم إيقاف الحساب');
+        notify("تم إيقاف الحساب");
       } else {
         await api.del(ApiRoutes.admin.coachDeactivate(id));
-        notify('تم إعادة تفعيل الحساب');
+        notify("تم إعادة تفعيل الحساب");
       }
       setIssued(null);
       coach.reload();
     } catch (caught) {
-      notify(caught instanceof ApiError ? caught.message : 'تعذّر تنفيذ الإجراء', 'bad');
+      notify(
+        caught instanceof ApiError ? caught.message : "تعذّر تنفيذ الإجراء",
+        "bad",
+      );
     } finally {
       setBusy(false);
     }
@@ -94,7 +113,7 @@ export default function CoachDetailPage() {
       <div className="flex max-w-[1060px] flex-col gap-[22px]">
         <BackLink />
         <ErrorNote
-          message={coach.error?.message ?? 'تعذّر تحميل بيانات المدرب'}
+          message={coach.error?.message ?? "تعذّر تحميل بيانات المدرب"}
           onRetry={coach.reload}
         />
       </div>
@@ -116,14 +135,20 @@ export default function CoachDetailPage() {
               <h1 className="font-[family-name:var(--font-display)] text-[32px] leading-tight font-bold">
                 {data.name}
               </h1>
-              <Badge tone={STATE_TONES[state]}>{COACH_STATE_LABELS[state]}</Badge>
+              <Badge tone={STATE_TONES[state]}>
+                {COACH_STATE_LABELS[state]}
+              </Badge>
             </div>
-            <p dir="ltr" className="mt-1 text-start text-[14px] text-text-muted">
+            <p
+              dir="ltr"
+              className="mt-1 text-start text-[14px] text-text-muted"
+            >
               {data.email}
             </p>
             <p className="mt-1 text-[13px] text-text-faint">
               انضم في {longDate(data.createdAt.slice(0, 10))}
-              {data.deactivatedAt && ` · أوقف في ${longDate(data.deactivatedAt.slice(0, 10))}`}
+              {data.deactivatedAt &&
+                ` · أوقف في ${longDate(data.deactivatedAt.slice(0, 10))}`}
               {` · أسبوعه يبدأ ${WEEKDAYS[data.weekStartDay - 1]}`}
             </p>
           </div>
@@ -136,7 +161,9 @@ export default function CoachDetailPage() {
                 disabled={busy}
                 className="flex h-12 items-center rounded-full border border-border px-5 text-[14.5px] font-semibold transition-colors hover:bg-surface-alt disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {data.setupStatus === 'INVITED' ? 'أصدر رابط تفعيل جديد' : 'إعادة تعيين كلمة المرور'}
+                {data.setupStatus === "INVITED"
+                  ? "أصدر رابط تفعيل جديد"
+                  : "إعادة تعيين كلمة المرور"}
               </button>
             )}
             <button
@@ -145,19 +172,19 @@ export default function CoachDetailPage() {
               disabled={busy}
               className={
                 suspended
-                  ? 'flex h-12 items-center rounded-full bg-accent-pressed px-5 text-[14.5px] font-bold text-white transition-colors hover:bg-brand-ink disabled:cursor-not-allowed disabled:opacity-50'
-                  : 'flex h-12 items-center rounded-full border border-bad/40 px-5 text-[14.5px] font-semibold text-bad transition-colors hover:bg-bad-ghost disabled:cursor-not-allowed disabled:opacity-50'
+                  ? "flex h-12 items-center rounded-full bg-accent-pressed px-5 text-[14.5px] font-bold text-white transition-colors hover:bg-brand-ink disabled:cursor-not-allowed disabled:opacity-50"
+                  : "flex h-12 items-center rounded-full border border-bad/40 px-5 text-[14.5px] font-semibold text-bad transition-colors hover:bg-bad-ghost disabled:cursor-not-allowed disabled:opacity-50"
               }
             >
-              {suspended ? 'إعادة تفعيل الحساب' : 'إيقاف الحساب'}
+              {suspended ? "إعادة تفعيل الحساب" : "إيقاف الحساب"}
             </button>
           </div>
         </div>
 
-        {data.setupStatus === 'INVITED' && !suspended && (
+        {data.setupStatus === "INVITED" && !suspended && (
           <p className="rounded-[12px] border border-warn/30 bg-warn-ghost px-4 py-3 text-[13.5px] leading-relaxed text-warn">
-            هذا المدرب ما فعّل حسابه بعد — ما عنده كلمة مرور ولا يقدر يدخل. لو ضاع رابطه
-            أو انتهت صلاحيته، أصدر واحدًا جديدًا.
+            هذا المدرب لم يفعّل حسابه بعد — لا كلمة مرور لديه ولا يستطيع الدخول.
+            إن ضاع رابطه أو انتهت صلاحيته، فأصدر واحدًا جديدًا.
           </p>
         )}
       </header>
@@ -166,7 +193,7 @@ export default function CoachDetailPage() {
         <SetupLinkPanel
           url={issued.setupUrl}
           expiresAt={issued.expiresAt}
-          isReset={data.setupStatus === 'ACTIVE'}
+          isReset={data.setupStatus === "ACTIVE"}
         />
       )}
 
@@ -185,7 +212,7 @@ export default function CoachDetailPage() {
         </h2>
         <TraineeTable
           trainees={data.trainees}
-          emptyMessage="ما عنده متدربين بعد."
+          emptyMessage="لا متدربين لديه بعد."
           onChanged={coach.reload}
         />
       </section>
@@ -197,7 +224,7 @@ export default function CoachDetailPage() {
         <AuditList
           entries={data.recentActions}
           currentCoachId={data.id}
-          emptyMessage="ما في إجراءات إدارية على هذا الحساب بعد."
+          emptyMessage="لا توجد إجراءات إدارية على هذا الحساب بعد."
         />
       </section>
     </div>
@@ -210,7 +237,7 @@ function BackLink() {
       href="/admin/coaches"
       className="flex min-h-11 w-fit items-center text-[14px] font-semibold text-text-muted transition-colors hover:text-accent-pressed"
     >
-      ← رجوع للمدربين
+      ← رجوع إلى المدربين
     </Link>
   );
 }
@@ -219,7 +246,9 @@ function Tile({ label, value }: { label: string; value: number }) {
   return (
     <div className="rounded-[14px] bg-surface px-5 py-[18px]">
       <p className="text-[13px] font-semibold text-text-muted">{label}</p>
-      <Num className="stat-num mt-1 text-[28px] text-text">{formatNumber(value)}</Num>
+      <Num className="stat-num mt-1 text-[28px] text-text">
+        {formatNumber(value)}
+      </Num>
     </div>
   );
 }

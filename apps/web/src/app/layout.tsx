@@ -38,9 +38,35 @@ const urbanist = Urbanist({
   fallback: ['Tajawal'],
 });
 
+/**
+ * Absolute-URL base for every relative path in metadata — the Open Graph
+ * image above all. Without it Next cannot build an absolute `og:image`, and a
+ * WhatsApp preview with a relative image URL shows no image at all, which in
+ * this market is most of the page's first impressions.
+ */
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
+
+/**
+ * The root title and description are what every page that sets none of its
+ * own inherits — /login, /invite, the whole trainer app. They used to
+ * describe the *trainee* product («برنامجك التدريبي وخطتك…»), which is the
+ * wrong reader for a tab the coach spends his day in, and the wrong preview
+ * for a link to the sign-in page. The landing page overrides both with its
+ * own, sharper pair.
+ */
 export const metadata: Metadata = {
-  title: 'ترين مي — منصة التدريب الشخصي',
-  description: 'برنامجك التدريبي وخطتك الغذائية ومتابعة تقدمك اليومي',
+  metadataBase: new URL(siteUrl),
+  title: 'ترين مي — منصة إدارة التدريب الشخصي',
+  description:
+    'لوحة المدرب العربي: البرنامج والتغذية والمتابعة اليومية في مكان واحد، بالعربية ومن اليمين لليسار.',
+  openGraph: {
+    siteName: 'ترين مي',
+    locale: 'ar',
+    type: 'website',
+  },
+  twitter: {
+    card: 'summary_large_image',
+  },
 };
 
 export const viewport: Viewport = {

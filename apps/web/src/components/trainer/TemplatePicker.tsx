@@ -111,7 +111,7 @@ export function TemplatePicker({
         ) : list.length === 0 ? (
           <div className="flex flex-col items-start gap-3 rounded-[16px] border border-dashed border-border-dashed p-7">
             <p className="text-[15px] leading-relaxed text-text-muted">
-              ما عندك جداول محفوظة بعد. ابنِ واحدًا مرة وتقدر تطبّقه على كل متدربينك.
+              لا جداول محفوظة لديك بعد. ابنِ واحدًا مرة واحدة، ثم طبّقه على كل متدربيك.
             </p>
             <Link
               href="/trainer/templates/new"
@@ -201,7 +201,7 @@ export function TemplatePicker({
       </button>
 
       <p className="text-[12.5px] leading-relaxed text-text-faint">
-        الجدول بيتنسخ نسخة مستقلة — تعديل برنامج المتدرب بعدين ما يغيّر الجدول الأصلي.
+        تُنسخ من الجدول نسخة مستقلة — وتعديل برنامج المتدرب بعدها لا يغيّر الجدول الأصلي.
       </p>
     </form>
   );

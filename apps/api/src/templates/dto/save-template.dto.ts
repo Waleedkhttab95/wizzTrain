@@ -61,7 +61,7 @@ export class TemplateExerciseDto {
   @ValidateIf((_, value) => value !== '')
   @IsUrl(
     { protocols: ['http', 'https'], require_protocol: true },
-    { message: 'رابط الفيديو غير صالح — لازم يبدأ بـ http أو https' },
+    { message: 'رابط الفيديو غير صالح — يجب أن يبدأ بـ http أو https' },
   )
   videoUrl?: string;
 }

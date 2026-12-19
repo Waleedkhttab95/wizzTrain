@@ -7,7 +7,7 @@ export function pendingCheckIns(signal?: AbortSignal) {
 
 /** What the status says to the client, in their own terms. */
 export const STATUS_LABEL: Record<CheckInStatus, string> = {
-  UPCOMING: 'لسه بدري',
+  UPCOMING: 'قادمة',
   DUE: 'اليوم',
   OVERDUE: 'متأخرة',
 };

@@ -29,3 +29,7 @@ uploads/
 
 # Local test-account credentials. Never committed.
 TEST-ACCOUNTS.local.md
+
+# Worktrees created for background agents. Transient, and each is a full
+# checkout — never part of the project.
+.claude/worktrees/

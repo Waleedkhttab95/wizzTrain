@@ -84,7 +84,7 @@ export function ProgramBuilderScreen({
   async function setStatus(next: 'DRAFT' | 'PUBLISHED') {
     if (
       next === 'DRAFT' &&
-      !window.confirm('إرجاع البرنامج لمسودة؟ بيختفي من تطبيق المتدرب لين تنشره مرة ثانية.')
+      !window.confirm('إرجاع البرنامج إلى مسودة؟ سيختفي من تطبيق المتدرب حتى تنشره مرة أخرى.')
     ) {
       return;
     }
@@ -92,7 +92,7 @@ export function ProgramBuilderScreen({
     setError(null);
     try {
       await api.patch(ApiRoutes.programs.status(program!.id), { status: next });
-      notify(next === 'PUBLISHED' ? 'نُشر البرنامج — صار ظاهرًا للمتدرب' : 'رجع البرنامج مسودة');
+      notify(next === 'PUBLISHED' ? 'نُشر البرنامج — أصبح ظاهرًا للمتدرب' : 'أُعيد البرنامج إلى مسودة');
       onSaved();
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'تعذّر تغيير حالة البرنامج');
@@ -107,7 +107,7 @@ export function ProgramBuilderScreen({
     program.days.every((day) => day.exercises.every((exercise) => exercise.logs.length === 0));
 
   async function discard() {
-    if (!window.confirm('حذف هذه المسودة نهائيًا؟ لو كان للمتدرب برنامج منشور يرجع هو الظاهر هنا.')) {
+    if (!window.confirm('حذف هذه المسودة نهائيًا؟ إن كان للمتدرب برنامج منشور عاد هو الظاهر هنا.')) {
       return;
     }
     setSaving(true);
@@ -210,7 +210,7 @@ export function ProgramBuilderScreen({
 
   function removeDay(day: Draft['days'][number]) {
     if (day.exercises.some(isLogged)) {
-      notify('ما ينحذف هذا اليوم — المتدرب سجّل تمارين فيه، وبتنحذف تسجيلاته معه', 'bad');
+      notify('لا يمكن حذف هذا اليوم — المتدرب سجّل تمارين فيه، وستُحذف تسجيلاته معه', 'bad');
       return;
     }
     const worthAsking = day.exercises.some((exercise) => !isBlank(exercise));
@@ -220,7 +220,7 @@ export function ProgramBuilderScreen({
 
   function removeExercise(dayKey: string, exercise: DraftExercise) {
     if (isLogged(exercise)) {
-      notify('ما ينحذف هذا التمرين — المتدرب سجّله، وبتنحذف تسجيلاته معه', 'bad');
+      notify('لا يمكن حذف هذا التمرين — المتدرب سجّله، وستُحذف تسجيلاته معه', 'bad');
       return;
     }
     if (!isBlank(exercise) && !window.confirm(`حذف تمرين «${exercise.name.trim()}»؟`)) return;

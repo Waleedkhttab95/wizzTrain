@@ -164,7 +164,7 @@
 }
 
 .nav a::after {
-  content: '';
+  content: "";
   position: absolute;
   inset-inline-end: 0;
   bottom: 0;
@@ -628,36 +628,6 @@
   background: var(--tm-lime);
 }
 
-/* ═══ Marquee ══════════════════════════════════════════════════════════ */
-
-.marqueeWrap {
-  background: var(--tm-navy);
-  overflow: clip;
-}
-
-.marquee {
-  display: inline-flex;
-  white-space: nowrap;
-  padding: 18px 0;
-  font-size: 18px;
-  font-weight: 700;
-  color: var(--tm-white);
-}
-
-.marqueeRun {
-  display: inline-flex;
-  align-items: center;
-  gap: 28px;
-  padding-left: 28px;
-}
-
-.marqueeDot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--tm-lime);
-}
-
 /* ═══ Section heads ════════════════════════════════════════════════════ */
 
 .head {
@@ -665,14 +635,6 @@
   flex-direction: column;
   gap: 12px;
   max-width: 680px;
-}
-
-.headRow {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: var(--tm-gutter);
 }
 
 .headCenter {
@@ -704,17 +666,6 @@
   color: var(--tm-muted);
 }
 
-.moreLink {
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--tm-ink);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 4px;
-}
-
 .stack {
   display: flex;
   flex-direction: column;
@@ -728,12 +679,6 @@
 }
 
 /* ═══ Programs ═════════════════════════════════════════════════════════ */
-
-.gridCards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-  gap: 16px;
-}
 
 .card {
   border: 1.5px solid var(--tm-mist);
@@ -757,22 +702,6 @@
 
 .card:hover .ico {
   transform: rotate(-8deg) scale(1.06);
-}
-
-.cardTop {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.chip {
-  font-size: 13px;
-  line-height: 20px;
-  font-weight: 500;
-  color: var(--tm-ink);
-  background: var(--tm-mist);
-  padding: 4px 12px;
-  border-radius: 999px;
 }
 
 /* The coach-day cards sit roomier than the program cards. */
@@ -810,37 +739,11 @@
   color: var(--tm-navy);
 }
 
-.cardMeta {
-  font-size: 13px;
-  line-height: 20px;
-  font-weight: 500;
-  color: var(--tm-muted);
-}
-
 .cardText {
   margin: 0;
   font-size: 15px;
   line-height: 26px;
   color: var(--tm-muted);
-}
-
-/* Days out of seven: ink for the filled part, mist for the rest. */
-.intensity {
-  display: flex;
-  gap: 4px;
-  margin-top: auto;
-  direction: ltr;
-}
-
-.iBar {
-  flex: 1;
-  height: 6px;
-  border-radius: 4px;
-  background: var(--tm-mist);
-}
-
-.iBarOn {
-  background: var(--tm-ink);
 }
 
 /* ═══ How it works ═════════════════════════════════════════════════════ */
@@ -989,22 +892,6 @@
 .tileLabel {
   font-size: 16px;
   font-weight: 700;
-}
-
-.quote {
-  margin: 0;
-  padding: 40px;
-  background: var(--tm-mist);
-  border-radius: 24px;
-  font-size: 28px;
-  line-height: 40px;
-  font-weight: 700;
-  color: var(--tm-navy);
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 16px;
 }
 
 .beforeAfter {
@@ -1199,11 +1086,15 @@
   color: var(--tm-muted);
 }
 
+/* A column now, so the "illustrative" marker sits under the phone rather
+   than beside it — as a second row item it was squeezed to two words. */
 .phoneWrap {
   flex: 1 1 340px;
   min-width: 0;
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
 }
 
 .phone {
@@ -1650,10 +1541,32 @@
 }
 
 /* A plan nobody can buy yet: a label the size of a button, not a button. */
-.btnSoon {
+/* Replaces `.btnSoon`, the dead «قريبًا» chip that used to sit where a plan's
+   action goes. It is a real link now: every plan leads to the same form. */
+.btnPlan {
   color: inherit;
-  border: 1.5px dashed currentColor;
-  opacity: 0.75;
+  border: 1.5px solid currentColor;
+  transition: background-color 0.15s ease;
+}
+
+.planPro .btnPlan {
+  color: var(--tm-navy);
+  background: var(--tm-lime);
+  border-color: var(--tm-lime);
+}
+
+/* A feature that is named but not built. It sits on the plan card so the card
+   can be read as a price intention rather than as an inventory. */
+.soonChip {
+  display: inline-block;
+  margin-inline-start: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  opacity: 0.7;
+  vertical-align: 1px;
 }
 
 /* ═══ FAQ ══════════════════════════════════════════════════════════════ */
@@ -1807,24 +1720,6 @@
   color: rgba(255, 255, 255, 0.8);
 }
 
-.btnCta {
-  position: relative;
-  font-size: 18px;
-  font-weight: 700;
-  color: var(--tm-navy);
-  background: var(--tm-lime);
-  padding: 18px 34px;
-  border-radius: 999px;
-  min-height: 60px;
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.btnCta:hover {
-  color: var(--tm-navy);
-}
-
 /* ═══ Footer ═══════════════════════════════════════════════════════════ */
 
 .footer {
@@ -1922,14 +1817,6 @@
     transform: translateY(-12px);
   }
 }
-@keyframes tmMarquee {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(50%);
-  }
-}
 @keyframes tmDraw {
   from {
     stroke-dashoffset: 1;
@@ -1957,17 +1844,6 @@
 @keyframes tmMark {
   to {
     background-size: 100% 0.34em;
-  }
-}
-@keyframes tmPulseLime {
-  0% {
-    box-shadow: 0 0 0 0 rgba(198, 255, 0, 0.6);
-  }
-  70% {
-    box-shadow: 0 0 0 10px rgba(198, 255, 0, 0);
-  }
-  100% {
-    box-shadow: 0 0 0 0 rgba(198, 255, 0, 0);
   }
 }
 @keyframes tmPulseInk {
@@ -2027,12 +1903,6 @@
 .spin {
   animation: tmSpin 60s linear infinite;
 }
-.marqueeAnim {
-  animation: tmMarquee 34s linear infinite;
-}
-.marqueeWrap:hover .marqueeAnim {
-  animation-play-state: paused;
-}
 .line {
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
@@ -2045,9 +1915,6 @@
 .bar {
   transform-origin: right center;
   animation: tmGrow 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) 0.4s both;
-}
-.pulseLime {
-  animation: tmPulseLime 2s infinite;
 }
 .pulseInk {
   animation: tmPulseInk 2s infinite;
@@ -2082,6 +1949,394 @@
     animation-timeline: view();
     animation-range: entry 30% cover 45%;
   }
+}
+
+/* ═══ Illustrative-mock marker ══════════════════════════════════════════
+   Every figure on this page that is invented rather than measured carries
+   one of these. It is small on purpose — it has to be readable without
+   being the thing you look at — but it is never absent, because a mock
+   that reads as a customer's data is the one lie a screenshot can tell by
+   itself. */
+
+.mockLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  padding: 3px 10px;
+  border-radius: 999px;
+  color: var(--tm-faint);
+  background: var(--tm-cloud);
+  border: 1px solid var(--tm-dashed);
+}
+
+.dark .mockLabel {
+  color: var(--tm-on-dark-muted);
+  background: var(--tm-on-dark-surface);
+  border-color: var(--tm-on-dark-track);
+}
+
+/* ═══ Roster — the coach dashboard ══════════════════════════════════════ */
+
+.stateChips {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 12px;
+}
+
+.stateChip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1.5px solid var(--tm-mist);
+  background: var(--tm-white);
+}
+
+.stateChipName {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.stateChipDot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  flex: none;
+}
+
+.stateChipRule {
+  font-size: 13.5px;
+  line-height: 21px;
+  color: var(--tm-muted);
+}
+
+.rosterCard {
+  background: var(--tm-navy);
+  border-radius: 24px;
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: var(--tm-shadow-dark);
+  color: var(--tm-white);
+}
+
+.rosterRow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--tm-on-dark-surface);
+}
+
+.rosterAvatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--tm-white);
+}
+
+.rosterWho {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.rosterName {
+  font-size: 15.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rosterLast {
+  font-size: 12.5px;
+  color: var(--tm-on-dark-muted);
+}
+
+.rosterStrip {
+  display: flex;
+  gap: 4px;
+  flex: none;
+}
+
+.rosterDay {
+  width: 13px;
+  height: 22px;
+  border-radius: 4px;
+  background: var(--tm-lime);
+}
+
+.rosterDayOff {
+  background: var(--tm-on-dark-track);
+}
+
+.rosterState {
+  flex: none;
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 5px 12px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+/* ═══ Weekly check-in — the question types ══════════════════════════════ */
+
+.qList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.qItem {
+  font-size: 14px;
+  font-weight: 700;
+  padding: 9px 16px;
+  border-radius: 999px;
+  border: 1.5px solid var(--tm-mist);
+  background: var(--tm-white);
+}
+
+/* ═══ Where we are now — the honesty block ══════════════════════════════
+   Quiet by design. This section's whole value is that it does not look like
+   a banner: a page that names its gaps in the same voice it names its
+   features reads as written by someone who will tell you the truth about
+   your data too. Styled up, it would read as a disclaimer. */
+
+.statusGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 28px;
+}
+
+.statusList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.statusTitle {
+  font-size: 15px;
+  font-weight: 800;
+  margin: 0 0 10px;
+}
+
+.statusItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 14.5px;
+  line-height: 24px;
+  color: var(--tm-muted);
+}
+
+.statusItem::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  margin-top: 8.5px;
+  flex: none;
+  background: currentColor;
+}
+
+/* ═══ Founder note ══════════════════════════════════════════════════════
+   This replaces an unattributed blockquote. An anonymous quotation on a page
+   with no customers reads as invented, and on a trust-light page that is the
+   costliest error available — so the line is now plainly ours, said in the
+   first person, rather than dressed as somebody else's praise. */
+
+.founderNote {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 32px 36px;
+  border-radius: 24px;
+  border: 1.5px solid var(--tm-mist);
+  background: var(--tm-cloud);
+}
+
+.founderLine {
+  font-size: 24px;
+  line-height: 38px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.founderWho {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--tm-faint);
+}
+
+/* ═══ Request access ════════════════════════════════════════════════════ */
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+}
+
+.formField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.formLabel {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--tm-white);
+}
+
+.formInput {
+  font-family: inherit;
+  font-size: 16px;
+  min-height: 52px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  border: 1.5px solid var(--tm-on-dark-track);
+  background: var(--tm-on-dark-surface);
+  color: var(--tm-white);
+  box-sizing: border-box;
+  width: 100%;
+  transition: border-color 0.15s ease;
+}
+
+.formInput::placeholder {
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.formInput:focus {
+  outline: none;
+  border-color: var(--tm-lime);
+}
+
+/* The native menu is painted by the OS, so its options need a ground that is
+   not this panel's translucent one — otherwise they come out white on white. */
+.formInput option {
+  color: var(--tm-ink);
+  background: var(--tm-white);
+}
+
+.formSubmit {
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--tm-navy);
+  background: var(--tm-lime);
+  border: none;
+  border-radius: 999px;
+  min-height: 56px;
+  padding: 16px 30px;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+
+.formSubmit:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.formError {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--tm-lime);
+}
+
+.formNote {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 20px;
+  color: var(--tm-on-dark-muted);
+}
+
+.formDone {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.formDoneMark {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--tm-lime);
+  margin-bottom: 4px;
+}
+
+.formDoneTitle {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--tm-white);
+}
+
+.formDoneText {
+  margin: 0;
+  font-size: 15px;
+  line-height: 26px;
+  color: var(--tm-on-dark-muted);
+}
+
+/* The closing band: copy on one side, the form on the other. */
+.ctaGrid {
+  display: grid;
+  grid-template-columns: 1.1fr 0.9fr;
+  gap: 48px;
+  align-items: start;
+  position: relative;
+  z-index: 1;
+  width: 100%;
+}
+
+.formPanel {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1.5px solid var(--tm-on-dark-track);
+  border-radius: 20px;
+  padding: 28px;
+}
+
+/* A text link, not a button: login is for the few people who already have an
+   account, and on this page it must not compete with the only action that a
+   first-time visitor can actually take. */
+.quietLink {
+  font-size: 15px;
+  font-weight: 700;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1.5px;
+  opacity: 0.8;
+}
+
+.quietLink:hover {
+  opacity: 1;
 }
 
 @media (max-width: 760px) {
@@ -2121,13 +2376,39 @@
   .hideSm {
     display: none;
   }
+  .ctaGrid {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+  .rosterCard {
+    padding: 20px 16px;
+  }
+  /* Avatar and name take the first line to themselves; the strip and the
+     state chip drop to a second. Sharing one line at this width squeezed the
+     name down to a single letter and an ellipsis. */
+  .rosterRow {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .rosterWho {
+    flex-basis: calc(100% - 52px);
+  }
+  .rosterState {
+    order: 2;
+  }
+  .rosterStrip {
+    order: 3;
+    margin-inline-start: auto;
+  }
+  .founderNote {
+    padding: 24px;
+  }
+  .founderLine {
+    font-size: 20px;
+    line-height: 32px;
+  }
   .ctaBand {
     padding: 40px 28px;
-  }
-  .quote {
-    padding: 28px;
-    font-size: 22px;
-    line-height: 34px;
   }
 }
 

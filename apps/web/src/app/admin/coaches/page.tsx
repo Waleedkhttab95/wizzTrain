@@ -1,21 +1,26 @@
-'use client';
+"use client";
 
-import { ApiRoutes } from '@wizzapp/shared';
-import type { AdminCoachRow } from '@wizzapp/shared';
-import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useMemo, useState } from 'react';
+import { ApiRoutes } from "@wizzapp/shared";
+import type { AdminCoachRow } from "@wizzapp/shared";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useMemo, useState } from "react";
 import {
   COACH_STATE_LABELS,
   STATE_TONES,
   coachState,
-} from '@/components/admin/adminCopy';
-import { Badge, EmptyState, ErrorNote, Loading } from '@/components/ui/Feedback';
-import { Num, formatNumber } from '@/components/ui/Num';
-import { cn } from '@/components/ui/cn';
-import { api } from '@/lib/api';
-import { longDate } from '@/lib/format';
-import { useApi } from '@/lib/useApi';
+} from "@/components/admin/adminCopy";
+import {
+  Badge,
+  EmptyState,
+  ErrorNote,
+  Loading,
+} from "@/components/ui/Feedback";
+import { Num, formatNumber } from "@/components/ui/Num";
+import { cn } from "@/components/ui/cn";
+import { api } from "@/lib/api";
+import { longDate } from "@/lib/format";
+import { useApi } from "@/lib/useApi";
 
 /**
  * Every coach on the platform.
@@ -36,14 +41,14 @@ export default function CoachesPage() {
 
 function CoachList() {
   const router = useRouter();
-  const showSuspended = useSearchParams().get('state') === 'suspended';
-  const [query, setQuery] = useState('');
+  const showSuspended = useSearchParams().get("state") === "suspended";
+  const [query, setQuery] = useState("");
 
   const coaches = useApi<AdminCoachRow[]>(
     (signal) =>
       api.get<AdminCoachRow[]>(
         ApiRoutes.admin.coaches,
-        showSuspended ? { deactivated: 'true' } : undefined,
+        showSuspended ? { deactivated: "true" } : undefined,
         signal,
       ),
     [showSuspended],
@@ -58,14 +63,18 @@ function CoachList() {
     if (!term) return all;
     return all.filter(
       (coach) =>
-        coach.name.toLowerCase().includes(term) || coach.email.toLowerCase().includes(term),
+        coach.name.toLowerCase().includes(term) ||
+        coach.email.toLowerCase().includes(term),
     );
   }, [all, query]);
 
   const setTab = (suspended: boolean) =>
-    router.replace(suspended ? '/admin/coaches?state=suspended' : '/admin/coaches', {
-      scroll: false,
-    });
+    router.replace(
+      suspended ? "/admin/coaches?state=suspended" : "/admin/coaches",
+      {
+        scroll: false,
+      },
+    );
 
   return (
     <div className="flex max-w-[1120px] flex-col gap-6">
@@ -91,10 +100,14 @@ function CoachList() {
           className="h-[46px] min-w-[220px] flex-1 rounded-full border border-border bg-input-bg px-5 text-[15px] transition-colors focus:border-accent-pressed focus:outline-none"
         />
 
-        <div role="group" aria-label="حالة الحساب" className="flex gap-1 rounded-full bg-surface-alt p-1">
+        <div
+          role="group"
+          aria-label="حالة الحساب"
+          className="flex gap-1 rounded-full bg-surface-alt p-1"
+        >
           {[
-            { label: 'النشطون', suspended: false },
-            { label: 'الموقوفون', suspended: true },
+            { label: "النشطون", suspended: false },
+            { label: "الموقوفون", suspended: true },
           ].map((option) => {
             const on = showSuspended === option.suspended;
             return (
@@ -103,8 +116,10 @@ function CoachList() {
                 onClick={() => setTab(option.suspended)}
                 aria-pressed={on}
                 className={cn(
-                  'min-h-11 shrink-0 rounded-full px-4 text-[13.5px] font-semibold transition-colors duration-150',
-                  on ? 'bg-accent-pressed text-white' : 'text-text-muted hover:text-text',
+                  "min-h-11 shrink-0 rounded-full px-4 text-[13.5px] font-semibold transition-colors duration-150",
+                  on
+                    ? "bg-accent-pressed text-white"
+                    : "text-text-muted hover:text-text",
                 )}
               >
                 {option.label}
@@ -116,8 +131,8 @@ function CoachList() {
 
       {showSuspended && (
         <p className="rounded-[14px] border border-line bg-surface-alt px-5 py-4 text-[14px] leading-relaxed text-text-muted">
-          هؤلاء مدربون موقوفون. حساباتهم وبرامجهم ومتدربوهم محفوظين بالكامل، لكنهم ما
-          يقدرون يدخلون التطبيق. افتح ملف أي منهم لإعادة تفعيله.
+          هؤلاء مدربون موقوفون. حساباتهم وبرامجهم ومتدربوهم محفوظون بالكامل،
+          لكنهم لا يستطيعون الدخول إلى التطبيق. افتح ملف أي منهم لإعادة تفعيله.
         </p>
       )}
 
@@ -127,11 +142,13 @@ function CoachList() {
         <ErrorNote message={coaches.error.message} onRetry={coaches.reload} />
       ) : all.length === 0 ? (
         <EmptyState
-          title={showSuspended ? 'ما في مدربين موقوفين' : 'ما في مدربين بعد'}
+          title={
+            showSuspended ? "لا يوجد مدربون موقوفون" : "لا يوجد مدربون بعد"
+          }
           body={
             showSuspended
-              ? 'كل المدربين على المنصة نشطون.'
-              : 'أضف أول مدرب — يوصله رابط يختار فيه كلمة مروره بنفسه.'
+              ? "كل المدربين على المنصة نشطون."
+              : "أضف أول مدرب — يصله رابط يختار فيه كلمة مروره بنفسه."
           }
           action={
             showSuspended ? (
@@ -140,7 +157,7 @@ function CoachList() {
                 onClick={() => setTab(false)}
                 className="flex h-[46px] items-center rounded-full bg-accent-pressed px-5 font-[family-name:var(--font-display)] text-[16px] font-bold text-white transition-colors hover:bg-brand-ink"
               >
-                رجوع للنشطين
+                رجوع إلى النشطين
               </button>
             ) : (
               <Link
@@ -185,7 +202,10 @@ function CoachCard({ coach }: { coach: AdminCoachRow }) {
           <p className="truncate font-[family-name:var(--font-display)] text-[19px] font-bold">
             {coach.name}
           </p>
-          <p dir="ltr" className="truncate text-start text-[12.5px] text-text-faint">
+          <p
+            dir="ltr"
+            className="truncate text-start text-[12.5px] text-text-faint"
+          >
             {coach.email}
           </p>
         </div>
@@ -194,7 +214,10 @@ function CoachCard({ coach }: { coach: AdminCoachRow }) {
 
       <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-[13px] text-text-muted">
         <span>
-          <Num className="font-bold text-text">{formatNumber(coach.traineeCount)}</Num> متدرب نشط
+          <Num className="font-bold text-text">
+            {formatNumber(coach.traineeCount)}
+          </Num>{" "}
+          متدرب نشط
         </span>
         {coach.archivedTraineeCount > 0 && (
           <span>

@@ -103,7 +103,7 @@ export default function CheckInWizardPage() {
           وصلت مراجعتك
         </h1>
         <p className="text-[14px] leading-relaxed text-text-muted">
-          مدرّبك بيشوفها مع أرقام الأسبوع. تقدر تعدّلها ما دام الأسبوع ما خلص.
+          مدرّبك يراها مع أرقام الأسبوع. ويمكنك تعديلها ما دام الأسبوع لم ينتهِ.
         </p>
         <div className="flex gap-2 pt-2">
           <Link
@@ -319,7 +319,7 @@ function QuestionInput({
           </button>
         );
       })}
-      {!single && <p className="text-[12.5px] text-text-faint">تقدر تختار أكثر من واحد</p>}
+      {!single && <p className="text-[12.5px] text-text-faint">يمكنك اختيار أكثر من إجابة</p>}
     </div>
   );
 }
