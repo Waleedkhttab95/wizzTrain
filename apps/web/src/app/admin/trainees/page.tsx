@@ -1,21 +1,21 @@
-'use client';
+"use client";
 
-import { ApiRoutes } from '@wizzapp/shared';
-import type { AdminCoachRow, AdminTraineeRow } from '@wizzapp/shared';
-import { useMemo, useState } from 'react';
-import { TraineeTable } from '@/components/admin/TraineeTable';
-import { ErrorNote, Loading } from '@/components/ui/Feedback';
-import { Num } from '@/components/ui/Num';
-import { cn } from '@/components/ui/cn';
-import { api } from '@/lib/api';
-import { useApi } from '@/lib/useApi';
+import { ApiRoutes } from "@wizzapp/shared";
+import type { AdminCoachRow, AdminTraineeRow } from "@wizzapp/shared";
+import { useMemo, useState } from "react";
+import { TraineeTable } from "@/components/admin/TraineeTable";
+import { ErrorNote, Loading } from "@/components/ui/Feedback";
+import { Num } from "@/components/ui/Num";
+import { cn } from "@/components/ui/cn";
+import { api } from "@/lib/api";
+import { useApi } from "@/lib/useApi";
 
-type Scope = 'active' | 'archived' | 'quiet';
+type Scope = "active" | "archived" | "quiet";
 
 const SCOPES: { value: Scope; label: string }[] = [
-  { value: 'active', label: 'النشطون' },
-  { value: 'quiet', label: 'المتأخرون بالتسجيل' },
-  { value: 'archived', label: 'المؤرشفون' },
+  { value: "active", label: "النشطون" },
+  { value: "quiet", label: "المتأخرون في التسجيل" },
+  { value: "archived", label: "المؤرشفون" },
 ];
 
 /**
@@ -31,11 +31,11 @@ const SCOPES: { value: Scope; label: string }[] = [
  * trip for nothing.
  */
 export default function TraineesPage() {
-  const [query, setQuery] = useState('');
-  const [scope, setScope] = useState<Scope>('active');
-  const [coachId, setCoachId] = useState('');
+  const [query, setQuery] = useState("");
+  const [scope, setScope] = useState<Scope>("active");
+  const [coachId, setCoachId] = useState("");
 
-  const archived = scope === 'archived';
+  const archived = scope === "archived";
 
   const trainees = useApi<AdminTraineeRow[]>(
     (signal) =>
@@ -48,7 +48,8 @@ export default function TraineesPage() {
   );
 
   const coaches = useApi<AdminCoachRow[]>(
-    (signal) => api.get<AdminCoachRow[]>(ApiRoutes.admin.coaches, undefined, signal),
+    (signal) =>
+      api.get<AdminCoachRow[]>(ApiRoutes.admin.coaches, undefined, signal),
     [],
   );
 
@@ -66,7 +67,8 @@ export default function TraineesPage() {
       // Someone who has never logged counts as quiet too — they are the ones
       // most worth noticing, so they must not fall through a `lastLogDate`
       // comparison that only looks at dates that exist.
-      const matchesScope = scope !== 'quiet' || trainee.daysLoggedThisWeek === 0;
+      const matchesScope =
+        scope !== "quiet" || trainee.daysLoggedThisWeek === 0;
 
       return matchesQuery && matchesScope;
     });
@@ -121,8 +123,10 @@ export default function TraineesPage() {
               onClick={() => setScope(option.value)}
               aria-pressed={on}
               className={cn(
-                'min-h-11 shrink-0 rounded-full px-4 text-[13.5px] font-semibold transition-colors duration-150',
-                on ? 'bg-accent-pressed text-white' : 'text-text-muted hover:text-text',
+                "min-h-11 shrink-0 rounded-full px-4 text-[13.5px] font-semibold transition-colors duration-150",
+                on
+                  ? "bg-accent-pressed text-white"
+                  : "text-text-muted hover:text-text",
               )}
             >
               {option.label}
@@ -131,10 +135,10 @@ export default function TraineesPage() {
         })}
       </div>
 
-      {scope === 'archived' && (
+      {scope === "archived" && (
         <p className="rounded-[14px] border border-line bg-surface-alt px-5 py-4 text-[14px] leading-relaxed text-text-muted">
-          هؤلاء متدربون أرشفهم مدربوهم. سجلّهم محفوظ بالكامل، وهم خارج الإحصاءات ولا
-          يستطيعون الدخول. إرجاعهم شغل مدربهم من ملف المتدرب.
+          هؤلاء متدربون أرشفهم مدربوهم. سجلّهم محفوظ بالكامل، وهم خارج الإحصاءات
+          ولا يستطيعون الدخول. إرجاعهم من مهام مدربهم عبر ملف المتدرب.
         </p>
       )}
 
@@ -150,11 +154,11 @@ export default function TraineesPage() {
             emptyMessage={
               query.trim()
                 ? `لا نتائج مطابقة لـ «${query.trim()}».`
-                : scope === 'quiet'
-                  ? 'ما فيه أحد متأخر — كل المتدربين سجّلوا خلال آخر سبعة أيام.'
-                  : scope === 'archived'
-                    ? 'ما في متدربين مؤرشفين.'
-                    : 'ما في متدربين بعد.'
+                : scope === "quiet"
+                  ? "لا أحد متأخر — كل المتدربين سجّلوا خلال آخر سبعة أيام."
+                  : scope === "archived"
+                    ? "لا يوجد متدربون مؤرشفون."
+                    : "لا يوجد متدربون بعد."
             }
             onChanged={trainees.reload}
           />

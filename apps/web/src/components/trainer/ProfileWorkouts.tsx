@@ -24,8 +24,8 @@ export function ProfileWorkouts({ clientId }: { clientId: string }) {
   if (sessions.length === 0) {
     return (
       <EmptyState
-        title="ما فيه تمارين مسجّلة بعد"
-        body="بتظهر هنا أوزان المتدرب وتكراراته أول ما يسجّل تمرينًا من تطبيقه."
+        title="لا توجد تمارين مسجّلة بعد"
+        body="تظهر هنا أوزان المتدرب وتكراراته فور أن يسجّل تمرينًا من تطبيقه."
       />
     );
   }

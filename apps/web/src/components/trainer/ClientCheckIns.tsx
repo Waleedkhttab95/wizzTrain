@@ -91,8 +91,8 @@ export function ClientCheckIns({ clientId }: { clientId: string }) {
       {assignments?.length === 0 && (
         <p className="text-[13px] text-text-muted">
           {forms.length === 0
-            ? 'ما عندك نموذج جاهز — ابنِ واحدًا من «المراجعة الأسبوعية».'
-            : 'ما أُسنِد له نموذج بعد.'}
+            ? 'لا نموذج جاهز لديك — ابنِ واحدًا من «المراجعة الأسبوعية».'
+            : 'لم يُسنَد له نموذج بعد.'}
         </p>
       )}
 
@@ -209,7 +209,7 @@ function AssignDialog({
 
         <Select
           label="يوم التسليم"
-          hint="اليوم اللي تتوقّع إجاباته فيه."
+          hint="اليوم الذي تتوقّع إجاباته فيه."
           value={day}
           onChange={(event) => setDay(Number(event.target.value))}
         >

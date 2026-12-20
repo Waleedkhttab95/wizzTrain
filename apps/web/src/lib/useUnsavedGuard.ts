@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 
-const MESSAGE = 'عندك تغييرات غير محفوظة. تطلع بدون حفظ؟';
+const MESSAGE = 'لديك تغييرات غير محفوظة. أتغادر دون حفظ؟';
 
 /** One entry per mounted screen that currently holds unsaved edits. */
 const active = new Set<symbol>();

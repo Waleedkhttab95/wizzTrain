@@ -86,7 +86,7 @@ export function NutritionPlanScreen({
     if (
       balance === 'over' &&
       !window.confirm(
-        `الماكروز تساوي ${macroKcal(draft).toLocaleString('en-US')} سعرة، والهدف ${draft.kcal.toLocaleString('en-US')} بس. المتدرب ما يقدر يحقق الاثنين. تحفظ كذا؟`,
+        `الماكروز تساوي ${macroKcal(draft).toLocaleString('en-US')} سعرة، والهدف ${draft.kcal.toLocaleString('en-US')} فقط. لا يستطيع المتدرب تحقيق الاثنين. أتحفظ هكذا؟`,
       )
     ) {
       return;
@@ -218,7 +218,7 @@ export function NutritionPlanScreen({
                 onClick={() => setKcal(() => fittingKcal)}
                 className="min-h-11 rounded-full border border-warn/40 px-4 text-[13.5px] font-semibold text-warn transition-colors hover:bg-warn/10"
               >
-                خلّ السعرات <Num>{fittingKcal.toLocaleString('en-US')}</Num>
+                اجعل السعرات <Num>{fittingKcal.toLocaleString('en-US')}</Num>
               </button>
             )}
           </div>

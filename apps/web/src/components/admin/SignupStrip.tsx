@@ -1,7 +1,7 @@
-import type { AdminSignupPoint } from '@wizzapp/shared';
-import { Num } from '@/components/ui/Num';
-import { shortDate } from '@/lib/format';
-import { palette } from '@/lib/palette';
+import type { AdminSignupPoint } from "@wizzapp/shared";
+import { Num } from "@/components/ui/Num";
+import { shortDate } from "@/lib/format";
+import { palette } from "@/lib/palette";
 
 /**
  * New accounts per week, as a pair of stacked bars.
@@ -16,8 +16,14 @@ import { palette } from '@/lib/palette';
  * and never the only way to read the data.
  */
 export function SignupStrip({ points }: { points: AdminSignupPoint[] }) {
-  const peak = Math.max(1, ...points.map((point) => point.coaches + point.trainees));
-  const total = points.reduce((sum, point) => sum + point.coaches + point.trainees, 0);
+  const peak = Math.max(
+    1,
+    ...points.map((point) => point.coaches + point.trainees),
+  );
+  const total = points.reduce(
+    (sum, point) => sum + point.coaches + point.trainees,
+    0,
+  );
 
   return (
     <section className="flex flex-col gap-4 rounded-[16px] border border-line-soft bg-surface p-6">
@@ -27,11 +33,17 @@ export function SignupStrip({ points }: { points: AdminSignupPoint[] }) {
         </h2>
         <div className="flex items-center gap-4 text-[12.5px] text-text-faint">
           <span className="flex items-center gap-1.5">
-            <span className="size-2.5 rounded-full" style={{ background: palette.navy }} />
+            <span
+              className="size-2.5 rounded-full"
+              style={{ background: palette.navy }}
+            />
             مدربون
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="size-2.5 rounded-full" style={{ background: palette.surface3 }} />
+            <span
+              className="size-2.5 rounded-full"
+              style={{ background: palette.surface3 }}
+            />
             متدربون
           </span>
         </div>
@@ -39,7 +51,7 @@ export function SignupStrip({ points }: { points: AdminSignupPoint[] }) {
 
       {total === 0 ? (
         <p className="py-6 text-center text-[14px] text-text-muted">
-          ما في حسابات جديدة خلال الأسابيع الثمانية الماضية.
+          لا توجد حسابات جديدة خلال الأسابيع الثمانية الماضية.
         </p>
       ) : (
         <>
@@ -47,9 +59,12 @@ export function SignupStrip({ points }: { points: AdminSignupPoint[] }) {
             {points.map((point) => {
               const sum = point.coaches + point.trainees;
               return (
-                <div key={point.weekStart} className="flex min-w-0 flex-1 flex-col items-center gap-2">
+                <div
+                  key={point.weekStart}
+                  className="flex min-w-0 flex-1 flex-col items-center gap-2"
+                >
                   <span className="text-[12px] font-semibold text-text-faint">
-                    {sum > 0 ? <Num>{sum}</Num> : ''}
+                    {sum > 0 ? <Num>{sum}</Num> : ""}
                   </span>
                   <div
                     className="flex w-full flex-col justify-end overflow-hidden rounded-t-[6px]"
@@ -96,7 +111,10 @@ export function SignupStrip({ points }: { points: AdminSignupPoint[] }) {
               {points
                 .filter((point) => point.coaches + point.trainees > 0)
                 .map((point) => (
-                  <tr key={point.weekStart} className="border-t border-line-soft">
+                  <tr
+                    key={point.weekStart}
+                    className="border-t border-line-soft"
+                  >
                     <td className="py-1.5">{shortDate(point.weekStart)}</td>
                     <td className="py-1.5">
                       <Num>{point.coaches}</Num>

@@ -35,11 +35,11 @@ export interface FieldSpec {
 }
 
 export const FIELDS: FieldSpec[] = [
-  { key: 'weight', question: 'وزنك اليوم؟', hint: 'الصبح على الفاضي أفضل قياس', unit: 'كجم', step: 0.1, decimals: 1, quick: [-0.5, -0.2, 0.2, 0.5], min: 30, max: 300, field: 'weightKg' },
+  { key: 'weight', question: 'وزنك اليوم؟', hint: 'الصباح على معدة فارغة أفضل قياس', unit: 'كجم', step: 0.1, decimals: 1, quick: [-0.5, -0.2, 0.2, 0.5], min: 30, max: 300, field: 'weightKg' },
   { key: 'kcal', question: 'كم سعرة أكلت؟', hint: '', unit: 'سعرة', step: 50, decimals: 0, quick: [-200, -100, 100, 200], min: 0, max: 20000, field: 'caloriesActual' },
   { key: 'protein', question: 'البروتين؟', hint: '', unit: 'جرام', step: 5, decimals: 0, quick: [-20, -10, 10, 20], min: 0, max: 1000, field: 'proteinGActual' },
   { key: 'carb', question: 'الكارب؟', hint: '', unit: 'جرام', step: 5, decimals: 0, quick: [-20, -10, 10, 20], min: 0, max: 2000, field: 'carbsGActual' },
-  { key: 'fat', question: 'الفات؟', hint: '', unit: 'جرام', step: 5, decimals: 0, quick: [-10, -5, 5, 10], min: 0, max: 1000, field: 'fatGActual' },
+  { key: 'fat', question: 'الدهون؟', hint: '', unit: 'جرام', step: 5, decimals: 0, quick: [-10, -5, 5, 10], min: 0, max: 1000, field: 'fatGActual' },
   { key: 'fiber', question: 'الألياف؟', hint: '', unit: 'جرام', step: 2, decimals: 0, quick: [-4, -2, 2, 4], min: 0, max: 300, field: 'fiberGActual' },
   { key: 'water', question: 'كم شربت ماء؟', hint: '', unit: 'لتر', step: 0.25, decimals: 2, quick: [-0.5, -0.25, 0.25, 0.5], min: 0, max: 20, field: 'waterLActual' },
   { key: 'sleep', question: 'كم نمت؟', hint: 'ساعات النوم أمس', unit: 'ساعة', step: 0.5, decimals: 1, quick: [-1, -0.5, 0.5, 1], min: 0, max: 24, field: 'sleepHours' },
@@ -47,7 +47,7 @@ export const FIELDS: FieldSpec[] = [
   { key: 'note', question: 'أي ملاحظة لمدربك؟', hint: 'اختياري — سطر واحد يكفي', unit: '', step: 0, decimals: 0, quick: [], min: 0, max: 0, field: null },
 ];
 
-export const NOTE_CHIPS = ['نمت متأخر', 'التمرين كان ثقيل', 'أكلت خارج البيت', 'كل شي تمام'];
+export const NOTE_CHIPS = ['نمت متأخر', 'التمرين كان ثقيل', 'أكلت خارج البيت', 'كل شيء على ما يُرام'];
 
 /** Where the stepper starts when there is no history to start from. */
 const FALLBACK: Record<Exclude<FieldKey, 'note'>, number> = {

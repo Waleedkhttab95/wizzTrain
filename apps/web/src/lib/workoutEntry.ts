@@ -15,7 +15,7 @@ export function parseWeight(raw: string): WeightEntry {
   if (raw.trim() === '') return { ok: true, kg: null };
   const kg = parseEntry({ decimals: 2 }, raw.trim());
   if (kg === null) return { ok: false, problem: 'اكتب الوزن كرقم، مثل 60 أو 62.5' };
-  if (kg > MAX_KG) return { ok: false, problem: 'الوزن لازم يكون 1,000 كجم أو أقل' };
+  if (kg > MAX_KG) return { ok: false, problem: 'الوزن يجب أن يكون 1,000 كجم أو أقل' };
   return { ok: true, kg };
 }
 
@@ -40,8 +40,8 @@ export function parseReps(raw: string): RepsEntry {
   const count = parseEntry({ decimals: 2 }, raw.trim());
   if (count === null) return { ok: false, problem: 'اكتب التكرارات كرقم، مثل 10' };
   if (!Number.isInteger(count)) {
-    return { ok: false, problem: 'التكرارات لازم تكون رقمًا صحيحًا، مثل 10' };
+    return { ok: false, problem: 'التكرارات يجب أن تكون رقمًا صحيحًا، مثل 10' };
   }
-  if (count > MAX_REPS) return { ok: false, problem: 'التكرارات لازم تكون 1,000 أو أقل' };
+  if (count > MAX_REPS) return { ok: false, problem: 'التكرارات يجب أن تكون 1,000 أو أقل' };
   return { ok: true, count };
 }

@@ -245,7 +245,7 @@ export class CheckInsService {
     );
     if (moved.length > 0) {
       throw new ConflictException(
-        'في إجابات على هذا السؤال، فما عاد نصه ولا نوعه ولا خياراته تتغيّر — أرشفه وأضف سؤالًا جديدًا',
+        'على هذا السؤال إجابات، فلم يعد نصه ولا نوعه ولا خياراته قابلًا للتغيير — أرشفه وأضف سؤالًا جديدًا',
       );
     }
   }
@@ -265,7 +265,7 @@ export class CheckInsService {
     if (CHOICE_QUESTION_TYPES.includes(type)) {
       const cleaned = (options ?? []).map((option) => option.trim()).filter(Boolean);
       if (new Set(cleaned).size !== cleaned.length) {
-        throw new BadRequestException('في خيار مكرر');
+        throw new BadRequestException('يوجد خيار مكرر');
       }
       return { options: cleaned, scaleMin: null, scaleMax: null };
     }
@@ -275,7 +275,7 @@ export class CheckInsService {
         throw new BadRequestException('حدّد أصغر وأكبر قيمة للمقياس');
       }
       if (scaleMin >= scaleMax) {
-        throw new BadRequestException('أصغر قيمة لازم تكون أقل من أكبر قيمة');
+        throw new BadRequestException('أصغر قيمة يجب أن تكون أقل من أكبر قيمة');
       }
       return { options: [], scaleMin, scaleMax };
     }

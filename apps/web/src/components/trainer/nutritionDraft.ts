@@ -27,7 +27,7 @@ export interface FieldSpec {
 export const FIELDS: FieldSpec[] = [
   { key: 'protein', label: 'بروتين (جم)', hint: '≈ 2 جم لكل كجم', step: 5, max: 1000, decimals: 0 },
   { key: 'carb', label: 'كارب (جم)', hint: 'قبل التمرين أعلى', step: 5, max: 2000, decimals: 0 },
-  { key: 'fat', label: 'فات (جم)', hint: 'حد أدنى 55', step: 5, max: 1000, decimals: 0 },
+  { key: 'fat', label: 'دهون (جم)', hint: 'حد أدنى 55', step: 5, max: 1000, decimals: 0 },
   { key: 'fiber', label: 'ألياف (جم) — حد أدنى', hint: 'من الخضار والفواكه', step: 1, max: 300, decimals: 0 },
   { key: 'water', label: 'ماء (لتر) — حد أدنى', hint: 'زوّدها بأيام التمرين', step: 1, max: 20, decimals: 2 },
   { key: 'steps', label: 'خطوات — حد أدنى', hint: 'نشاط يومي خارج التمرين', step: 500, max: 100_000, decimals: 0 },
@@ -111,7 +111,7 @@ export function macroPercent(grams: number, kcalPerGram: number, dailyCalories: 
 export const MACROS = [
   { key: 'protein' as const, label: 'بروتين', kcalPerGram: 4 },
   { key: 'carb' as const, label: 'كارب', kcalPerGram: 4 },
-  { key: 'fat' as const, label: 'فات', kcalPerGram: 9 },
+  { key: 'fat' as const, label: 'دهون', kcalPerGram: 9 },
 ];
 
 /** What the three macros add up to, in calories. */

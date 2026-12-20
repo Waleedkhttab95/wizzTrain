@@ -162,7 +162,7 @@ export function ExerciseNameCombobox({
             >
               <span className="min-w-0 truncate font-semibold text-text">{item.name}</span>
               <span className="flex shrink-0 items-center gap-2 text-[12px] text-text-faint">
-                {item.videoUrl && <span title="فيه فيديو توضيحي">▶</span>}
+                {item.videoUrl && <span title="له فيديو توضيحي">▶</span>}
                 {item.muscleGroup !== 'OTHER' && (
                   <span className="rounded-full bg-surface-alt px-2 py-0.5">
                     {MUSCLE_GROUP_LABELS[item.muscleGroup]}

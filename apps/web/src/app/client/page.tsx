@@ -105,11 +105,11 @@ export default function HomePage() {
           </div>
           <div className="min-w-0 flex-1">
             <p className="font-[family-name:var(--font-display)] text-[20px] font-bold text-good-ink-strong">
-              {unfinished ? 'بديت تسجيل اليوم' : 'سجّلت اليوم، يعطيك العافية'}
+              {unfinished ? 'بدأت تسجيل اليوم' : 'سجّلت اليوم، أحسنت'}
             </p>
             {unfinished && progress && (
               <p className="text-[13.5px] font-semibold text-good-ink">
-                عبّيت <Num>{progress.answered}</Num> من <Num>{progress.total}</Num> أرقام
+                أدخلت <Num>{progress.answered}</Num> من <Num>{progress.total}</Num> أرقام
               </p>
             )}
             <p className="text-[13.5px] text-good-ink">
@@ -123,7 +123,7 @@ export default function HomePage() {
             </p>
           </div>
           <Link href="/client/log" className="flex min-h-11 items-center px-3 text-[13.5px] font-bold text-accent-pressed">
-            {unfinished ? 'كمّل' : 'تعديل'}
+            {unfinished ? 'أكمِل' : 'تعديل'}
           </Link>
         </div>
       ) : (
@@ -136,9 +136,9 @@ export default function HomePage() {
           </span>
           <span className="min-w-0 flex-1">
             <span className="block font-[family-name:var(--font-display)] text-[21px] font-bold">
-              لسا ما سجّلت اليوم
+              لم تسجّل اليوم بعد
             </span>
-            <span className="block text-[13.5px] opacity-90">دقيقة واحدة · 10 أرقام بس</span>
+            <span className="block text-[13.5px] opacity-90">دقيقة واحدة · 10 أرقام فقط</span>
           </span>
           <span className="text-[20px]">←</span>
         </Link>
@@ -183,14 +183,14 @@ export default function HomePage() {
             {doneCount === 0
               ? 'ابدأ التمرين'
               : doneCount < (day?.exercises.length ?? 0)
-                ? 'كمّل التمرين'
-                : 'خلّصت تمرين اليوم ✓'}
+                ? 'أكمِل التمرين'
+                : 'أنهيت تمرين اليوم ✓'}
           </Link>
         </section>
         ) : (
           <section className="rounded-[16px] bg-surface p-5">
             <p className="text-[14px] leading-relaxed text-text-muted">
-              مدربك لسه ما جهّز برنامجك. بيوصلك هنا أول ما يخلص.
+              مدربك لم يجهّز برنامجك بعد. سيصلك هنا فور أن ينتهي.
             </p>
           </section>
         )}

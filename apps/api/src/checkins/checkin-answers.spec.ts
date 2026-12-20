@@ -21,7 +21,7 @@ const single = q({
 });
 const multi = q({
   id: 'q-many',
-  prompt: 'وش صعب عليك؟',
+  prompt: 'ما الذي كان صعبًا عليك؟',
   type: 'MULTI_CHOICE',
   options: ['النوم', 'الأكل', 'الوقت'],
 });

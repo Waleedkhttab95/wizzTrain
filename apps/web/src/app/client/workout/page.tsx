@@ -54,8 +54,8 @@ export default function WorkoutPage() {
     return (
       <div className="p-5">
         <EmptyState
-          title="ما فيه برنامج بعد"
-          body="مدربك لسه ما جهّز برنامجك التدريبي. بيوصلك هنا أول ما يخلص."
+          title="لا يوجد برنامج بعد"
+          body="مدربك لم يجهّز برنامجك التدريبي بعد. سيصلك هنا فور أن ينتهي."
         />
       </div>
     );
@@ -117,7 +117,7 @@ export default function WorkoutPage() {
 
       <div className="flex items-center gap-3 rounded-[14px] bg-surface p-4">
         <div className="flex-1">
-          <p className="text-[13px] font-semibold text-text-muted">تقدّمك بالتمرين</p>
+          <p className="text-[13px] font-semibold text-text-muted">تقدّمك في التمرين</p>
           <div className="mt-2 h-3 overflow-hidden rounded-full bg-surface-alt">
             <div
               className="h-full rounded-full bg-accent-pressed transition-[width] duration-300"
@@ -131,7 +131,7 @@ export default function WorkoutPage() {
       </div>
 
       {day.exercises.length === 0 ? (
-        <EmptyState title="ما فيه تمارين بهذا اليوم" body="اختر يومًا آخر أو كلّم مدربك." />
+        <EmptyState title="لا توجد تمارين في هذا اليوم" body="اختر يومًا آخر أو تواصل مع مدربك." />
       ) : (
         // One per row on a phone; two abreast once there is width for them.
         <div className="flex flex-col gap-3.5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4">

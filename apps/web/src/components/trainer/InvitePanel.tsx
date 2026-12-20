@@ -38,7 +38,7 @@ export function InvitePanel({ url, className }: { url: string; className?: strin
       <p className="text-[14px] leading-relaxed text-text-muted">
         أرسله للمتدرب — يفتحه ويختار كلمة مروره بنفسه. صالح سبعة أيام، ويُستخدم مرة
         واحدة. <strong className="font-bold text-text">لن يظهر مرة أخرى بعد مغادرة هذه الصفحة.</strong>{' '}
-        لو ضاع، أنشئ رابطًا جديدًا من ملف المتدرب.
+        وإن ضاع، أنشئ رابطًا جديدًا من ملف المتدرب.
       </p>
 
       <p

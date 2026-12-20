@@ -62,6 +62,11 @@ export const validationSchema = Joi.object({
   LOGIN_RATE_LIMIT: Joi.number().integer().min(1).default(5),
   LOGIN_RATE_TTL_MS: Joi.number().integer().min(1000).default(60_000),
 
+  // The landing page's request-access form: an unauthenticated public write,
+  // so it gets a window measured in hours rather than minutes.
+  ACCESS_REQUEST_RATE_LIMIT: Joi.number().integer().min(1).default(3),
+  ACCESS_REQUEST_RATE_TTL_MS: Joi.number().integer().min(1000).default(3_600_000),
+
   SEED_TRAINER_NAME: Joi.string().optional(),
   // `tlds: false` because internal hostnames like `trainer@wizzapp.local` are
   // valid here and Joi's default TLD list rejects them.

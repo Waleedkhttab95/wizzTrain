@@ -111,5 +111,9 @@ export const ApiRoutes = {
   me: {
     profile: '/me',
   },
+  /** The landing page's only door: a coach asking for an account. Public. */
+  accessRequests: {
+    create: '/access-requests',
+  },
   health: '/health',
 } as const;

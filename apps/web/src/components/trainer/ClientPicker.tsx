@@ -29,7 +29,7 @@ export function ClientPicker({ hrefFor }: { hrefFor: (clientId: string) => strin
     return (
       <EmptyState
         title="لا يوجد متدربون بعد"
-        body="أضف أول متدرب، وبعدها تقدر تفتح هذه الشاشة له."
+        body="أضف أول متدرب، ثم يمكنك فتح هذه الشاشة له."
         action={
           <Link
             href="/trainer/add"

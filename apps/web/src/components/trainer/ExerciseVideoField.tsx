@@ -39,7 +39,7 @@ export function ExerciseVideoField({
   if (!exerciseId) {
     return (
       <p className="text-[12px] text-text-faint">
-        احفظ البرنامج أولاً عشان تقدر تضيف فيديو لهذا التمرين.
+        احفظ البرنامج أولاً لتتمكّن من إضافة فيديو لهذا التمرين.
       </p>
     );
   }
@@ -88,7 +88,7 @@ export function ExerciseVideoField({
   }
 
   async function detach() {
-    if (!window.confirm('حذف فيديو هذا التمرين؟ ينحذف مباشرة.')) return;
+    if (!window.confirm('حذف فيديو هذا التمرين؟ يُحذف مباشرة.')) return;
     setBusy(true);
     try {
       await api.del(`/exercises/${exerciseId}/video`);

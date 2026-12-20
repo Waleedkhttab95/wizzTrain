@@ -78,7 +78,7 @@ export function ApplyTemplateDialog({
         <ErrorNote message={clients.error.message} onRetry={clients.reload} />
       ) : (clients.data ?? []).length === 0 ? (
         <div className="flex flex-col items-start gap-4">
-          <p className="text-[14.5px] text-text-muted">ما عندك متدربون بعد.</p>
+          <p className="text-[14.5px] text-text-muted">لا متدربون لديك بعد.</p>
           <Link
             href="/trainer/add"
             className="flex h-12 items-center rounded-full bg-accent px-6 font-bold text-accent-ink transition-colors hover:bg-accent-hover"
@@ -116,7 +116,7 @@ export function ApplyTemplateDialog({
             onChange={(event) => setStartDate(event.target.value)}
           />
           <p className="text-[13px] leading-relaxed text-text-muted">
-            ينشأ البرنامج كمسودة. لو كان للمتدرب برنامج منشور، يبقى هو الظاهر له إلى أن تنشر هذا.
+            يُنشأ البرنامج كمسودة. وإن كان للمتدرب برنامج منشور، يبقى هو الظاهر له إلى أن تنشر هذا.
           </p>
           <div className="flex justify-end gap-2.5">
             <GhostPill type="button" onClick={onClose} disabled={saving}>

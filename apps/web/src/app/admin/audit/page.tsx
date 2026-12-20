@@ -1,15 +1,19 @@
-'use client';
+"use client";
 
-import { ADMIN_ACTIONS, ADMIN_AUDIT_PAGE_SIZE, ApiRoutes } from '@wizzapp/shared';
-import type { AdminAction, AdminAuditEntry } from '@wizzapp/shared';
-import { useState } from 'react';
-import { AuditList } from '@/components/admin/AuditList';
-import { actionFilterLabel } from '@/components/admin/adminCopy';
-import { ErrorNote, Loading } from '@/components/ui/Feedback';
-import { Num } from '@/components/ui/Num';
-import { cn } from '@/components/ui/cn';
-import { api } from '@/lib/api';
-import { useApi } from '@/lib/useApi';
+import {
+  ADMIN_ACTIONS,
+  ADMIN_AUDIT_PAGE_SIZE,
+  ApiRoutes,
+} from "@wizzapp/shared";
+import type { AdminAction, AdminAuditEntry } from "@wizzapp/shared";
+import { useState } from "react";
+import { AuditList } from "@/components/admin/AuditList";
+import { actionFilterLabel } from "@/components/admin/adminCopy";
+import { ErrorNote, Loading } from "@/components/ui/Feedback";
+import { Num } from "@/components/ui/Num";
+import { cn } from "@/components/ui/cn";
+import { api } from "@/lib/api";
+import { useApi } from "@/lib/useApi";
 
 /**
  * Everything admins have done, newest first.
@@ -41,8 +45,8 @@ export default function AuditPage() {
           سجل الإجراءات
         </h1>
         <p className="mt-1 text-[14px] leading-relaxed text-text-muted">
-          كل إجراء غيّر شيئًا، ومين سوّاه ومتى. فتح الصفحات والقراءة ما تنسجّل — السجل
-          للإجراءات وحدها.
+          كل إجراء غيّر شيئًا، ومن نفّذه ومتى. فتح الصفحات والقراءة لا يُسجَّلان
+          — السجل للإجراءات وحدها.
         </p>
       </header>
 
@@ -55,15 +59,17 @@ export default function AuditPage() {
           const on = action === option;
           return (
             <button
-              key={option ?? 'all'}
+              key={option ?? "all"}
               onClick={() => setAction(option)}
               aria-pressed={on}
               className={cn(
-                'min-h-11 shrink-0 rounded-full px-4 text-[13.5px] font-semibold transition-colors duration-150',
-                on ? 'bg-accent-pressed text-white' : 'text-text-muted hover:text-text',
+                "min-h-11 shrink-0 rounded-full px-4 text-[13.5px] font-semibold transition-colors duration-150",
+                on
+                  ? "bg-accent-pressed text-white"
+                  : "text-text-muted hover:text-text",
               )}
             >
-              {option === null ? 'الكل' : actionFilterLabel(option)}
+              {option === null ? "الكل" : actionFilterLabel(option)}
             </button>
           );
         })}
@@ -79,15 +85,15 @@ export default function AuditPage() {
             entries={rows}
             emptyMessage={
               action === null
-                ? 'ما في إجراءات إدارية بعد. أول إضافة مدرب بتظهر هنا.'
-                : 'ما في إجراءات من هذا النوع.'
+                ? "لا توجد إجراءات إدارية بعد. أول إضافة مدرب ستظهر هنا."
+                : "لا توجد إجراءات من هذا النوع."
             }
           />
 
           {rows.length >= ADMIN_AUDIT_PAGE_SIZE && (
             <p className="text-[12.5px] text-text-faint">
-              يُعرض آخر <Num>{ADMIN_AUDIT_PAGE_SIZE}</Num> إجراء. استخدم التصفية فوق للوصول
-              لما قبلها.
+              يُعرض آخر <Num>{ADMIN_AUDIT_PAGE_SIZE}</Num> إجراء. استخدم التصفية
+              أعلاه للوصول إلى ما قبلها.
             </p>
           )}
         </>

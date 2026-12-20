@@ -20,12 +20,12 @@ export class CheckInAnswerDto {
   questionId!: string;
 
   @IsOptional()
-  @IsString({ message: 'الإجابة لازم تكون نصًا' })
+  @IsString({ message: 'الإجابة يجب أن تكون نصًا' })
   text?: string;
 
   @IsOptional()
   @Type(() => Number)
-  @IsNumber({}, { message: 'الإجابة لازم تكون رقمًا' })
+  @IsNumber({}, { message: 'الإجابة يجب أن تكون رقمًا' })
   number?: number;
 
   @IsOptional()

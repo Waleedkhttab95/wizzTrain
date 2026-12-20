@@ -1,15 +1,15 @@
-'use client';
+"use client";
 
-import { ApiRoutes } from '@wizzapp/shared';
-import type { CoachSetupLinkResponse } from '@wizzapp/shared';
-import Link from 'next/link';
-import { useState, type FormEvent } from 'react';
-import { SetupLinkPanel } from '@/components/admin/SetupLinkPanel';
-import { ErrorNote } from '@/components/ui/Feedback';
-import { GhostPill, PillField, PrimaryPill } from '@/components/ui/PillField';
-import { useToast } from '@/components/ui/Toast';
-import { ApiError, api } from '@/lib/api';
-import { nameError } from '@/lib/clientForm';
+import { ApiRoutes } from "@wizzapp/shared";
+import type { CoachSetupLinkResponse } from "@wizzapp/shared";
+import Link from "next/link";
+import { useState, type FormEvent } from "react";
+import { SetupLinkPanel } from "@/components/admin/SetupLinkPanel";
+import { ErrorNote } from "@/components/ui/Feedback";
+import { GhostPill, PillField, PrimaryPill } from "@/components/ui/PillField";
+import { useToast } from "@/components/ui/Toast";
+import { ApiError, api } from "@/lib/api";
+import { nameError } from "@/lib/clientForm";
 
 /**
  * Registering a coach.
@@ -22,8 +22,8 @@ import { nameError } from '@/lib/clientForm';
 export default function NewCoachPage() {
   const { notify } = useToast();
 
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
   const [errors, setErrors] = useState<{ name?: string; email?: string }>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -37,7 +37,7 @@ export default function NewCoachPage() {
     const nameProblem = nameError(name);
     if (nameProblem) found.name = nameProblem;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      found.email = 'صيغة البريد الإلكتروني غير صحيحة';
+      found.email = "صيغة البريد الإلكتروني غير صحيحة";
     }
     if (Object.keys(found).length > 0) {
       setErrors(found);
@@ -48,18 +48,21 @@ export default function NewCoachPage() {
     setSubmitError(null);
 
     try {
-      const result = await api.post<CoachSetupLinkResponse>(ApiRoutes.admin.coaches, {
-        name: name.trim(),
-        email: email.trim().toLowerCase(),
-      });
-      notify('تم إنشاء حساب المدرب');
+      const result = await api.post<CoachSetupLinkResponse>(
+        ApiRoutes.admin.coaches,
+        {
+          name: name.trim(),
+          email: email.trim().toLowerCase(),
+        },
+      );
+      notify("تم إنشاء حساب المدرب");
       setIssued(result);
     } catch (caught) {
       if (caught instanceof ApiError) {
         setSubmitError(caught.fieldMessages[0] ?? caught.message);
         if (caught.status === 409) setErrors({ email: caught.message });
       } else {
-        setSubmitError('تعذّر إنشاء الحساب');
+        setSubmitError("تعذّر إنشاء الحساب");
       }
       setSaving(false);
     }
@@ -90,7 +93,7 @@ export default function NewCoachPage() {
             href="/admin/coaches"
             className="flex h-12 items-center rounded-full border border-border px-6 text-[15px] font-semibold text-text-muted transition-colors hover:bg-surface-alt"
           >
-            رجوع للقائمة
+            رجوع إلى القائمة
           </Link>
         </div>
       </div>
@@ -104,9 +107,11 @@ export default function NewCoachPage() {
           href="/admin/coaches"
           className="flex min-h-11 w-fit items-center text-[14px] font-semibold text-text-muted transition-colors hover:text-accent-pressed"
         >
-          ← رجوع للمدربين
+          ← رجوع إلى المدربين
         </Link>
-        <h1 className="font-[family-name:var(--font-display)] text-[36px] font-bold">مدرب جديد</h1>
+        <h1 className="font-[family-name:var(--font-display)] text-[36px] font-bold">
+          مدرب جديد
+        </h1>
       </div>
 
       <form
@@ -144,16 +149,16 @@ export default function NewCoachPage() {
         </div>
 
         <p className="rounded-[14px] bg-surface-alt px-5 py-3.5 text-[13.5px] leading-relaxed text-text-muted">
-          ما تحتاج تضبط كلمة مرور، ولا تقدر. بننشئ رابط تفعيل تُرسله للمدرب، وهو يختار
-          كلمته بنفسه — فما تمرّ من يدك ولا تنعرض لك أبدًا.
+          لا تحتاج إلى ضبط كلمة مرور، ولا تستطيع. نُنشئ رابط تفعيل تُرسله إلى
+          المدرب، وهو يختار كلمته بنفسه — فلا تمرّ من يدك ولا تُعرض لك أبدًا.
         </p>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <GhostPill
             type="button"
             onClick={() => {
-              setName('');
-              setEmail('');
+              setName("");
+              setEmail("");
               setErrors({});
             }}
             disabled={saving}
@@ -162,7 +167,7 @@ export default function NewCoachPage() {
           </GhostPill>
 
           <PrimaryPill type="submit" disabled={saving}>
-            {saving ? 'جارٍ الإنشاء…' : 'إنشاء الحساب ورابط التفعيل'}
+            {saving ? "جارٍ الإنشاء…" : "إنشاء الحساب ورابط التفعيل"}
           </PrimaryPill>
         </div>
       </form>

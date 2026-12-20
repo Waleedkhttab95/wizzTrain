@@ -1,16 +1,16 @@
-'use client';
+"use client";
 
-import { ApiRoutes } from '@wizzapp/shared';
-import type { CoachSetupLookupResponse, LoginResponse } from '@wizzapp/shared';
-import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
-import { useEffect, useState, type FormEvent } from 'react';
-import { Brand } from '@/components/shell/Brand';
-import { Button } from '@/components/ui/Button';
-import { ErrorNote, Spinner } from '@/components/ui/Feedback';
-import { Field } from '@/components/ui/Field';
-import { ApiError, api, tokenStore } from '@/lib/api';
-import { homeFor, useAuth } from '@/lib/auth';
+import { ApiRoutes } from "@wizzapp/shared";
+import type { CoachSetupLookupResponse, LoginResponse } from "@wizzapp/shared";
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { useEffect, useState, type FormEvent } from "react";
+import { Brand } from "@/components/shell/Brand";
+import { Button } from "@/components/ui/Button";
+import { ErrorNote, Spinner } from "@/components/ui/Feedback";
+import { Field } from "@/components/ui/Field";
+import { ApiError, api, tokenStore } from "@/lib/api";
+import { homeFor, useAuth } from "@/lib/auth";
 
 /**
  * Where a coach's setup link lands — the counterpart of `/invite/[token]`.
@@ -32,8 +32,8 @@ export default function CoachSetupPage() {
 
   const [lookup, setLookup] = useState<CoachSetupLookupResponse | null>(null);
   const [lookupError, setLookupError] = useState<string | null>(null);
-  const [password, setPassword] = useState('');
-  const [confirm, setConfirm] = useState('');
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -53,7 +53,9 @@ export default function CoachSetupPage() {
       .catch((caught: unknown) => {
         if (cancelled) return;
         setLookupError(
-          caught instanceof ApiError ? caught.message : 'تعذّر فتح الرابط. حاول مرة أخرى.',
+          caught instanceof ApiError
+            ? caught.message
+            : "تعذّر فتح الرابط. حاول مرة أخرى.",
         );
       });
 
@@ -67,27 +69,32 @@ export default function CoachSetupPage() {
     setError(null);
 
     if (password.length < 8) {
-      setError('كلمة المرور يجب أن تكون 8 أحرف على الأقل');
+      setError("كلمة المرور يجب أن تكون 8 أحرف على الأقل");
       return;
     }
     if (password !== confirm) {
-      setError('الكلمتان غير متطابقتين');
+      setError("الكلمتان غير متطابقتين");
       return;
     }
 
     setSubmitting(true);
     try {
-      const result = await api.post<LoginResponse>(ApiRoutes.coachSetup.accept, {
-        token,
-        password,
-      });
+      const result = await api.post<LoginResponse>(
+        ApiRoutes.coachSetup.accept,
+        {
+          token,
+          password,
+        },
+      );
       // The response signs them in. Store the token and send them to their own
       // section with a full navigation, so AuthProvider restores the session
       // from /auth/me rather than from state this page happens to hold.
       tokenStore.set(result.accessToken);
       window.location.replace(homeFor(result.role));
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'تعذّر ضبط كلمة المرور');
+      setError(
+        caught instanceof ApiError ? caught.message : "تعذّر ضبط كلمة المرور",
+      );
       setSubmitting(false);
     }
   }
@@ -96,7 +103,10 @@ export default function CoachSetupPage() {
 
   return (
     <main className="relative grid min-h-dvh place-items-center overflow-hidden px-5 py-10">
-      <div className="brand-dots pointer-events-none absolute inset-0" aria-hidden="true" />
+      <div
+        className="brand-dots pointer-events-none absolute inset-0"
+        aria-hidden="true"
+      />
       <div
         className="pointer-events-none absolute -top-40 start-1/2 size-[520px] -translate-x-1/2 rounded-full bg-surface-alt opacity-70"
         aria-hidden="true"
@@ -112,8 +122,8 @@ export default function CoachSetupPage() {
               </h1>
               <p className="mt-1.5 text-[14px] leading-relaxed text-text-muted">
                 {isReset
-                  ? 'اختر كلمة مرور جديدة. أي جهاز داخل بحسابك راح يطلع منه بعد ما تختارها.'
-                  : 'اختر كلمة مرور وابدأ — هذا كل المطلوب.'}
+                  ? "اختر كلمة مرور جديدة. كل جهاز مسجَّل دخوله بحسابك سيخرج منه بعد أن تختارها."
+                  : "اختر كلمة مرور وابدأ — هذا كل المطلوب."}
               </p>
             </div>
           )}
@@ -175,7 +185,11 @@ export default function CoachSetupPage() {
               loading={submitting}
               className="mt-1"
             >
-              {submitting ? 'جارٍ الحفظ…' : isReset ? 'احفظ كلمة المرور الجديدة' : 'فعّل حسابي'}
+              {submitting
+                ? "جارٍ الحفظ…"
+                : isReset
+                  ? "احفظ كلمة المرور الجديدة"
+                  : "فعّل حسابي"}
             </Button>
           </form>
         )}

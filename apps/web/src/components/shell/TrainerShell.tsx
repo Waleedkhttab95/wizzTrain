@@ -101,10 +101,10 @@ export function TrainerShell({ children }: { children: ReactNode }) {
         {/* Nudge card — pushed to the bottom of the rail. */}
         <div className="mt-auto flex flex-col gap-2 rounded-[14px] bg-surface p-4">
           <p className="font-[family-name:var(--font-display)] text-[17px] font-bold">
-            المتأخرون بالتسجيل
+            المتأخرون في التسجيل
           </p>
           <p className="text-[13px] leading-relaxed text-text-muted">
-            شوف مين ما سجّل من ثلاثة أيام أو أكثر وذكّره.
+            اطّلع على من لم يسجّل منذ ثلاثة أيام أو أكثر وذكّره.
           </p>
           <Link
             href="/trainer?status=behind"

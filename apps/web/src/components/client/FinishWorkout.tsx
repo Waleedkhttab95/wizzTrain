@@ -45,7 +45,7 @@ export function FinishWorkout({
     // side of «من», so the sentence reads the same at one as at eleven.
     if (
       logged < planned &&
-      !window.confirm(`سجّلت ${logged} من ${planned}. تبي تنهي تمرين اليوم وتترك الباقي؟`)
+      !window.confirm(`سجّلت ${logged} من ${planned}. أتريد إنهاء تمرين اليوم وترك الباقي؟`)
     ) {
       return;
     }
@@ -53,7 +53,7 @@ export function FinishWorkout({
     setSaving(true);
     try {
       onChange(await api.post<FinishedWorkoutView>(ApiRoutes.programs.finishToday, { dayId }));
-      notify('خلصت تمرين اليوم 💪');
+      notify('أنهيت تمرين اليوم 💪');
     } catch (caught) {
       notify(caught instanceof ApiError ? caught.message : 'تعذّر إنهاء التمرين', 'bad');
     } finally {
@@ -66,7 +66,7 @@ export function FinishWorkout({
     try {
       await api.del(ApiRoutes.programs.finishToday);
       onChange(null);
-      notify('رجع التمرين مفتوح');
+      notify('أُعيد فتح التمرين');
     } catch (caught) {
       notify(caught instanceof ApiError ? caught.message : 'تعذّر فتح التمرين', 'bad');
     } finally {
@@ -79,19 +79,19 @@ export function FinishWorkout({
     return (
       <div className="rounded-[14px] bg-good-ghost p-4 text-center">
         <p className="font-[family-name:var(--font-display)] text-[20px] font-bold text-good-ink-strong">
-          خلصت تمرين اليوم 💪
+          أنهيت تمرين اليوم 💪
         </p>
         <p className="mt-1 text-[13.5px] font-semibold text-good-ink">
           {/* The count is the honest version of what they did, not a cheer. */}
           سجّلت <Num>{finished.logged}</Num> من <Num>{finished.planned}</Num>
-          {skipped > 0 ? ' — والباقي بكرة' : ' — كامل'}
+          {skipped > 0 ? ' — والباقي غدًا' : ' — كامل'}
         </p>
         <button
           onClick={reopen}
           disabled={saving}
           className="mt-2.5 min-h-11 text-[13.5px] font-semibold text-good-ink underline underline-offset-4 disabled:opacity-60"
         >
-          رجّعه مفتوح
+          أعِد فتحه
         </button>
       </div>
     );

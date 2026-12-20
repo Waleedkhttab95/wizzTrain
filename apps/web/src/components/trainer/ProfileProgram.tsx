@@ -27,8 +27,8 @@ function ProgramCard({ client }: { client: ClientProfile }) {
       <EmptyCard
         tone="accent"
         icon={<DumbbellIcon />}
-        title="ما فيه برنامج تدريبي بعد"
-        body="المتدرب ما يقدر يبدأ قبل ما تجهّز أيام التمرين. ابدأ بيوم واحد وكمّل بعدين."
+        title="لا يوجد برنامج تدريبي بعد"
+        body="لا يستطيع المتدرب أن يبدأ قبل أن تجهّز أيام التمرين. ابدأ بيوم واحد وأكمِل لاحقًا."
         actionLabel="ابنِ البرنامج"
         href={`/trainer/program?client=${client.id}`}
       />
@@ -81,7 +81,7 @@ function ProgramCard({ client }: { client: ClientProfile }) {
         ))}
         {program.days.length === 0 && (
           <li className="rounded-2xl bg-bg px-4 py-3 text-[13.5px] text-text-faint">
-            البرنامج فاضي — ما فيه أيام بعد.
+            البرنامج فارغ — لا أيام فيه بعد.
           </li>
         )}
       </ul>
@@ -90,7 +90,7 @@ function ProgramCard({ client }: { client: ClientProfile }) {
         href={`/trainer/program?client=${client.id}`}
         className="mt-1.5 flex h-[46px] w-fit items-center rounded-full bg-accent px-[22px] font-[family-name:var(--font-display)] text-[16px] font-bold text-accent-ink transition-colors hover:bg-accent-hover"
       >
-        {program.status === 'DRAFT' ? 'كمّل البرنامج وانشره' : 'تعديل البرنامج'}
+        {program.status === 'DRAFT' ? 'أكمِل البرنامج وانشره' : 'تعديل البرنامج'}
       </Link>
     </section>
   );
@@ -104,8 +104,8 @@ function NutritionCard({ client }: { client: ClientProfile }) {
       <EmptyCard
         tone="good"
         icon={<ClockIcon />}
-        title="ما فيه خطة تغذية بعد"
-        body="المتدرب يشوف أهداف السعرات والماكروز أول ما تجهّز الخطة. دقيقتين وتخلص."
+        title="لا توجد خطة تغذية بعد"
+        body="يرى المتدرب أهداف السعرات والماكروز فور أن تجهّز الخطة. دقيقتان وتنتهي."
         actionLabel="ابنِ خطة التغذية"
         href={`/trainer/nutrition?client=${client.id}`}
       />
@@ -115,7 +115,7 @@ function NutritionCard({ client }: { client: ClientProfile }) {
   const macros = [
     { label: 'بروتين', value: plan.proteinG },
     { label: 'كارب', value: plan.carbsG },
-    { label: 'فات', value: plan.fatG },
+    { label: 'دهون', value: plan.fatG },
   ];
 
   return (
