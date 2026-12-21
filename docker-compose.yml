@@ -55,6 +55,11 @@ services:
       start_period: 20s
 
   web:
+    # Vercel serves the front end, so this is NOT started by `docker compose
+    # up -d`. It stays defined for the all-in-one topology — one box serving
+    # both apps behind Caddy — which is one `--profile all-in-one` away if we
+    # ever want off Vercel. See DEPLOYMENT.md.
+    profiles: ['all-in-one']
     build:
       context: .
       dockerfile: apps/web/Dockerfile
@@ -62,6 +67,11 @@ services:
         # Inlined into the client bundle at build time — see apps/web/Dockerfile.
         # Changing it means rebuilding the image, not restarting the container.
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000/api/v1}
+        # Build args too, not runtime env: `/` and `/robots.txt` are
+        # prerendered. Both default to off, which hides the landing page and
+        # blocks every crawler — the right default for staging.
+        LANDING_ENABLED: ${LANDING_ENABLED:-false}
+        SITE_INDEXABLE: ${SITE_INDEXABLE:-false}
     container_name: wizzapp-web
     restart: unless-stopped
     depends_on:

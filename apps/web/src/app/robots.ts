@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { landingEnabled } from "@/lib/siteMode";
 
 /**
  * Crawlers are blocked unless someone deliberately says otherwise.
@@ -26,7 +27,12 @@ import type { MetadataRoute } from "next";
 const indexable = process.env.SITE_INDEXABLE === "true";
 
 export default function robots(): MetadataRoute.Robots {
-  if (!indexable) {
+  // `landingEnabled` is the second lock, and the reason is not caution twice
+  // over: while the landing page is hidden, `/` is a redirect to the sign-in
+  // form and there is no public page left to index. Were indexing switched on
+  // in that state, every crawler would be invited to a login screen filed
+  // under our own brand name.
+  if (!indexable || !landingEnabled) {
     return { rules: { userAgent: "*", disallow: "/" } };
   }
 

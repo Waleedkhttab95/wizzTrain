@@ -19,8 +19,12 @@ const nextConfig: NextConfig = {
 
   // Emits `.next/standalone` — a self-contained server with only the modules
   // the app actually traced, so the runtime image does not have to carry the
-  // whole workspace's node_modules.
-  output: 'standalone',
+  // whole workspace's node_modules. That is what `apps/web/Dockerfile` copies.
+  //
+  // Vercel builds its own output and does not need it; leaving it on there is
+  // at best redundant work and at worst fights the platform's builder. `VERCEL`
+  // is set by Vercel during the build, so the Docker path is untouched.
+  output: process.env.VERCEL ? undefined : 'standalone',
 
   // Tracing has to start at the monorepo root, not at apps/web: hoisted
   // dependencies and `@wizzapp/shared` both live above this package, and
