@@ -33,3 +33,6 @@ TEST-ACCOUNTS.local.md
 # Worktrees created for background agents. Transient, and each is a full
 # checkout — never part of the project.
 .claude/worktrees/
+
+# Vercel CLI local project link + build cache. Machine-local, never source.
+.vercel/
