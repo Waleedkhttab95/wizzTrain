@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
@@ -16,4 +16,13 @@ export class SaveFormDto {
   @MaxLength(500, { message: 'الوصف طويل جدًا' })
   @Transform(trim)
   description?: string;
+
+  /**
+   * Omitted for a template on the trainer's library; set to build a form that
+   * belongs to one trainee and may be edited without touching anybody else.
+   * The service checks the trainee is this trainer's before writing it.
+   */
+  @IsOptional()
+  @IsUUID('4', { message: 'المتدرب غير صالح' })
+  clientId?: string;
 }

@@ -5,11 +5,15 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Num } from '@/components/ui/Num';
 import { cn } from '@/components/ui/cn';
-import { STATUS_LABEL, orderForHome, pendingCheckIns } from '@/lib/clientCheckins';
+import { STATUS_LABEL, cardsForHome, pendingCheckIns } from '@/lib/clientCheckins';
 import { counted, longDate } from '@/lib/format';
 
 /**
- * This week's check-ins on the client's home screen.
+ * The trainee's check-ins on their home screen.
+ *
+ * Not "this week's": a trainee can carry a weekly review, a fortnightly set
+ * of measurements and a monthly one at the same time. The daily one is not
+ * here at all — the daily log asks it; see `cardsForHome`.
  *
  * Renders nothing at all when there are none — an empty card saying "no
  * check-ins" is a worse home screen than no card. An answered one stays, in a
@@ -21,7 +25,7 @@ export function PendingCheckIns() {
   useEffect(() => {
     const controller = new AbortController();
     pendingCheckIns(controller.signal)
-      .then((rows) => setEntries(orderForHome(rows)))
+      .then((rows) => setEntries(cardsForHome(rows)))
       // A check-in block that fails to load should not take the home screen
       // with it; the trainer's chase is the real backstop either way.
       .catch(() => undefined);
@@ -32,7 +36,7 @@ export function PendingCheckIns() {
 
   return (
     <section className="flex flex-col gap-2.5">
-      <h2 className="text-[15px] font-bold text-text">مراجعة الأسبوع</h2>
+      <h2 className="text-[15px] font-bold text-text">متابعاتك</h2>
 
       {entries.map((entry) => {
         const sent = entry.submittedAt !== null;
@@ -72,9 +76,9 @@ export function PendingCheckIns() {
               sent
                 ? 'bg-good-ghost-3 text-good-ink-strong'
                 : entry.status === 'OVERDUE'
-                  ? 'bg-warn text-white'
+                  ? 'bg-warn text-accent-ink'
                   : entry.status === 'DUE'
-                    ? 'bg-accent-pressed text-white'
+                    ? 'bg-accent text-accent-ink'
                     : 'bg-surface-alt text-text-muted',
             )}
           >

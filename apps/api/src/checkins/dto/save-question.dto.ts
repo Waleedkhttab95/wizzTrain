@@ -27,6 +27,7 @@ const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? val
 
 const isChoice = (dto: SaveQuestionDto) => CHOICE_QUESTION_TYPES.includes(dto.type);
 const isScale = (dto: SaveQuestionDto) => dto.type === 'SCALE';
+const isNumber = (dto: SaveQuestionDto) => dto.type === 'NUMBER';
 
 /**
  * Adding a question to a form.
@@ -80,4 +81,15 @@ export class SaveQuestionDto {
   @Min(CHECKIN_SCALE_LIMITS.min, { message: `أكبر قيمة لا تقل عن ${CHECKIN_SCALE_LIMITS.min}` })
   @Max(CHECKIN_SCALE_LIMITS.max, { message: `أكبر قيمة لا تزيد عن ${CHECKIN_SCALE_LIMITS.max}` })
   scaleMax?: number;
+
+  /**
+   * `NUMBER` only, and optional even then: what the figure is measured in.
+   * A waist asked for in «سم» can be charted against last month's; a bare
+   * «82» cannot, because nobody knows a month later what it was 82 of.
+   */
+  @ValidateIf((dto: SaveQuestionDto) => isNumber(dto) && dto.unit !== undefined)
+  @IsString({ message: 'وحدة القياس غير صالحة' })
+  @MaxLength(12, { message: 'وحدة القياس طويلة — «سم» أو «كجم» مثلًا' })
+  @Transform(trim)
+  unit?: string;
 }

@@ -1,6 +1,16 @@
 'use client';
 
-import type { DailyLogView, NutritionPlanView } from '@wizzapp/shared';
+import { ApiRoutes } from '@wizzapp/shared';
+import type {
+  CheckInAnswerInput,
+  ClientCheckInView,
+  ClientSelfView,
+  DailyLogView,
+  NutritionPlanView,
+  PendingCheckInView,
+} from '@wizzapp/shared';
+import { QuestionInput } from '@/components/client/QuestionInput';
+import { dailyFormInLog } from '@/lib/clientCheckins';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ErrorNote, Loading } from '@/components/ui/Feedback';
@@ -11,7 +21,7 @@ import { ApiError, api } from '@/lib/api';
 import { isFinished, markFinished } from '@/lib/finishedLogs';
 import { addDaysIso, counted, longDate, todayIso } from '@/lib/format';
 import {
-  FIELDS,
+  fieldsFor,
   NOTE_CHIPS,
   buildPayload,
   formatValue,
@@ -68,6 +78,65 @@ export default function LogWizardPage() {
     [],
   );
 
+  /**
+   * Which of the built-in questions this trainee's own coach asks them.
+   *
+   * The ten are a catalogue, not a script: a trainee cutting weight is asked
+   * for the scale every morning and a trainee rehabbing a shoulder is not,
+   * and a log that asks everybody for all ten is a log that stops being
+   * filled in. A failed read falls back to all ten rather than to none — see
+   * `fieldsFor`.
+   */
+  const me = useApi<ClientSelfView | null>(
+    (signal) => api.get<ClientSelfView>('/me', undefined, signal).catch(() => null),
+    [],
+  );
+
+  const fields = useMemo(() => fieldsFor(me.data?.dailyFields), [me.data]);
+
+  /**
+   * The trainer's own daily questions, asked after the built-in fields.
+   *
+   * The ten built-ins are a fixed catalogue — each writes to its own column,
+   * which is what lets them be charted — so anything a trainer wants beyond
+   * them is a question on a **daily check-in form**. Those questions belong
+   * in this flow rather than on a card of their own: a trainee who has to
+   * remember to open a second screen every evening does not, and then the
+   * trainer has half a picture.
+   *
+   * Only one is merged. A trainee with two daily check-ins is a trainer
+   * mistake rather than a case to design for, and quietly concatenating them
+   * would produce a twenty-step log nobody finishes.
+   */
+  const pending = useApi<PendingCheckInView[]>(
+    (signal) =>
+      api.get<PendingCheckInView[]>(ApiRoutes.checkIns.pending, undefined, signal).catch(() => []),
+    [],
+  );
+
+  const dailyFormId = dailyFormInLog(pending.data ?? []);
+
+  const daily = useApi<ClientCheckInView | null>(
+    (signal) =>
+      dailyFormId
+        ? api
+            .get<ClientCheckInView>(ApiRoutes.checkIns.byForm(dailyFormId), undefined, signal)
+            .catch(() => null)
+        : Promise.resolve(null),
+    [dailyFormId],
+  );
+
+  /**
+   * The questions only appear on **today**.
+   *
+   * A check-in is always filed against the server's own day, so answering one
+   * while back-filling yesterday's numbers would file today's check-in with
+   * yesterday's answers. Showing them only on today is the honest version of
+   * that constraint.
+   */
+  const questions = date === today ? (daily.data?.questions ?? []) : [];
+  const [answers, setAnswers] = useState<Record<string, CheckInAnswerInput>>({});
+
   const existing = useMemo(() => logFor(logs.data ?? [], date), [logs.data, date]);
   const previous = useMemo(() => previousLog(logs.data ?? [], date), [logs.data, date]);
 
@@ -102,13 +171,13 @@ export default function LogWizardPage() {
     if (!logs.data) return;
     if (seededFor.current === date) return;
     seededFor.current = date;
-    const seeded = seedValues(existing);
+    const seeded = seedValues(existing, fields);
     opened.current = existing;
     lastBody.current = existing
       ? JSON.stringify(buildPayload(date, seeded, existing.notes ?? '', new Set(), existing))
       : null;
     const finished = existing !== null && isFinished(existing.id);
-    const start = resume.current && !finished ? resumeStep(seeded) : 0;
+    const start = resume.current && !finished ? resumeStep(seeded, fields) : 0;
     resume.current = true;
     setStep(start);
     setResumed(start > 0);
@@ -118,11 +187,34 @@ export default function LogWizardPage() {
     setNote(existing?.notes ?? '');
     setSkipped(new Set());
     startedAt.current = Date.now();
-  }, [logs.data, date, existing]);
+  }, [logs.data, date, existing, fields]);
 
-  const spec = FIELDS[step];
-  const isNote = spec.key === 'note';
-  const total = FIELDS.length;
+  /**
+   * The day as one list of steps: the built-in fields the trainer chose for
+   * this trainee, then the trainer's own daily questions.
+   *
+   * One list rather than two screens because to the trainee it is one task.
+   * The two halves are stored differently — a field is a column on the daily
+   * log, a question is a check-in answer — and that difference is the
+   * wizard's to hide, not theirs to learn.
+   */
+  const steps = useMemo(
+    () => [
+      ...fields.map((field) => ({ kind: 'field' as const, spec: field })),
+      ...questions.map((question) => ({ kind: 'question' as const, question })),
+    ],
+    [fields, questions],
+  );
+
+  // `step` can outlive a change to the list — the trainer switches a field
+  // off, or the questions arrive, while the wizard is open — so it is clamped
+  // rather than indexed blindly. An empty list cannot happen: `fieldsFor`
+  // falls back to all ten.
+  const total = steps.length;
+  const current = steps[Math.min(step, total - 1)];
+  const spec = current.kind === 'field' ? current.spec : fields[fields.length - 1];
+  const isNote = current.kind === 'field' && current.spec.key === 'note';
+  const isQuestion = current.kind === 'question';
 
   const value = values[spec.key];
   const last = previousValue(spec, previous);
@@ -137,8 +229,8 @@ export default function LogWizardPage() {
   function back() {
     if (step === 0) return;
     // Leaving an unusable figure behind would fail every save after it.
-    if (value !== undefined && rangeProblem(spec, value)) {
-      setValues((current) => ({ ...current, [spec.key]: undefined }));
+    if (!isQuestion && value !== undefined && rangeProblem(spec, value)) {
+      setValues((previousValues) => ({ ...previousValues, [spec.key]: undefined }));
     }
     goTo(step - 1);
   }
@@ -171,12 +263,23 @@ export default function LogWizardPage() {
   }
 
   function skip() {
+    if (isQuestion) {
+      // A question is skipped by simply not answering it; the API refuses the
+      // submission later if the trainer marked it required, which is the one
+      // place that knows whether it was.
+      proceed(skipped);
+      return;
+    }
     const next = new Set(skipped).add(spec.key);
     setSkipped(next);
     proceed(next);
   }
 
   function advance() {
+    if (isQuestion) {
+      proceed(skipped);
+      return;
+    }
     if (!isNote) {
       // Nothing is assumed: a step is passed by answering it or skipping it.
       const problem = value === undefined ? 'اكتب رقمًا صحيحًا، أو تخطَّ هذا الحقل' : rangeProblem(spec, value);
@@ -213,22 +316,47 @@ export default function LogWizardPage() {
 
   async function submit(finalSkipped: Set<FieldKey>) {
     const body = buildPayload(date, values, note, finalSkipped, opened.current);
-    if (isEmptyPayload(body)) {
-      setError('لم تسجّل أي رقم بعد — ارجع واملأ خانة واحدة على الأقل.');
+    const answered = Object.keys(answers).length > 0;
+
+    // A day with no figures is empty only if the questions are empty too: a
+    // trainee asked for nothing but their coach's questions has a complete
+    // day without a single number in it.
+    if (isEmptyPayload(body) && !answered) {
+      setError('لم تسجّل شيئًا بعد — ارجع وأجب عن سؤال واحد على الأقل.');
       return;
     }
 
     setSaving(true);
     setError(null);
-    save(body);
-    const result = await queue.flush();
-    setSaving(false);
-    if (!result.ok) {
-      const message = messageOf(result.error);
-      setError(message);
-      notify(message, 'bad');
-      return;
+    if (!isEmptyPayload(body)) {
+      save(body);
+      const result = await queue.flush();
+      if (!result.ok) {
+        setSaving(false);
+        const message = messageOf(result.error);
+        setError(message);
+        notify(message, 'bad');
+        return;
+      }
     }
+    setSaving(false);
+    // The trainer's daily questions, if this trainee has any and answered
+    // any. Filed after the numbers and allowed to fail on its own: a failed
+    // check-in must not discard a day of logging that already saved, so the
+    // trainee is told and the day still counts.
+    if (dailyFormId && questions.length > 0 && Object.keys(answers).length > 0) {
+      try {
+        await api.post(ApiRoutes.checkIns.submit(dailyFormId), {
+          answers: Object.values(answers),
+        });
+      } catch (caught) {
+        notify(
+          caught instanceof ApiError ? caught.message : 'حُفظت أرقامك، ولم تُرسَل إجابات الأسئلة',
+          'bad',
+        );
+      }
+    }
+
     setSeconds(Math.max(1, Math.round((Date.now() - startedAt.current) / 1000)));
     const row = logFor(latestRows.current, date);
     if (row) markFinished(row.id);
@@ -271,7 +399,7 @@ export default function LogWizardPage() {
             </p>
             <div className="mt-2 h-2 overflow-hidden rounded-full bg-surface-alt">
               <div
-                className="h-full rounded-full bg-accent-pressed transition-[width] duration-200"
+                className="h-full rounded-full bg-accent transition-[width] duration-200"
                 style={{ width: `${((step + 1) / total) * 100}%` }}
               />
             </div>
@@ -292,7 +420,7 @@ export default function LogWizardPage() {
                 aria-pressed={date === option.value}
                 className={cn(
                   'min-h-11 rounded-full px-4 text-[13px] font-semibold transition-colors',
-                  date === option.value ? 'bg-accent-pressed text-white' : 'text-text-muted',
+                  date === option.value ? 'bg-accent text-accent-ink' : 'text-text-muted',
                 )}
               >
                 {option.label}
@@ -329,14 +457,30 @@ export default function LogWizardPage() {
             <Num>{step + 1}</Num>
           </span>
           <h1 className="font-[family-name:var(--font-display)] text-[30px] leading-[1.2] font-bold">
-            {spec.question}
+            {isQuestion ? current.question.prompt : spec.question}
           </h1>
-          <p className="text-[13.5px] text-text-muted">{hintFor(spec, plan.data)}</p>
+          <p className="text-[13.5px] text-text-muted">
+            {isQuestion
+              ? current.question.isRequired
+                ? 'سؤال من مدربك'
+                : 'سؤال من مدربك — اختياري'
+              : hintFor(spec, plan.data)}
+          </p>
         </div>
 
         {error && <ErrorNote message={error} />}
 
-        {isNote ? (
+        {isQuestion ? (
+          <div className="flex flex-col gap-3 text-right">
+            <QuestionInput
+              question={current.question}
+              answer={answers[current.question.id]}
+              onChange={(answer) =>
+                setAnswers((all) => ({ ...all, [current.question.id]: answer }))
+              }
+            />
+          </div>
+        ) : isNote ? (
           <div className="flex flex-col gap-3">
             <textarea
               rows={4}
@@ -433,7 +577,7 @@ export default function LogWizardPage() {
         <div className="flex flex-col gap-2.5">
           <button
             onClick={advance}
-            disabled={saving || (!isNote && value === undefined && !raw)}
+            disabled={saving || (!isNote && !isQuestion && value === undefined && !raw)}
             className="h-[60px] rounded-full bg-accent font-[family-name:var(--font-display)] text-[20px] font-bold text-accent-ink shadow-[0_10px_24px_-12px_rgba(0,0,0,.45)] transition-colors hover:bg-accent-hover active:translate-y-px disabled:cursor-not-allowed disabled:opacity-45"
           >
             {saving ? 'جارٍ الإرسال…' : step === total - 1 ? 'انتهينا — أرسل إلى مدربي' : 'التالي'}
@@ -443,7 +587,7 @@ export default function LogWizardPage() {
             disabled={saving}
             className="min-h-11 text-[14px] font-semibold text-text-muted transition-colors hover:text-accent-pressed"
           >
-            تخطّي هذا الحقل
+            {isQuestion ? 'تخطّي هذا السؤال' : 'تخطّي هذا الحقل'}
           </button>
         </div>
       </div>
@@ -489,7 +633,7 @@ function DoneScreen({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4.5 px-6 pt-5 pb-7.5 text-center">
-      <div className="grid size-23 place-items-center rounded-full bg-brand-navy">
+      <div className="grid size-23 place-items-center rounded-full bg-accent-tint">
         <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke={palette.accent} strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M4 12.5 9 17.5 20 6.5" />
         </svg>
@@ -520,7 +664,7 @@ function DoneScreen({
         {dots.map((filled, index) => (
           <span
             key={index}
-            className={cn('size-[26px] rounded-full', filled ? 'bg-accent-pressed' : 'bg-surface-alt')}
+            className={cn('size-[26px] rounded-full', filled ? 'bg-accent' : 'bg-surface-alt')}
           />
         ))}
       </div>

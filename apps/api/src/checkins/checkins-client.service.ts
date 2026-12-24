@@ -6,10 +6,10 @@ import type {
   PendingCheckInView,
 } from '@wizzapp/shared';
 import { ClockService } from '../common/clock/clock.service';
-import { parseIsoDate } from '../common/utils/date.util';
+import { parseIsoDate, toIsoDate } from '../common/utils/date.util';
 import { TrainerSettingsService } from '../trainer-settings/trainer-settings.service';
 import { validateAnswers } from './checkin-answers';
-import { periodFor } from './checkin-period';
+import { periodFor, scheduleOf } from './checkin-period';
 import { CheckInsRepository } from './checkins.repository';
 import type { ClientQuestionRow, PendingRow, SubmissionRow } from './checkins.select';
 import { SubmitCheckInDto } from './dto/submit-checkin.dto';
@@ -39,14 +39,29 @@ export class CheckInsClientService {
     ]);
     if (assignments.length === 0) return [];
 
-    const period = periodFor(today, weekStartDay, assignments[0].dueDayOfWeek);
-    const submissions = await this.repo.submissionsIn(clientId, parseIsoDate(period.periodStart));
+    // Each assignment has its own period now, so the period is computed once
+    // per assignment and the submissions are fetched for the whole set. A
+    // single period taken from the first assignment — which is what this did
+    // when every check-in was weekly — would report the others unanswered.
+    const periods = assignments.map((assignment) => ({
+      assignment,
+      period: periodFor(today, weekStartDay, scheduleOf(assignment)),
+    }));
 
-    return assignments.map((assignment) =>
+    const submissions = await this.repo.submissionsIn(
+      clientId,
+      [...new Set(periods.map((entry) => entry.period.periodStart))].map(parseIsoDate),
+    );
+
+    return periods.map(({ assignment, period }) =>
       this.toPending(
         assignment,
-        periodFor(today, weekStartDay, assignment.dueDayOfWeek),
-        submissions.find((submission) => submission.formId === assignment.formId) ?? null,
+        period,
+        submissions.find(
+          (submission) =>
+            submission.formId === assignment.formId &&
+            toIsoDate(submission.periodStart) === period.periodStart,
+        ) ?? null,
       ),
     );
   }
@@ -56,7 +71,7 @@ export class CheckInsClientService {
     if (!assignment) throw new NotFoundException('لا توجد لديك مراجعة بهذا النموذج');
 
     const weekStartDay = await this.settings.weekStartDayForClient(clientId);
-    const period = periodFor(this.clock.today(), weekStartDay, assignment.dueDayOfWeek);
+    const period = periodFor(this.clock.today(), weekStartDay, scheduleOf(assignment));
     const submission = await this.repo.submission(
       clientId,
       formId,
@@ -87,7 +102,7 @@ export class CheckInsClientService {
     if (!assignment) throw new NotFoundException('لا توجد لديك مراجعة بهذا النموذج');
 
     const weekStartDay = await this.settings.weekStartDayForClient(clientId);
-    const period = periodFor(this.clock.today(), weekStartDay, assignment.dueDayOfWeek);
+    const period = periodFor(this.clock.today(), weekStartDay, scheduleOf(assignment));
 
     const rows = validateAnswers(assignment.form.questions, dto.answers);
     const submission = await this.repo.replaceSubmission(
@@ -113,6 +128,7 @@ export class CheckInsClientService {
       formId: assignment.formId,
       title: assignment.form.title,
       description: assignment.form.description,
+      cadence: assignment.cadence,
       // No dueDayOfWeek: `dueDate` is the same fact as a real date the client
       // can read, and two spellings of one thing drift.
       periodStart: period.periodStart,
@@ -133,6 +149,7 @@ function toClientQuestion(row: ClientQuestionRow): ClientQuestionView {
     options: row.options,
     scaleMin: row.scaleMin,
     scaleMax: row.scaleMax,
+    unit: row.unit,
   };
 }
 

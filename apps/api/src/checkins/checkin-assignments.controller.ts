@@ -3,6 +3,7 @@ import { ApiBearerAuth, ApiConflictResponse, ApiOperation, ApiTags } from '@nest
 import { Role } from '@wizzapp/shared';
 import type { AuthenticatedUser, CheckInAssignmentView } from '@wizzapp/shared';
 import { ClientAccessService } from '../clients/client-access.service';
+import { ClockService } from '../common/clock/clock.service';
 import { ApiStandardErrors } from '../common/decorators/api-errors.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { ApiErrorDto } from '../common/dto/api-error.dto';
@@ -27,6 +28,7 @@ export class CheckInAssignmentsController {
   constructor(
     private readonly checkIns: CheckInsService,
     private readonly access: ClientAccessService,
+    private readonly clock: ClockService,
   ) {}
 
   @ApiOperation({ summary: 'What this client is asked, and when' })
@@ -55,7 +57,7 @@ export class CheckInAssignmentsController {
     @Body() dto: AssignFormDto,
   ): Promise<CheckInAssignmentView> {
     await this.access.assertCanAccess(user, clientId);
-    return this.checkIns.assign(user.id, clientId, dto);
+    return this.checkIns.assign(user.id, clientId, dto, this.clock.today());
   }
 
   @ApiOperation({

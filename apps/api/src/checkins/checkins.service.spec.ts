@@ -1,9 +1,10 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { CHECKIN_MAX_QUESTIONS } from '@wizzapp/shared';
-import { CheckInsRepository } from './checkins.repository';
+import { type AssignmentWrite, CheckInsRepository } from './checkins.repository';
 import { CheckInsService } from './checkins.service';
 import type { AssignmentRow, FormRow, QuestionRow } from './checkins.select';
+import type { AssignFormDto } from './dto/assign-form.dto';
 
 const question = (over: Partial<QuestionRow> = {}): QuestionRow =>
   ({
@@ -16,6 +17,7 @@ const question = (over: Partial<QuestionRow> = {}): QuestionRow =>
     options: [],
     scaleMin: 1,
     scaleMax: 5,
+    unit: null,
     _count: { answers: 0 },
     ...over,
   }) as QuestionRow;
@@ -26,6 +28,7 @@ const form = (over: Partial<FormRow> = {}): FormRow =>
     title: 'مراجعة الأسبوع',
     description: null,
     isArchived: false,
+    clientId: null,
     updatedAt: new Date('2026-12-01T00:00:00.000Z'),
     questions: [question()],
     _count: { assignments: 2 },
@@ -35,9 +38,13 @@ const form = (over: Partial<FormRow> = {}): FormRow =>
 const assignment = (over: Partial<AssignmentRow> = {}): AssignmentRow =>
   ({
     formId: 'form-1',
+    cadence: 'WEEKLY',
     dueDayOfWeek: 7,
+    intervalDays: null,
+    anchorDate: null,
+    dueDayOfMonth: null,
     isActive: true,
-    form: { title: 'مراجعة الأسبوع', isArchived: false },
+    form: { title: 'مراجعة الأسبوع', isArchived: false, clientId: null },
     ...over,
   }) as AssignmentRow;
 
@@ -48,6 +55,7 @@ describe('CheckInsService', () => {
   beforeEach(async () => {
     repo = {
       listForms: jest.fn().mockResolvedValue([form()]),
+      clientBelongsTo: jest.fn().mockResolvedValue(true),
       findFormForTrainer: jest.fn().mockResolvedValue(form()),
       createForm: jest.fn().mockResolvedValue(form()),
       updateForm: jest.fn().mockResolvedValue(form()),
@@ -65,6 +73,11 @@ describe('CheckInsService', () => {
       findAssignment: jest.fn().mockResolvedValue(assignment()),
       deleteAssignment: jest.fn().mockResolvedValue(undefined),
       countSubmissionsFor: jest.fn().mockResolvedValue(0),
+      duplicateForm: jest.fn().mockResolvedValue(form({ id: 'form-2', clientId: 'client-1' })),
+      findDailyFields: jest.fn().mockResolvedValue(['weight', 'sleep']),
+      setDailyFields: jest.fn().mockImplementation((_id: string, fields: string[]) => fields),
+      listAssignmentsWithQuestions: jest.fn().mockResolvedValue([]),
+      listSubmissionsFor: jest.fn().mockResolvedValue([]),
     } as unknown as jest.Mocked<CheckInsRepository>;
 
     const module = await Test.createTestingModule({
@@ -209,42 +222,88 @@ describe('CheckInsService', () => {
   });
 
   describe('assigning a form', () => {
+    const TODAY = new Date('2026-12-24T00:00:00.000Z');
+    const weekly = { formId: 'form-1', cadence: 'WEEKLY' as const, dueDayOfWeek: 7 };
+    const assign = (trainerId: string, clientId: string, dto: AssignFormDto) =>
+      service.assign(trainerId, clientId, dto, TODAY);
+
     it('refuses a form with nothing on it to answer', async () => {
       repo.findFormForTrainer.mockResolvedValue(form({ questions: [] }));
-      await expect(
-        service.assign('trainer-1', 'client-1', { formId: 'form-1', dueDayOfWeek: 7 }),
-      ).rejects.toThrow(ConflictException);
+      await expect(assign('trainer-1', 'client-1', weekly)).rejects.toThrow(ConflictException);
     });
 
     it('refuses a form whose only questions are archived', async () => {
       repo.findFormForTrainer.mockResolvedValue(
         form({ questions: [question({ isArchived: true })] }),
       );
-      await expect(
-        service.assign('trainer-1', 'client-1', { formId: 'form-1', dueDayOfWeek: 7 }),
-      ).rejects.toThrow(ConflictException);
+      await expect(assign('trainer-1', 'client-1', weekly)).rejects.toThrow(ConflictException);
     });
 
     it('refuses a retired form', async () => {
       repo.findFormForTrainer.mockResolvedValue(form({ isArchived: true }));
-      await expect(
-        service.assign('trainer-1', 'client-1', { formId: 'form-1', dueDayOfWeek: 7 }),
-      ).rejects.toThrow(ConflictException);
+      await expect(assign('trainer-1', 'client-1', weekly)).rejects.toThrow(ConflictException);
     });
 
     it('refuses to assign another trainer’s form', async () => {
       repo.findFormForTrainer.mockResolvedValue(null);
-      await expect(
-        service.assign('trainer-2', 'client-1', { formId: 'form-1', dueDayOfWeek: 7 }),
-      ).rejects.toThrow(NotFoundException);
+      await expect(assign('trainer-2', 'client-1', weekly)).rejects.toThrow(NotFoundException);
+    });
+
+    it('refuses to assign one trainee’s own form to a second trainee', async () => {
+      // The whole point of a per-trainee form: editing it for Waleed must not
+      // silently change what somebody else is asked.
+      repo.findFormForTrainer.mockResolvedValue(form({ clientId: 'client-9' }));
+      await expect(assign('trainer-1', 'client-1', weekly)).rejects.toThrow(ConflictException);
+    });
+
+    it('allows a trainee’s own form to be assigned back to them', async () => {
+      repo.findFormForTrainer.mockResolvedValue(form({ clientId: 'client-1' }));
+      await expect(assign('trainer-1', 'client-1', weekly)).resolves.toBeDefined();
     });
 
     it('moves the day rather than filing a second check-in', async () => {
-      await service.assign('trainer-1', 'client-1', { formId: 'form-1', dueDayOfWeek: 6 });
+      await assign('trainer-1', 'client-1', { ...weekly, dueDayOfWeek: 6 });
       expect(repo.upsertAssignment).toHaveBeenCalledWith('client-1', 'form-1', {
+        cadence: 'WEEKLY',
         dueDayOfWeek: 6,
+        intervalDays: null,
+        anchorDate: null,
+        dueDayOfMonth: null,
         isActive: true,
       });
+    });
+
+    it('blanks the columns a new cadence does not own', async () => {
+      // Switching weekly → monthly must not leave dueDayOfWeek behind, or the
+      // row says both things and the next reader picks one.
+      await service.assign(
+        'trainer-1',
+        'client-1',
+        { formId: 'form-1', cadence: 'MONTHLY', dueDayOfMonth: 15, dueDayOfWeek: 6 },
+        TODAY,
+      );
+      expect(repo.upsertAssignment).toHaveBeenCalledWith('client-1', 'form-1', {
+        cadence: 'MONTHLY',
+        dueDayOfMonth: 15,
+        dueDayOfWeek: null,
+        intervalDays: null,
+        anchorDate: null,
+        isActive: true,
+      });
+    });
+
+    it('anchors an interval on today when the trainer names no start', async () => {
+      await service.assign(
+        'trainer-1',
+        'client-1',
+        { formId: 'form-1', cadence: 'EVERY_N_DAYS', intervalDays: 10 },
+        TODAY,
+      );
+      expect(repo.upsertAssignment).toHaveBeenCalledWith(
+        'client-1',
+        'form-1',
+        expect.objectContaining({ cadence: 'EVERY_N_DAYS', intervalDays: 10, anchorDate: TODAY }),
+      );
     });
   });
 
@@ -270,6 +329,145 @@ describe('CheckInsService', () => {
       await expect(service.unassign('trainer-1', 'client-1', 'form-1')).rejects.toThrow(
         NotFoundException,
       );
+    });
+  });
+});
+
+describe('CheckInsService — per-trainee check-ins', () => {
+  let service: CheckInsService;
+  let repo: jest.Mocked<CheckInsRepository>;
+
+  beforeEach(async () => {
+    repo = {
+      listForms: jest.fn().mockResolvedValue([form()]),
+      clientBelongsTo: jest.fn().mockResolvedValue(true),
+      findFormForTrainer: jest.fn().mockResolvedValue(form()),
+      createForm: jest.fn().mockResolvedValue(form()),
+      duplicateForm: jest.fn().mockResolvedValue(form({ id: 'form-2', clientId: 'client-1' })),
+      upsertAssignment: jest.fn().mockResolvedValue(assignment()),
+      listAssignments: jest.fn().mockResolvedValue([]),
+      findDailyFields: jest.fn().mockResolvedValue(['sleep', 'weight']),
+      setDailyFields: jest.fn().mockImplementation((_id: string, fields: string[]) => fields),
+    } as unknown as jest.Mocked<CheckInsRepository>;
+
+    const module = await Test.createTestingModule({
+      providers: [CheckInsService, { provide: CheckInsRepository, useValue: repo }],
+    }).compile();
+    service = module.get(CheckInsService);
+  });
+
+  const today = new Date('2026-12-24T00:00:00.000Z');
+
+  describe('a form built for one trainee', () => {
+    it('refuses to assign it to a different trainee', async () => {
+      // The whole point of a per-trainee form is that it is theirs; silently
+      // sharing it would let an edit for one trainee change another's.
+      repo.findFormForTrainer.mockResolvedValue(form({ clientId: 'client-9' }));
+      await expect(
+        service.assign(
+          'trainer-1',
+          'client-1',
+          { formId: 'form-1', cadence: 'DAILY' } as AssignFormDto,
+          today,
+        ),
+        // 409, like the freeze rule: the request is well formed, the state
+        // refuses it, and the trainer's way out is to duplicate the form.
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('assigns a shared template to anyone', async () => {
+      repo.findFormForTrainer.mockResolvedValue(form({ clientId: null }));
+      await expect(
+        service.assign(
+          'trainer-1',
+          'client-1',
+          { formId: 'form-1', cadence: 'DAILY' } as AssignFormDto,
+          today,
+        ),
+      ).resolves.toBeDefined();
+    });
+
+    it('assigns a trainee their own form', async () => {
+      repo.findFormForTrainer.mockResolvedValue(form({ clientId: 'client-1' }));
+      await expect(
+        service.assign(
+          'trainer-1',
+          'client-1',
+          { formId: 'form-1', cadence: 'DAILY' } as AssignFormDto,
+          today,
+        ),
+      ).resolves.toBeDefined();
+    });
+  });
+
+  describe('switching cadence', () => {
+    const write = () => repo.upsertAssignment.mock.calls.at(-1)?.[2] as AssignmentWrite;
+
+    it('clears the columns the new cadence does not own', async () => {
+      // A weekly assignment turned fortnightly must not keep its old
+      // dueDayOfWeek: `scheduleOf` would then read a stale column.
+      await service.assign(
+        'trainer-1',
+        'client-1',
+        {
+          formId: 'form-1',
+          cadence: 'EVERY_N_DAYS',
+          intervalDays: 14,
+          anchorDate: '2026-12-01',
+        } as AssignFormDto,
+        today,
+      );
+      expect(write()).toMatchObject({
+        cadence: 'EVERY_N_DAYS',
+        intervalDays: 14,
+        dueDayOfWeek: null,
+        dueDayOfMonth: null,
+      });
+    });
+
+    it('keeps no day-of-week on a daily check-in', async () => {
+      await service.assign(
+        'trainer-1',
+        'client-1',
+        { formId: 'form-1', cadence: 'DAILY' } as AssignFormDto,
+        today,
+      );
+      expect(write()).toMatchObject({
+        cadence: 'DAILY',
+        dueDayOfWeek: null,
+        intervalDays: null,
+        anchorDate: null,
+        dueDayOfMonth: null,
+      });
+    });
+
+    it('anchors a fortnightly check-in to today when none is given', async () => {
+      await service.assign(
+        'trainer-1',
+        'client-1',
+        { formId: 'form-1', cadence: 'EVERY_N_DAYS', intervalDays: 10 } as AssignFormDto,
+        today,
+      );
+      expect(write().anchorDate).toEqual(new Date('2026-12-24T00:00:00.000Z'));
+    });
+  });
+
+  describe('the daily fields a trainee is asked for', () => {
+    it('returns them in catalogue order, not the order they were saved', async () => {
+      // The wizard walks this list, so its order is the order of the trainee's
+      // evening — weight before sleep, whatever the picker sent.
+      repo.findDailyFields.mockResolvedValue(['sleep', 'weight']);
+      await expect(service.dailyFields('client-1')).resolves.toEqual(['weight', 'sleep']);
+    });
+
+    it('stores them in catalogue order too', async () => {
+      await service.setDailyFields('client-1', ['note', 'weight', 'water']);
+      expect(repo.setDailyFields).toHaveBeenCalledWith('client-1', ['weight', 'water', 'note']);
+    });
+
+    it('drops a duplicate rather than asking twice', async () => {
+      await service.setDailyFields('client-1', ['weight', 'weight']);
+      expect(repo.setDailyFields).toHaveBeenCalledWith('client-1', ['weight']);
     });
   });
 });

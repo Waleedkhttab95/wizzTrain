@@ -15,6 +15,7 @@ export const questionSelect = {
   options: true,
   scaleMin: true,
   scaleMax: true,
+  unit: true,
   _count: { select: { answers: true } },
 } satisfies Prisma.CheckInQuestionSelect;
 
@@ -27,6 +28,10 @@ export const formSelect = {
   title: true,
   description: true,
   isArchived: true,
+  clientId: true,
+  // Whose form it is, by name. Two trainees' copies of one template carry the
+  // same title, so the id alone leaves the library ambiguous.
+  client: { select: { name: true } },
   updatedAt: true,
   questions: { select: questionSelect, orderBy: { orderIndex: 'asc' } },
   _count: { select: { assignments: true } },
@@ -35,12 +40,21 @@ export const formSelect = {
 export type QuestionRow = Prisma.CheckInQuestionGetPayload<{ select: typeof questionSelect }>;
 export type FormRow = Prisma.CheckInFormGetPayload<{ select: typeof formSelect }>;
 
+/** The four columns `scheduleOf` reads to rebuild one assignment's cadence. */
+export const scheduleSelect = {
+  cadence: true,
+  dueDayOfWeek: true,
+  intervalDays: true,
+  anchorDate: true,
+  dueDayOfMonth: true,
+} satisfies Prisma.CheckInAssignmentSelect;
+
 /** An assignment with just enough of its form to name it on screen. */
 export const assignmentSelect = {
   formId: true,
-  dueDayOfWeek: true,
+  ...scheduleSelect,
   isActive: true,
-  form: { select: { title: true, isArchived: true } },
+  form: { select: { title: true, isArchived: true, clientId: true } },
 } satisfies Prisma.CheckInAssignmentSelect;
 
 export type AssignmentRow = Prisma.CheckInAssignmentGetPayload<{
@@ -56,6 +70,7 @@ export const clientQuestionSelect = {
   options: true,
   scaleMin: true,
   scaleMax: true,
+  unit: true,
 } satisfies Prisma.CheckInQuestionSelect;
 
 /**
@@ -65,7 +80,7 @@ export const clientQuestionSelect = {
  */
 export const pendingSelect = {
   formId: true,
-  dueDayOfWeek: true,
+  ...scheduleSelect,
   form: {
     select: {
       title: true,
@@ -82,6 +97,10 @@ export const pendingSelect = {
 export const submissionSelect = {
   id: true,
   formId: true,
+  // The period is on the row because the trainee's check-ins no longer share
+  // one: a submission has to say which period it belongs to for the pending
+  // list to match it against the right assignment.
+  periodStart: true,
   submittedAt: true,
   answers: {
     select: {
@@ -139,4 +158,50 @@ export type WeeklySubmissionRow = Prisma.CheckInSubmissionGetPayload<{
 }>;
 export type WeeklyAssignmentRow = Prisma.CheckInAssignmentGetPayload<{
   select: typeof weeklyAssignmentSelect;
+}>;
+
+/**
+ * Every submission of one form by one trainee, oldest first, with the form's
+ * questions attached so each answer arrives beside what it answered.
+ *
+ * Archived questions are included on purpose: a question retired last month
+ * still owns the answers given before it was retired, and dropping it here
+ * would blank those rows rather than explain them.
+ */
+export const historySubmissionSelect = {
+  periodStart: true,
+  submittedAt: true,
+  answers: {
+    select: {
+      questionId: true,
+      textValue: true,
+      numberValue: true,
+      choiceValues: true,
+    },
+  },
+} satisfies Prisma.CheckInSubmissionSelect;
+
+export type HistorySubmissionRow = Prisma.CheckInSubmissionGetPayload<{
+  select: typeof historySubmissionSelect;
+}>;
+
+/** An assignment, its form's questions, and every submission against it. */
+export const historyAssignmentSelect = {
+  formId: true,
+  ...scheduleSelect,
+  isActive: true,
+  form: {
+    select: {
+      title: true,
+      description: true,
+      questions: {
+        orderBy: { orderIndex: 'asc' },
+        select: { ...clientQuestionSelect, isArchived: true },
+      },
+    },
+  },
+} satisfies Prisma.CheckInAssignmentSelect;
+
+export type HistoryAssignmentRow = Prisma.CheckInAssignmentGetPayload<{
+  select: typeof historyAssignmentSelect;
 }>;

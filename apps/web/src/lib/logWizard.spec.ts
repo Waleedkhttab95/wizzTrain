@@ -2,6 +2,7 @@ import type { DailyLogView, NutritionPlanView } from '@wizzapp/shared';
 import { describe, expect, it } from 'vitest';
 import {
   FIELDS,
+  fieldsFor,
   adjust,
   buildPayload,
   clampTo,
@@ -277,5 +278,58 @@ describe('buildPayload', () => {
     const body = buildPayload('2026-09-11', {}, '', new Set(), null);
 
     expect(Object.keys(body)).toEqual(['logDate']);
+  });
+});
+
+describe('fieldsFor — the trainee’s own daily questions', () => {
+  it('asks only what the trainer chose, in the catalogue’s order', () => {
+    // Deliberately out of order: the trainer ticked sleep before weight.
+    const chosen = fieldsFor(['sleep', 'weight', 'water']);
+    expect(chosen.map((f) => f.key)).toEqual(['weight', 'water', 'sleep']);
+  });
+
+  it('falls back to all ten rather than to none', () => {
+    // The safe direction: a trainee whose list failed to load is asked too
+    // much for one day, not handed a blank log that records nothing.
+    expect(fieldsFor(null)).toHaveLength(10);
+    expect(fieldsFor(undefined)).toHaveLength(10);
+    expect(fieldsFor([])).toHaveLength(10);
+  });
+
+  it('ignores a key that is not one of the ten', () => {
+    expect(fieldsFor(['weight', 'mood']).map((f) => f.key)).toEqual(['weight']);
+  });
+
+  it('counts progress out of this trainee’s questions, not out of ten', () => {
+    const chosen = fieldsFor(['weight', 'sleep', 'water']);
+    expect(progressOf(log({ weightKg: 94 }), chosen)).toEqual({ answered: 1, total: 3 });
+  });
+
+  it('ignores a figure the trainee is no longer asked for', () => {
+    // Their steps are still on the record from before the trainer switched
+    // the question off; they must not count towards today's progress.
+    const chosen = fieldsFor(['weight', 'sleep']);
+    expect(progressOf(log({ weightKg: 94, stepsActual: 9000 }), chosen)).toEqual({
+      answered: 1,
+      total: 2,
+    });
+  });
+
+  it('resumes on the next question this trainee is actually asked', () => {
+    // weight → water → sleep → note. Having answered the weight, the next
+    // step is the water at index 1, not the calories the catalogue puts there.
+    const chosen = fieldsFor(['weight', 'water', 'sleep', 'note']);
+    expect(resumeStep({ weight: 80 }, chosen)).toBe(1);
+    expect(resumeStep({ weight: 80, water: 2 }, chosen)).toBe(2);
+  });
+
+  it('opens at the first question once every figure is in', () => {
+    const chosen = fieldsFor(['weight', 'water', 'note']);
+    expect(resumeStep({ weight: 80, water: 2 }, chosen)).toBe(0);
+  });
+
+  it('seeds only the fields this trainee is asked', () => {
+    const chosen = fieldsFor(['weight']);
+    expect(seedValues(log({ weightKg: 94, stepsActual: 9000 }), chosen)).toEqual({ weight: 94 });
   });
 });
