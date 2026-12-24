@@ -14,7 +14,7 @@ const ACTION =
 /**
  * Ending the day's session.
  *
- * The screen used to simply run out: log the last exercise and the lime went
+ * The screen used to simply run out: log the last exercise and the page went
  * quiet, with nothing to press and nothing said. Worse, a client who did four
  * of six had no way to say so — and to the trainer that looked identical to a
  * session still in progress, because one logged exercise was the whole signal.

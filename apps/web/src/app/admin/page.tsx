@@ -54,7 +54,7 @@ export default function AdminDashboardPage() {
         </div>
         <Link
           href="/admin/coaches/new"
-          className="flex h-[50px] items-center rounded-full bg-accent px-6 font-[family-name:var(--font-display)] text-[17px] font-bold text-accent-ink shadow-[0_10px_24px_-12px_rgba(11,16,51,.45)] transition-colors duration-150 hover:bg-accent-hover"
+          className="flex h-[50px] items-center rounded-full bg-accent px-6 font-[family-name:var(--font-display)] text-[17px] font-bold text-accent-ink shadow-[0_10px_24px_-12px_rgba(0,0,0,.45)] transition-colors duration-150 hover:bg-accent-hover"
         >
           + إضافة مدرب
         </Link>

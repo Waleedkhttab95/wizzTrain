@@ -172,7 +172,7 @@ export default function CoachDetailPage() {
               disabled={busy}
               className={
                 suspended
-                  ? "flex h-12 items-center rounded-full bg-accent-pressed px-5 text-[14.5px] font-bold text-white transition-colors hover:bg-brand-ink disabled:cursor-not-allowed disabled:opacity-50"
+                  ? "flex h-12 items-center rounded-full bg-accent px-5 text-[14.5px] font-bold text-accent-ink transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
                   : "flex h-12 items-center rounded-full border border-bad/40 px-5 text-[14.5px] font-semibold text-bad transition-colors hover:bg-bad-ghost disabled:cursor-not-allowed disabled:opacity-50"
               }
             >

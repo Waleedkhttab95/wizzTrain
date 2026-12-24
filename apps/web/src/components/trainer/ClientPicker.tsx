@@ -70,7 +70,7 @@ export function ClientPicker({ hrefFor }: { hrefFor: (clientId: string) => strin
               >
                 <span
                   aria-hidden="true"
-                  className="grid size-11 flex-none place-items-center rounded-full text-[15px] font-bold text-white"
+                  className="grid size-11 flex-none place-items-center rounded-full text-[15px] font-bold text-accent-ink"
                   style={{ background: avatarColor(client.id) }}
                 >
                   {initials(client.name)}

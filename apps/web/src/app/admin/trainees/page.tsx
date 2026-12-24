@@ -125,7 +125,7 @@ export default function TraineesPage() {
               className={cn(
                 "min-h-11 shrink-0 rounded-full px-4 text-[13.5px] font-semibold transition-colors duration-150",
                 on
-                  ? "bg-accent-pressed text-white"
+                  ? "bg-accent text-accent-ink"
                   : "text-text-muted hover:text-text",
               )}
             >

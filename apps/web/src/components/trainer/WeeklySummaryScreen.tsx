@@ -447,7 +447,7 @@ function MacroBars({
             </div>
             <div className="h-3 overflow-hidden rounded-full bg-surface-alt">
               <div
-                className={`h-full rounded-full transition-[width] duration-500 ${reached ? 'bg-good' : 'bg-accent-pressed'}`}
+                className={`h-full rounded-full transition-[width] duration-500 ${reached ? 'bg-good' : 'bg-accent'}`}
                 style={{ width: `${width}%` }}
               />
             </div>
@@ -513,9 +513,9 @@ function AdherenceCard({ summary }: { summary: WeeklySummaryView }) {
             {days.map((day) => (
               <li
                 key={day.id}
-                // Colour alone never carries the state: the label says it too,
-                // for a screen reader and for a trainer who cannot tell lime
-                // from pale lime.
+                // Colour alone never carries the state: the label says it
+                // too, for a screen reader and for a trainer who cannot tell
+                // the accent from its tint.
                 title={`${day.label} — ${dayState(day)}`}
                 aria-label={`${day.label}: ${dayState(day)}`}
                 className={cn(

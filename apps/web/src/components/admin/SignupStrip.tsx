@@ -1,7 +1,7 @@
 import type { AdminSignupPoint } from "@wizzapp/shared";
 import { Num } from "@/components/ui/Num";
 import { shortDate } from "@/lib/format";
-import { palette } from "@/lib/palette";
+import { palette, sectionDot } from "@/lib/palette";
 
 /**
  * New accounts per week, as a pair of stacked bars.
@@ -35,14 +35,14 @@ export function SignupStrip({ points }: { points: AdminSignupPoint[] }) {
           <span className="flex items-center gap-1.5">
             <span
               className="size-2.5 rounded-full"
-              style={{ background: palette.navy }}
+              style={{ background: palette.accent }}
             />
             مدربون
           </span>
           <span className="flex items-center gap-1.5">
             <span
               className="size-2.5 rounded-full"
-              style={{ background: palette.surface3 }}
+              style={{ background: sectionDot.violet }}
             />
             متدربون
           </span>
@@ -73,13 +73,13 @@ export function SignupStrip({ points }: { points: AdminSignupPoint[] }) {
                     <div
                       style={{
                         height: `${(point.coaches / peak) * 100}%`,
-                        background: palette.navy,
+                        background: palette.accent,
                       }}
                     />
                     <div
                       style={{
                         height: `${(point.trainees / peak) * 100}%`,
-                        background: palette.surface3,
+                        background: sectionDot.violet,
                       }}
                     />
                   </div>

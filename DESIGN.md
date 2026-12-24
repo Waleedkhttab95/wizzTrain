@@ -10,41 +10,43 @@ Source of truth for the identity itself: `trainmee-redesign/HANDOFF.md`, with
 
 ## The one rule
 
-**Lime fills. Navy writes.**
+**One ground. One accent. The accent both fills and writes.**
 
-Lime Pulse `#C6FF00` scores **1.19:1 on white**, 1.12 on cloud and 1.06 on
-mist. It is not a colour you can read anything in. So on a light surface it is
-never text, never an icon, never a chart line, never a progress fill, never a
-border.
+The app has a single theme and it is dark: `#00002B` end to end, with cards a
+few steps up from it. There is no light mode to fall back to, and no
+`prefers-color-scheme` branch — `color-scheme: dark` is declared once on
+`<html>` so the browser's own furniture (scrollbars, date pickers, autofill,
+number spinners) follows.
 
-It fills — and whatever sits on that fill is navy, which gives the pair
-**15.58:1**.
+That is a reversal, and it is worth knowing why. The previous build was
+near-white with Lime Pulse `#C6FF00` as the accent, and lime scores **1.19:1
+on white**. It could fill and it could never write, so every accent needed two
+tokens — one to paint, a navy one to carry the text — and a coach staring at
+the roster for an hour was staring at a lit page. Cyan `#16D3FF` on ink is
+**11.40:1**, so one token does both jobs:
 
 ```
-✅  bg-accent text-accent-ink        lime button, navy label      15.58:1
-✅  bg-accent text-accent-ink        lime chip, navy label        15.58:1
-✅  bg-accent-pressed               navy progress bar on mist     16.48:1
-✅  stroke={palette.accentPressed}  navy chart line on white
+✅  bg-accent text-accent-ink    cyan button, ink label          11.40:1
+✅  text-accent                  cyan link or active label       11.40:1
+✅  bg-accent                    cyan progress bar on any track
+✅  stroke={palette.accent}      cyan chart line on a card
+✅  border-accent                cyan hairline
 
-❌  text-accent                     lime text                      1.19:1
-❌  bg-accent (bar on mist track)   lime progress bar              1.06:1
-❌  stroke={palette.accent}         lime chart line on white
-❌  border-accent                   lime border
+❌  bg-accent on a whole card    a panel-sized block of accent — see below
+❌  text-white on bg-accent      white on cyan is 1.74:1
+❌  bg-brand-navy on a card      the navy *is* the card; it will not show
 ```
 
-That is why two tokens that sound like one colour are not:
+**Size is the constraint now, not legibility.** A saturated colour that reads
+at any size will also glare at any size, and a card-sized field of cyan on ink
+is a lamp. So the accent is spent on *small* things — a button, a bar, a dot,
+a line of link text — and anything panel-sized takes `accent-tint` with an
+`border-accent/35` hairline, which is how the two hero cards on `/client` and
+`/client/nutrition` are built.
 
-| Token | Value | Job |
-|---|---|---|
-| `--color-accent` | `#c6ff00` | **paints** — button fills, chips, achievement markers |
-| `--color-accent-pressed` | `#0b1033` | **writes** — the accent's text form: active labels, selected states, bars, chart lines |
-
-On navy the rule inverts: there lime is the only thing that reads, and it
-carries numbers, ticks and the focus ring.
-
-**One lime per screen.** Lime marks the single action you want taken. A second
-lime element on the same screen cancels the first. Everything else that needs
-weight takes the brand's secondary: `bg-accent-pressed text-white`.
+**One accent per screen.** It marks the single action you want taken; a second
+cancels the first. Everything else that needs weight takes `surface-3` with a
+border, which is what `Button`'s `solid` variant is.
 
 ---
 
@@ -54,82 +56,103 @@ weight takes the brand's secondary: `bg-accent-pressed text-white`.
 
 | Token | Value | Where |
 |---|---|---|
-| `--color-brand-lime` | `#c6ff00` | the primary action, progress and achievement — about 10% of a screen |
-| `--color-brand-navy` | `#0b1033` | top bars, dark cards and panels, the footer — about 30% |
-| `--color-brand-ink` | `#00004f` | all text and icons on light surfaces. Never pure black |
-| `--color-brand-cloud` | `#f7f9fa` | the app background |
-| `--color-brand-mist` | `#e4f5f9` | borders, chips, quiet highlights |
+| `--color-brand-ink` | `#00002b` | the ground, everywhere |
+| `--color-brand-navy` | `#081136` | the card step above it |
+| `--color-brand-cyan` | `#16d3ff` | the primary action, progress, links — a few percent of a screen |
+| `--color-brand-magenta` | `#ec2193` | reserved. Punctuation on the wordmark and nothing else |
+| `--color-brand-mist` | `#1a1f46` | chips, quiet fills |
 
-White, cloud and mist together carry about 60%. That ratio is the brand's, not
-a suggestion — a screen that is mostly navy is off-identity even if every
-individual pair passes contrast.
+Magenta carries no meaning and never carries text — white on it is 4.03:1.
+It is in the palette so that nobody reaches for a second accent.
 
 ### Surfaces
 
-| Token | Value | Use |
-|---|---|---|
-| `--color-bg` | `#f7f9fa` | the page |
-| `--color-surface` | `#ffffff` | cards |
-| `--color-surface-alt` | `#e4f5f9` | quiet fills: input backgrounds, chips, rails |
-| `--color-surface-3` | `#d6ecf2` | one step deeper, for a tile that must separate from `surface-alt` |
-| `--color-border` | `#c9d6dc` | the visible line |
-| `--color-line-soft` | `#e4f5f9` | a line you are meant to feel, not see |
+Six steps of one hue, spaced evenly in **L\*** rather than by contrast ratio.
+On a ground this dark a ratio between neighbouring panels says nothing —
+`#081136` over `#00002B` is 1.11:1 and is still plainly a card — so the ladder
+is built on ΔL\*, and the border sits 19 above the card it outlines.
+
+| Token | Value | L\* | Use |
+|---|---|---|---|
+| `--color-bg` | `#00002b` | 1.6 | the page |
+| `--color-surface` | `#081136` | 6.5 | cards |
+| `--color-line-soft` | `#10173d` | 9.5 | a line you are meant to feel, not see |
+| `--color-input-bg` | `#121940` | 10.5 | field backgrounds |
+| `--color-surface-alt` | `#1a1f46` | 13.5 | quiet fills: chips, rails, form controls |
+| `--color-surface-3` | `#282c54` | 19.6 | one step deeper, and the `solid` button |
+| `--color-border` | `#373962` | 25.6 | the visible line |
 
 ### Text
 
-Every one clears 4.5:1 on all four light surfaces — white, cloud, mist and
-surface-3. `--color-text-faint` is the step that sets the floor.
+Every one clears 4.5:1 on all five grounds above — `placeholder` included,
+which it did not manage on the light build. `--color-text-faint` sets the
+floor at 4.73 on surface-3, the lightest panel there is.
 
-| Token | Value | on white | on mist | on surface-3 |
-|---|---|---|---|---|
-| `--color-text` | `#00004f` | 18.87 | 16.83 | 15.40 |
-| `--color-text-2` | `#262a57` | 13.54 | — | — |
-| `--color-text-muted` | `#4a4e72` | 8.00 | 7.14 | 6.53 |
-| `--color-text-faint` | `#626684` | 5.60 | 4.99 | 4.57 |
-| `--color-placeholder` | `#878bab` | **3.33** | — | — |
+| Token | Value | on bg | on surface | on input | on alt | on surface-3 |
+|---|---|---|---|---|---|---|
+| `--color-text` | `#ffffff` | 20.29 | 18.36 | 16.95 | 15.81 | 13.30 |
+| `--color-text-2` | `#d9dbec` | 14.78 | 13.37 | 12.35 | 11.51 | 9.69 |
+| `--color-text-muted` | `#b3b6ce` | 10.15 | 9.18 | 8.48 | 7.90 | 6.65 |
+| `--color-text-faint` | `#9598b8` | 7.21 | 6.52 | 6.02 | 5.62 | 4.73 |
+| `--color-placeholder` | `#878aa4` | 5.99 | 5.42 | 5.01 | 4.67 | 3.93 |
 
-`placeholder` is the one deliberate exception. A placeholder dark enough to
-clear 4.5:1 reads as a filled value, which is worse than a faint hint — so
-**a placeholder is never the only label.** Every field in `Field.tsx` and
-`PillField.tsx` carries a visible `<label>`; the placeholder only shows the
-format.
+A placeholder still never appears on surface-3, and **is never the only
+label**: every field in `Field.tsx` and `PillField.tsx` carries a visible
+`<label>` and the placeholder only shows the format.
 
 ### Accent
 
 | Token | Value | Use |
 |---|---|---|
-| `--color-accent` | `#c6ff00` | the fill |
-| `--color-accent-hover` | `#b6ec00` | its hover |
-| `--color-accent-disabled` | `#e8f7b3` | its disabled fill |
-| `--color-accent-ink` | `#0b1033` | what you write **on** the fill |
-| `--color-accent-pressed` | `#0b1033` | the accent as **text**, and every bar and line |
-| `--color-accent-tint` | `#e4f5f9` | the quiet accent surface (= mist) |
-| `--color-accent-tint-2 / -3` | `#d6ecf2` / `#c2e0e9` | deeper steps of it |
-| `--color-accent-tint-ink` | `#00004f` | what you write on those tints |
+| `--color-accent` | `#16d3ff` | the fill, the bar, the line |
+| `--color-accent-hover` | `#5fdfff` | its hover |
+| `--color-accent-disabled` | `#1b4256` | its disabled fill |
+| `--color-accent-ink` | `#00002b` | what you write **on** the fill — 11.40:1 |
+| `--color-accent-pressed` | `#16d3ff` | the accent as **text**. The same value: on ink it reads |
+| `--color-accent-tint` | `#0a2b41` | the quiet accent surface, and what a panel-sized accent becomes |
+| `--color-accent-tint-2 / -3` | `#103a52` / `#1a4e69` | deeper steps of it |
+| `--color-accent-tint-ink` | `#8ce5ff` | what you write on those tints — 10.29 / 8.44 / 6.32 |
+
+`accent` and `accent-pressed` holding one value is not an oversight waiting to
+be tidied. Both names stay because the call sites mean different things by
+them, and a future ground might split them again — but on this one, the colour
+that paints is the colour that writes.
 
 ### State
 
 The brand names no colour for good, warn or bad. These four are the **only**
-values in `globals.css` from outside the palette. Each clears 4.5:1 on white
-and on the ghost it pairs with.
+values in `globals.css` from outside the palette, and all four are inverted
+from the light build: the colour is now the **ink** and the tint is the deep
+chip behind it.
 
-| Role | Text | Ghost surface | on white | on its ghost |
+| Role | Ink | Ghost surface | on bg | on its ghost |
 |---|---|---|---|---|
-| good | `#146b4b` | `#e8f6f0` | 6.49 | 5.83 |
-| warn | `#8a5600` | `#fdf1dc` | 6.16 | 5.51 |
-| bad | `#b4262b` | `#fdecec` | 6.46 | 5.65 |
-| info | `#1d6b7a` | `#e4f5f9` | 6.11 | — |
+| good | `#35d99a` | `#07301f` | 11.15 | 7.95 |
+| warn | `#ffb648` | `#3b2708` | 11.63 | 8.13 |
+| bad | `#ff6f76` | `#3e121a` | 7.52 | 5.96 |
+| info | `#6fcbe9` | `#0b2b3c` | 11.01 | 8.00 |
+
+Used as a **fill** — a `bg-good` chip, a `bg-warn` badge — the label on it is
+`text-accent-ink`, never white: white on these is between 1.74 and 2.70:1.
 
 **`good` means a target was met.** It is not a decoration. A stat tile tinted
 green that reads "0%" says the opposite of what it means — that bug was in the
-app and is why `StatTile`'s `tone` values are steps of mist now, not greens.
-If you want visual variety across a row of tiles, use `surface` /
-`accent-tint` / `accent-tint-2`.
+app and is why `StatTile`'s `tone` values are steps of the accent tint, not
+greens. For *achievement* specifically — a logged day, a finished exercise —
+prefer the accent pairing over the green.
 
-For *achievement* specifically — a logged day, a finished exercise — prefer the
-brand's own pairing over the green: a lime chip with a navy label.
+### Section dots (`lib/palette.ts`)
+
+The sidebars distinguish sections by colour rather than by icon, so
+`sectionDot` holds nine light cuts along the indigo–teal–violet axis, each
+clearing 3:1 on the rail. They are identity and never meaning: none of them
+strays into the green, amber or red that would read as a state, and none of
+them is the accent, which on a nav row would read as "selected". The same axis
+supplies `AVATAR_COLORS` in `trainer/clientStatus.ts`, which carry ink
+initials rather than white ones.
 
 ---
+
 
 ## Type
 
@@ -233,13 +256,17 @@ Where desktop wants something tighter, write `min-h-11 md:min-h-9`.
 
 | Variant | Looks like | Use |
 |---|---|---|
-| `accent` | lime fill, navy label | the one primary action on the screen |
-| `solid` | surface-3, ink label, border | secondary |
+| `accent` | cyan fill, ink label | the one primary action on the screen |
+| `solid` | surface-3, white label, border | secondary |
 | `ghost` | transparent, muted label | tertiary |
 | `danger` | transparent, red label and border | destructive |
 
-Outside `Button`, a hand-rolled secondary is
-`bg-accent-pressed text-white hover:bg-brand-ink`.
+Outside `Button`, a hand-rolled primary is
+`bg-accent text-accent-ink hover:bg-accent-hover`. There is no longer a
+second dark-filled form of it: on the light build the navy-filled
+`bg-accent-pressed text-white` button existed because lime could not be
+trusted with a label, and every one of those call sites is now the cyan
+fill.
 
 Anything that deletes is red: `border-bad/40 text-bad hover:bg-bad-ghost`, or for a
 bare ×, red on hover.
@@ -291,16 +318,17 @@ means something different on a different question.
 
 ### Progress and meters
 
-Every bar on a light surface is navy on a mist track. `Meter.tsx` maps
-`tone` → `accent: bg-accent-pressed`, `info: bg-info`, `good: bg-good`, and
-over-target → `bg-warn`. Inside a navy panel the fill goes back to lime.
+Every bar is the accent on a `surface-3` track. `Meter.tsx` maps `tone` →
+`accent: bg-accent`, `info: bg-info`, `good: bg-good`, and over-target →
+`bg-warn`; its quarter ticks are `bg-surface/70` drawn over the fill, so they
+read as gauge markings on both the filled and the empty part.
 
 ### Icons
 
 Lucide, stroke 2, round caps and joins, inlined as paths rather than installed
 as a package — see the `ic` map at the top of
-`components/marketing/Landing.tsx`. On a light surface an icon tile is a navy
-square with a lime glyph.
+`components/marketing/Landing.tsx`. An icon tile is an `accent-tint` square
+with a cyan glyph.
 
 ### Logo (`components/shell/Brand.tsx`)
 
@@ -308,13 +336,19 @@ The brand's own files, not drawn in CSS. The component enforces the two floors
 from the handoff: the full lock-up is never shown below **140px** wide, and
 below that it falls back to the "ee" mark, which is never below **24px**.
 
-- Light surfaces → `logo-light.png` / `icon-light.png`
-- Navy surfaces → `logo-dark.png` / `icon-dark.png`
+- The app → `logo-dark.png` / `icon-dark.png`, which are the cuts *for* dark
+  grounds. The whole app is one now, so these are what `Brand.tsx` ships.
+- Anything on white — a PDF, an email — → `logo-light.png` / `icon-light.png`,
+  which stay in `public/brand/` and must never be put on a screen.
+- **Both cuts still carry Lime Pulse `#C6FF00`**, the accent the UI left
+  behind. They are artwork, not tokens, so re-cutting them is a brand
+  decision rather than a code change — until someone makes it, the mark is
+  the one lime thing in the product.
 - Favicon and app icon → generated from `brand/trainmee-app-icon-dark-1024.png`,
   served from `apps/web/src/app/icon.png` and `apple-icon.png`
 
-Never stretch, rotate, recolour, add a shadow, put the dark version on a light
-surface, or put the logo on lime.
+Never stretch, rotate, recolour, add a shadow, put the dark-ground version on
+a light surface, or put the logo on the accent.
 
 ---
 
@@ -378,15 +412,20 @@ Short and subtle; no animation library.
 
 Recorded honestly rather than quietly:
 
-- **Input borders are below 3:1.** `--color-border` `#c9d6dc` is 1.49:1 against
-  white, and the mist field fill is 1.12:1. WCAG 1.4.11 wants 3:1 for the
-  boundary of a form control. The brand specifies mist borders, so this is a
-  conflict between the identity and the guideline, not an oversight. Fields are
-  still identifiable by label, fill and focus ring together, and the focus ring
-  is a 2px ink outline at 18.87:1. Resolve it deliberately, with the brand
-  owner, before any accessibility audit.
-- **Placeholder contrast is 3.33:1**, for the reason given above. Mitigated by
-  every field having a real label.
+- **Input borders are below 3:1.** `--color-border` `#373962` is 1.68:1
+  against a card and the field fill is 1.16:1. WCAG 1.4.11 wants 3:1 for the
+  boundary of a form control, and a ratio that low is the price of a ground
+  this dark — a border bright enough to clear 3:1 here would be a bright line
+  around every field on the page. The gap narrowed from the light build's
+  1.49:1 but it did not close. Fields are still identifiable by label, fill
+  and focus ring together, and the focus ring is a 2px cyan outline at
+  11.40:1. Resolve it deliberately, with the brand owner, before any
+  accessibility audit.
+- **The wordmark is still lime.** See Logo above: the artwork carries
+  `#C6FF00` and the UI no longer does.
+- **Placeholder contrast now passes** on every ground a placeholder appears
+  on — 4.67:1 at the floor. It is listed here only because the light build
+  shipped it at 3.33:1 and the note has moved from a gap to a fix.
 - **A scale and a single-choice question are buttons with `aria-pressed`, not
   a radiogroup.** The pattern is acceptable, but `role="radiogroup"` with
   arrow-key navigation is the better fit for a one-of-many control. It wants
@@ -403,8 +442,10 @@ Recorded honestly rather than quietly:
 
 1. Backgrounds from `bg` / `surface` / `surface-alt`. Never invent a grey.
 2. Text from the four text tokens. Never a raw hex.
-3. One lime element. If you need a second emphatic control, it is navy.
-4. No lime on anything thin or anything you have to read.
+3. One accent element. If you need a second emphatic control, it is
+   `solid` — surface-3 with a border.
+4. Nothing panel-sized in the accent itself; a panel takes `accent-tint`
+   with an `border-accent/35` hairline.
 5. Numbers in `Num`, with only the digits inside the isolate.
 6. If you touch an SVG colour, touch `palette.ts` too.
 
@@ -425,7 +466,8 @@ the card that replaces it once pressed. Three things it deliberately does:
   press by accident and nothing good comes of a client who cannot correct that.
 
 On the trainer's side the same fact is three chip states rather than two:
-finished (lime, ✓), started but never ended (pale lime), and untrained (grey).
+finished (accent, ✓), started but never ended (accent tint), and untrained
+(grey).
 Each carries its state in its accessible name as well as its colour, and the
 headline counts a day as trained if it was either logged or finished — a ✓ chip
 above a headline calling the day missed would just look broken.

@@ -46,7 +46,7 @@ export function ProfileLogs({ clientId }: { clientId: string }) {
               aria-pressed={on}
               className={cn(
                 'min-h-11 rounded-full px-4 text-[13.5px] font-semibold transition-colors duration-150',
-                on ? 'bg-accent-pressed text-white' : 'text-text-muted hover:text-text',
+                on ? 'bg-accent text-accent-ink' : 'text-text-muted hover:text-text',
               )}
             >
               <Num>{range.days}</Num> {range.unit}

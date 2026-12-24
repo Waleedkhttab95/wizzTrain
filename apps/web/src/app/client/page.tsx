@@ -129,7 +129,7 @@ export default function HomePage() {
       ) : (
         <Link
           href="/client/log"
-          className="flex items-center gap-3.5 rounded-[16px] bg-accent p-5 text-accent-ink shadow-[0_10px_24px_-12px_rgba(11,16,51,.45)] transition-colors hover:bg-accent-hover"
+          className="flex items-center gap-3.5 rounded-[16px] bg-accent p-5 text-accent-ink shadow-[0_10px_24px_-12px_rgba(0,0,0,.45)] transition-colors hover:bg-accent-hover"
         >
           <span className="grid size-[46px] flex-none place-items-center rounded-full bg-brand-navy">
             <PlusIcon />
@@ -230,7 +230,7 @@ export default function HomePage() {
       {/* Coach note — the trainer's goal note, shown in their voice. */}
       {me.data?.goalNote && (
         <div className="flex items-center gap-3 rounded-[16px] bg-surface-alt p-4.5">
-          <div className="grid size-10 flex-none place-items-center rounded-full bg-brand-navy text-[15px] font-bold text-brand-lime">
+          <div className="grid size-10 flex-none place-items-center rounded-full bg-accent-tint text-[15px] font-bold text-accent-tint-ink">
             {initials(me.data.trainerName)}
           </div>
           <p className="min-w-0 flex-1 text-[13.5px] leading-relaxed text-text-2">
@@ -265,7 +265,7 @@ function CheckIcon() {
 
 function PlusIcon() {
   return (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={palette.lime} strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={palette.accentInk} strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M12 5v14M5 12h14" />
     </svg>
   );

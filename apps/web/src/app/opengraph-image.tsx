@@ -11,7 +11,7 @@ import { join } from 'node:path';
  * grey text-only card.
  *
  * Drawn here rather than shipped as a flat file so it stays in step with the
- * page: navy ground, lime rationed to the mark and the day strip, and the
+ * page: ink ground, cyan rationed to the mark and the day strip, and the
  * six-of-seven week the hero card leads with. Nothing on it is a claim. There
  * are no figures, no counts and no logos — only the product's own shape — so
  * there is nothing here that can turn out to be untrue.
@@ -28,8 +28,8 @@ export const contentType = 'image/png';
 
 const display = await readFile(join(process.cwd(), 'src/fonts/Brando-Arabic-Bold.otf'));
 
-const NAVY = '#0B1033';
-const LIME = '#C6FF00';
+const INK = '#00002B';
+const CYAN = '#16D3FF';
 
 /**
  * satori breaks a string at every ASCII space and lays the pieces out as
@@ -59,16 +59,16 @@ export default function Image() {
           flexDirection: 'column',
           justifyContent: 'space-between',
           alignItems: 'flex-end',
-          background: NAVY,
+          background: INK,
           padding: '64px 72px',
           fontFamily: 'Brando',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 22, direction: 'rtl' }}>
-          {/* The lime mark, drawn rather than loaded: no runtime dependency
+          {/* The cyan mark, drawn rather than loaded: no runtime dependency
               on a file in /public, and it is the one shape the brand owns. */}
           <div
-            style={{ display: 'flex', width: 52, height: 52, borderRadius: 999, background: LIME }}
+            style={{ display: 'flex', width: 52, height: 52, borderRadius: 999, background: CYAN }}
           />
           <div style={{ ...line, fontSize: 32, color: 'rgba(255,255,255,0.72)' }}>
             {run('منصة عربية للمدرب الشخصي')}
@@ -87,7 +87,7 @@ export default function Image() {
             }}
           >
             <div style={line}>{run('متدربوك في شاشة واحدة،')}</div>
-            <div style={{ ...line, color: LIME }}>{run('لا في ثلاثين محادثة')}</div>
+            <div style={{ ...line, color: CYAN }}>{run('لا في ثلاثين محادثة')}</div>
           </div>
 
           <div style={{ ...line, fontSize: 30, color: 'rgba(255,255,255,0.78)' }}>
@@ -114,7 +114,7 @@ export default function Image() {
                   width: 42,
                   height: 42,
                   borderRadius: 12,
-                  background: logged ? LIME : 'transparent',
+                  background: logged ? CYAN : 'transparent',
                   border: logged ? 'none' : '3px solid rgba(255,255,255,0.28)',
                 }}
               />

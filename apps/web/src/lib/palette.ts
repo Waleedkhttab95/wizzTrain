@@ -6,48 +6,75 @@
  * use a Tailwind token class and let `globals.css` decide — this file mirrors
  * that stylesheet and must be edited alongside it.
  *
- * Values marked "brand" are taken verbatim from the Trainmee guidelines.
+ * The app has one theme and it is dark: see the header of `globals.css` for
+ * why, and for how the ladder below is spaced.
  */
 export const palette = {
-  /** brand — the three colours everything else is built from */
-  lime: '#c6ff00',
-  navy: '#0b1033',
-  ink: '#00004f',
+  /** brand — the four colours everything else is built from */
+  ink: '#00002b',
+  navy: '#081136',
+  cyan: '#16d3ff',
+  magenta: '#ec2193',
 
-  /** brand — neutrals */
-  bg: '#f7f9fa',
-  surface: '#ffffff',
-  surfaceAlt: '#e4f5f9',
-  surface3: '#d6ecf2',
-  border: '#c9d6dc',
-  borderDashed: '#c9d6dc',
+  /** the ground ladder, one hue stepped in L* */
+  bg: '#00002b',
+  surface: '#081136',
+  surfaceAlt: '#1a1f46',
+  surface3: '#282c54',
+  border: '#373962',
+  borderDashed: '#373962',
 
-  /** Deep Ink, stepped down */
-  text: '#00004f',
-  textMuted: '#4a4e72',
-  textFaint: '#626684',
+  /** white, stepped down to a cool grey */
+  text: '#ffffff',
+  textMuted: '#b3b6ce',
+  textFaint: '#9598b8',
 
-  /** The primary action: lime fills, navy writes on it. `accent` is never a
-      stroke or a thin bar on a light surface — it scores 1.2:1 on white. */
-  accent: '#c6ff00',
-  accentHover: '#b6ec00',
-  /** The accent's text form. On a light ground navy carries the emphasis. */
-  accentPressed: '#0b1033',
-  accentInk: '#0b1033',
-  accentTint: '#e4f5f9',
-  accentTint2: '#d6ecf2',
-  accentTintInk: '#00004f',
+  /** The primary action. Unlike the lime it replaced, this one can be text:
+      11.4:1 on the ground, so `accent` both fills and writes. */
+  accent: '#16d3ff',
+  accentHover: '#5fdfff',
+  /** The accent's text form — the same cyan, named for the call sites that
+      still ask for it by role. */
+  accentPressed: '#16d3ff',
+  accentInk: '#00002b',
+  accentTint: '#0a2b41',
+  accentTint2: '#103a52',
+  accentTintInk: '#8ce5ff',
 
-  /** The three states the brand names no colour for. Each clears 4.5:1 on
-      white and on the chip it pairs with. */
-  success: '#146b4b',
-  successStrong: '#0f5639',
-  successTint: '#e8f6f0',
-  successInk: '#11543b',
+  /** The three states, in their dark-ground cuts: the colour is the ink and
+      the tint is the deep chip behind it, which is the way round the light
+      build had them. Each pair clears 4.5:1. */
+  success: '#35d99a',
+  successStrong: '#63e6b4',
+  successTint: '#07301f',
+  successInk: '#7cefc4',
 
-  warn: '#8a5600',
-  warnTint: '#fdf1dc',
+  warn: '#ffb648',
+  warnTint: '#3b2708',
 
-  bad: '#b4262b',
-  badTint: '#fdecec',
+  bad: '#ff6f76',
+  badTint: '#3e121a',
+} as const;
+
+/**
+ * The sidebar's section dots.
+ *
+ * The design distinguishes nav sections by colour rather than by icon, so
+ * these nine are identity and nothing else — they never mean good, late or
+ * wrong. They used to be deep cuts for a mist rail; on the dark rail each is
+ * a light one, and every value here clears 3:1 against it, the floor for a
+ * graphic that carries information. The accent is not among them: a cyan dot
+ * on a nav row would read as "selected", which is the one thing a dot that
+ * only identifies a section must not say.
+ */
+export const sectionDot = {
+  indigo: '#8ea0ff',
+  green: '#35d99a',
+  amber: '#ffb648',
+  teal: '#5fd0e6',
+  moss: '#7fcf9b',
+  grey: '#b3b6ce',
+  violet: '#c9a7ff',
+  tan: '#d9a877',
+  blue: '#6fb6e8',
 } as const;

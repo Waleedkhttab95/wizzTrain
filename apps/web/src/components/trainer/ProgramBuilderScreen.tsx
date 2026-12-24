@@ -292,7 +292,7 @@ export function ProgramBuilderScreen({
               'disabled:cursor-not-allowed disabled:opacity-45',
               published
                 ? 'border border-border text-text-muted hover:bg-surface-alt'
-                : 'bg-accent-pressed text-white hover:bg-brand-ink',
+                : 'bg-accent text-accent-ink hover:bg-accent-hover',
             )}
           >
             {publishing ? 'لحظة…' : published ? 'إرجاع لمسودة' : 'انشر للمتدرب'}

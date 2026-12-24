@@ -10,16 +10,17 @@ import { confirmLeave } from '@/lib/useUnsavedGuard';
 import { initials } from '@/lib/format';
 import { Brand } from './Brand';
 import { Glow } from './Glow';
-import { palette } from '@/lib/palette';
+import { sectionDot } from '@/lib/palette';
 
 /**
  * Sidebar nav. Each item carries its own dot colour — the design uses colour
  * to distinguish sections rather than icons, so the dots are the only visual
  * key and must stay stable.
  *
- * All seven are drawn from the navy–mist axis plus the three state colours,
- * never from the lime: on a mist rail a lime dot is 1.2:1 and simply is not
- * there. Each one clears 3:1 against both the rail and a white card.
+ * The nine live in `sectionDot`, beside the palette they belong to, and
+ * never include the accent: a cyan dot on a nav row reads as "selected",
+ * which is the one thing a dot that only names a section must not say.
+ * Each clears 3:1 against the rail.
  */
 interface NavItem {
   href: string;
@@ -30,15 +31,15 @@ interface NavItem {
 }
 
 const NAV: NavItem[] = [
-  { href: '/trainer', label: 'المتدربين', dot: palette.navy },
-  { href: '/trainer/add', label: 'متدرب جديد', dot: palette.success },
-  { href: '/trainer/clients', label: 'ملف المتدرب', dot: palette.warn, prefix: true },
-  { href: '/trainer/templates', label: 'جداول التمارين', dot: '#1d6b7a', prefix: true },
-  { href: '/trainer/library', label: 'مكتبة التمارين', dot: '#3d7a5a' },
-  { href: '/trainer/program', label: 'برنامج التمارين', dot: palette.textMuted },
-  { href: '/trainer/nutrition', label: 'خطة التغذية', dot: palette.ink },
-  { href: '/trainer/checkins', label: 'المراجعة الأسبوعية', dot: '#7a5a3d' },
-  { href: '/trainer/weekly', label: 'الملخص الأسبوعي', dot: '#2f6f8f' },
+  { href: '/trainer', label: 'المتدربين', dot: sectionDot.indigo },
+  { href: '/trainer/add', label: 'متدرب جديد', dot: sectionDot.green },
+  { href: '/trainer/clients', label: 'ملف المتدرب', dot: sectionDot.amber, prefix: true },
+  { href: '/trainer/templates', label: 'جداول التمارين', dot: sectionDot.teal, prefix: true },
+  { href: '/trainer/library', label: 'مكتبة التمارين', dot: sectionDot.moss },
+  { href: '/trainer/program', label: 'برنامج التمارين', dot: sectionDot.grey },
+  { href: '/trainer/nutrition', label: 'خطة التغذية', dot: sectionDot.violet },
+  { href: '/trainer/checkins', label: 'المراجعة الأسبوعية', dot: sectionDot.tan },
+  { href: '/trainer/weekly', label: 'الملخص الأسبوعي', dot: sectionDot.blue },
 ];
 
 export function TrainerShell({ children }: { children: ReactNode }) {
@@ -84,7 +85,7 @@ export function TrainerShell({ children }: { children: ReactNode }) {
                   'font-[family-name:var(--font-display)] text-[16px] font-bold',
                   'transition-colors duration-150',
                   active
-                    ? 'bg-surface text-accent-pressed shadow-[0_1px_2px_rgba(11,16,51,.08)]'
+                    ? 'bg-surface text-accent-pressed shadow-[0_1px_2px_rgba(0,0,0,.08)]'
                     : 'text-text hover:bg-surface/60',
                 )}
               >
@@ -118,7 +119,7 @@ export function TrainerShell({ children }: { children: ReactNode }) {
             account row stacks and the actions share the line below it. */}
         <div className="flex flex-col gap-2 px-1.5">
           <div className="flex items-center gap-2.5">
-            <div className="grid size-9 flex-none place-items-center rounded-full bg-brand-navy text-[14px] font-bold text-brand-lime">
+            <div className="grid size-9 flex-none place-items-center rounded-full bg-accent-tint text-[14px] font-bold text-accent-tint-ink">
               {initials(user?.name ?? '')}
             </div>
             <div className="min-w-0 flex-1">

@@ -151,7 +151,7 @@ function NutritionCard({ client }: { client: ClientProfile }) {
 
       <Link
         href={`/trainer/nutrition?client=${client.id}`}
-        className="mt-1.5 flex h-[46px] w-fit items-center rounded-full bg-accent-pressed px-[22px] font-[family-name:var(--font-display)] text-[16px] font-bold text-white transition-colors hover:bg-brand-ink"
+        className="mt-1.5 flex h-[46px] w-fit items-center rounded-full bg-accent px-[22px] font-[family-name:var(--font-display)] text-[16px] font-bold text-accent-ink transition-colors hover:bg-accent-hover"
       >
         تعديل الخطة
       </Link>
@@ -181,7 +181,7 @@ function EmptyCard({
           circle: 'bg-accent-tint-3',
           title: 'text-text',
           body: 'text-text-muted',
-          button: 'bg-accent-pressed text-white hover:bg-brand-ink',
+          button: 'bg-accent text-accent-ink hover:bg-accent-hover',
         }
       : {
           card: 'bg-accent-tint',

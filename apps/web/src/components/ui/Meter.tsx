@@ -24,11 +24,12 @@ export function Meter({
   const filled = Math.max(0, Math.min(ratio, 1));
   const over = hasTarget && ratio > 1.05;
 
-  /* The fill is never lime: on a mist track it scores about 1.1:1 and the
-     bar simply disappears. Progress on a light surface is drawn in navy,
-     exactly as the brand's own phone mock-up draws it. */
+  /* The accent fills the bar directly now. That was impossible on the
+     near-white build — lime on a mist track is about 1.1:1 and the bar
+     simply vanished, so progress was drawn in navy instead — and it is the
+     whole reason the accent moved to a hue that reads at any size. */
   const fills = {
-    accent: 'bg-accent-pressed',
+    accent: 'bg-accent',
     info: 'bg-info',
     good: 'bg-good',
   } as const;
