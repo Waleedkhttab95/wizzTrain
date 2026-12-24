@@ -37,6 +37,11 @@ enum QuestionType {
 
 generator client {
   provider = "prisma-client-js"
+  // Deployment runs on Alpine (node:20-alpine), whose musl + OpenSSL 3 engine
+  // is a different binary from a developer's machine. Naming it here makes the
+  // image reproducible instead of depending on what Prisma sniffs at build
+  // time. "native" keeps local development working unchanged.
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
 }
 
 datasource db {

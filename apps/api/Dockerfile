@@ -3,6 +3,14 @@ FROM node:20-alpine AS builder
 
 WORKDIR /app
 
+# Prisma links against libssl and picks its query/schema engine by sniffing the
+# OpenSSL version. Alpine ships neither the CLI nor libssl by default, so
+# without this Prisma guesses "openssl-1.1.x", downloads an engine that cannot
+# load, and every command dies with "Could not parse schema engine response".
+# It has to be here BEFORE `npm ci`, because that is when Prisma's postinstall
+# resolves the engine.
+RUN apk add --no-cache openssl
+
 # Manifests first, so `npm ci` is cached until a dependency actually changes.
 COPY package.json package-lock.json ./
 COPY apps/api/package.json ./apps/api/
@@ -28,7 +36,9 @@ ENV NODE_ENV=production
 
 # dumb-init reaps zombies and forwards SIGTERM, which is what makes Nest's
 # shutdown hooks actually fire on `docker stop`.
-RUN apk add --no-cache dumb-init
+# openssl for the same reason as the build stage — `prisma migrate deploy` runs
+# on every container start, and the query engine needs libssl at runtime.
+RUN apk add --no-cache dumb-init openssl
 
 COPY --from=builder --chown=node:node /app/node_modules ./node_modules
 COPY --from=builder --chown=node:node /app/packages/shared/dist ./packages/shared/dist

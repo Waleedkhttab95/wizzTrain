@@ -1,14 +1,20 @@
 'use client';
 
 import { ApiRoutes, type ExerciseItemView, type ExerciseLogView } from '@wizzapp/shared';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Num } from '@/components/ui/Num';
 import { cn } from '@/components/ui/cn';
 import { useToast } from '@/components/ui/Toast';
 import { ApiError, api } from '@/lib/api';
-import { todayIso } from '@/lib/format';
+import { decimal, relativeDay, todayIso } from '@/lib/format';
 import { localDateOf } from '@/lib/workoutDay';
-import { parseRows, rowsFor, type ParsedSets, type SetRow } from '@/lib/workoutSets';
+import {
+  parseRows,
+  previousSession,
+  rowsFor,
+  type ParsedSets,
+  type SetRow,
+} from '@/lib/workoutSets';
 
 const INPUT =
   'h-[52px] min-w-0 rounded-full border border-border bg-input-bg px-4 text-[19px] font-bold ' +
@@ -39,6 +45,23 @@ export function WorkoutExercise({
   const isToday = (log: ExerciseLogView) => localDateOf(log.completedAt) === today;
   const todayLogs = exercise.logs.filter(isToday);
   const done = todayLogs.length > 0;
+
+  /**
+   * What they lifted last time, which is the number they are actually trying
+   * to beat. Recomputed from `exercise.logs` rather than fetched: the active
+   * programme already arrives with recent sets attached, so this costs a pass
+   * over an array the card is holding anyway.
+   */
+  const previous = useMemo(
+    () => previousSession(exercise.logs, today),
+    [exercise.logs, today],
+  );
+
+  /** Last time's set 2 belongs beside this time's set 2, so index it by number. */
+  const previousBySet = useMemo(
+    () => new Map((previous?.sets ?? []).map((set) => [set.setNumber, set])),
+    [previous],
+  );
 
   const [rows, setRows] = useState<SetRow[]>(() => rowsFor(exercise.sets, todayLogs));
   const [problem, setProblem] = useState<ParsedSets & { ok: false } | null>(null);
@@ -192,7 +215,8 @@ export function WorkoutExercise({
           correcting set 2 and clearing set 3 does it in a single press. */}
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-2 px-1 text-[12.5px] font-semibold text-text-muted">
-          <span className="w-7 flex-none">الجولة</span>
+          <span className="w-9 flex-none text-center">الجولة</span>
+          {previous && <span className="w-14 flex-none text-center">السابق</span>}
           <span className="flex-1">الوزن (كجم)</span>
           <span className="flex-1">التكرارات</span>
         </div>
@@ -201,12 +225,19 @@ export function WorkoutExercise({
           const bad = problem?.setNumber === row.setNumber ? problem : null;
           return (
             <div key={row.setNumber} className="flex items-center gap-2">
-              <span
-                className="grid size-7 flex-none place-items-center rounded-full bg-surface-alt text-[12.5px] font-bold text-text-muted"
-                aria-hidden="true"
-              >
-                <Num>{row.setNumber}</Num>
+              <span className="flex w-9 flex-none justify-center" aria-hidden="true">
+                <span className="grid size-7 place-items-center rounded-full bg-surface-alt text-[12.5px] font-bold text-text-muted">
+                  <Num>{row.setNumber}</Num>
+                </span>
               </span>
+
+              {previous && (
+                <PreviousCell
+                  log={previousBySet.get(row.setNumber)}
+                  setNumber={row.setNumber}
+                  date={previous.date}
+                />
+              )}
 
               <input
                 inputMode="decimal"
@@ -278,6 +309,57 @@ export function WorkoutExercise({
         </div>
       )}
     </section>
+  );
+}
+
+/**
+ * What this set was last time, in its own column beside the fields.
+ *
+ * Read-only, outside the inputs: a faint "100" sitting *inside* an empty
+ * weight field is indistinguishable at a glance from a 100 that was typed,
+ * and an untouched set saves as "done, no numbers" — so that confusion would
+ * cost real data. In its own column it can be read and not mistaken for an
+ * entry.
+ *
+ * `—` rather than a blank for a set with no number behind it: an empty cell
+ * reads as a rendering gap, a dash reads as "nothing was recorded here".
+ */
+function PreviousCell({
+  log,
+  setNumber,
+  date,
+}: {
+  log: ExerciseLogView | undefined;
+  setNumber: number;
+  date: string;
+}) {
+  const weight = log && log.actualWeightKg !== null ? decimal(log.actualWeightKg) : null;
+  const reps = log && log.actualReps !== null ? String(log.actualReps) : null;
+
+  // `100×10` on its own tells a screen reader nothing about which set it
+  // belongs to or when it happened; the column heading is too far away to
+  // carry that. The date lives here rather than on screen, where it cost the
+  // exercise's own line a second row.
+  const label =
+    weight === null && reps === null
+      ? `لا تسجيل للجولة ${setNumber} في ${relativeDay(date)}`
+      : `الجولة ${setNumber} في ${relativeDay(date)}: ${weight ?? '—'} كجم × ${reps ?? '—'}`;
+
+  return (
+    <span
+      className="w-14 flex-none text-center text-[12.5px] font-semibold text-text-faint"
+      title={label}
+      aria-label={label}
+    >
+      {weight === null && reps === null ? (
+        '—'
+      ) : (
+        // One isolate around the whole run. Split across two, the neutral `×`
+        // between two digit runs takes the paragraph's RTL direction and the
+        // pair renders reversed.
+        <Num>{`${weight ?? '—'}×${reps ?? '—'}`}</Num>
+      )}
+    </span>
   );
 }
 

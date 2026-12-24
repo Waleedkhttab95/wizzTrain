@@ -1,6 +1,12 @@
 import type { ExerciseLogView } from '@wizzapp/shared';
 import { describe, expect, it } from 'vitest';
-import { filledCount, parseRows, rowsFor, type SetRow } from './workoutSets';
+import {
+  filledCount,
+  parseRows,
+  previousSession,
+  rowsFor,
+  type SetRow,
+} from './workoutSets';
 
 const log = (setNumber: number, kg: number | null, reps: number | null): ExerciseLogView => ({
   id: `s${setNumber}`,
@@ -98,5 +104,78 @@ describe('parseRows', () => {
 describe('filledCount', () => {
   it('counts rows carrying anything at all', () => {
     expect(filledCount([row(1, '60', '10'), row(2, '', '9'), row(3)])).toBe(2);
+  });
+});
+
+describe('previousSession', () => {
+  // Midday UTC, so the local date these resolve to is the calendar date in
+  // the string whichever side of UTC the machine running the tests sits on.
+  const on = (
+    date: string,
+    setNumber: number,
+    kg: number | null,
+    reps: number | null,
+  ): ExerciseLogView => ({
+    id: `${date}-${setNumber}`,
+    completedAt: `${date}T12:00:00.000Z`,
+    setNumber,
+    actualWeightKg: kg,
+    actualReps: reps,
+  });
+
+  const TODAY = '2026-12-23';
+
+  it('has nothing to show before the first session', () => {
+    expect(previousSession([], TODAY)).toBeNull();
+  });
+
+  it("ignores today's own sets — the question is what came before", () => {
+    expect(previousSession([on(TODAY, 1, 100, 10)], TODAY)).toBeNull();
+  });
+
+  it('picks the most recent earlier date', () => {
+    const result = previousSession(
+      [on('2026-12-09', 1, 90, 10), on('2026-12-16', 1, 100, 10)],
+      TODAY,
+    );
+    expect(result?.date).toBe('2026-12-16');
+    expect(result?.sets.map((s) => s.actualWeightKg)).toEqual([100]);
+  });
+
+  it('returns that session\'s sets in planned order, not the order they arrived', () => {
+    const result = previousSession(
+      [on('2026-12-16', 3, 95, 7), on('2026-12-16', 1, 100, 10), on('2026-12-16', 2, 100, 9)],
+      TODAY,
+    );
+    expect(result?.sets.map((s) => s.setNumber)).toEqual([1, 2, 3]);
+  });
+
+  it('skips a date where nothing was written down, and says so with the date', () => {
+    // 18th: tapped done, no numbers. 16th: the last numbers that exist.
+    const result = previousSession(
+      [on('2026-12-18', 1, null, null), on('2026-12-16', 1, 100, 10)],
+      TODAY,
+    );
+    expect(result?.date).toBe('2026-12-16');
+    expect(result?.sets[0].actualWeightKg).toBe(100);
+  });
+
+  it('keeps a bodyweight set, which has reps but no weight', () => {
+    const result = previousSession([on('2026-12-16', 1, null, 12)], TODAY);
+    expect(result?.sets).toHaveLength(1);
+    expect(result?.sets[0].actualReps).toBe(12);
+  });
+
+  it('keeps the blank sets of a session that has numbers elsewhere', () => {
+    // The gap is information: set 4 was planned and not done.
+    const result = previousSession(
+      [on('2026-12-16', 1, 100, 10), on('2026-12-16', 2, null, null)],
+      TODAY,
+    );
+    expect(result?.sets.map((s) => s.setNumber)).toEqual([1, 2]);
+  });
+
+  it('never reaches forward to a date after today', () => {
+    expect(previousSession([on('2026-12-31', 1, 100, 10)], TODAY)).toBeNull();
   });
 });
