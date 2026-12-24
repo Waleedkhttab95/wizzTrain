@@ -1,8 +1,16 @@
 import type { DailyLogView, NutritionPlanView } from '@wizzapp/shared';
 
 /**
- * The ten-step daily log — the client app's core flow. One field per screen so
- * it can be finished in under a minute on a phone.
+ * The daily log's built-in questions — the client app's core flow. One field
+ * per screen so it can be finished in under a minute on a phone.
+ *
+ * Ten are defined here and **a trainee is asked only the ones their trainer
+ * chose**, which arrive on `ClientSelfView.dailyFields`. The ten exist as a
+ * fixed catalogue rather than as free-form questions because each one maps to
+ * a column on `DailyLog`: that is what lets weight be charted, calories be
+ * compared against the plan, and the adherence percentage be computed. A
+ * question outside this list is a question on a daily check-in *form*, which
+ * is stored as an answer and is a different thing.
  *
  * Steps and decimal places come straight from the handoff; each field also
  * carries four quick-delta chips for the common adjustments.
@@ -90,10 +98,10 @@ export type Values = Partial<Record<FieldKey, number>>;
  * report a day that never happened. Those numbers are offered instead — see
  * `previousValue` and `nudge`.
  */
-export function seedValues(existing: DailyLogView | null): Values {
+export function seedValues(existing: DailyLogView | null, fields: FieldSpec[] = FIELDS): Values {
   const values: Values = {};
 
-  for (const spec of FIELDS) {
+  for (const spec of fields) {
     if (spec.field === null) continue;
     const stored = existing?.[spec.field];
     if (typeof stored === 'number') values[spec.key] = stored;
@@ -102,12 +110,33 @@ export function seedValues(existing: DailyLogView | null): Values {
   return values;
 }
 
+/**
+ * The questions this trainee is asked, in the catalogue's own order.
+ *
+ * An empty or missing list falls back to all ten rather than to none. That is
+ * the safe direction: a trainee whose field list failed to load should be
+ * asked too much for one day, not silently handed a blank log that records
+ * nothing — and a trainer who genuinely wants none of the built-ins will have
+ * given them a daily check-in form instead.
+ */
+export function fieldsFor(keys: readonly string[] | null | undefined): FieldSpec[] {
+  if (!keys || keys.length === 0) return FIELDS;
+  const chosen = new Set(keys);
+  return FIELDS.filter((spec) => chosen.has(spec.key));
+}
+
 /** The questions that take a number — every one but the closing note. */
-const NUMERIC = FIELDS.filter((spec) => spec.field !== null);
+function numericOf(fields: FieldSpec[]): FieldSpec[] {
+  return fields.filter((spec) => spec.field !== null);
+}
 
 /** How many of the day's figures are recorded, out of how many. */
-export function progressOf(log: DailyLogView): { answered: number; total: number } {
-  return { answered: Object.keys(seedValues(log)).length, total: NUMERIC.length };
+export function progressOf(
+  log: DailyLogView,
+  fields: FieldSpec[] = FIELDS,
+): { answered: number; total: number } {
+  const numeric = numericOf(fields);
+  return { answered: Object.keys(seedValues(log, numeric)).length, total: numeric.length };
 }
 
 /**
@@ -115,9 +144,14 @@ export function progressOf(log: DailyLogView): { answered: number; total: number
  * A day answered to the end, or not begun, opens at the first question. Gaps
  * in the middle are fields the client chose to skip, so they don't count.
  */
-export function resumeStep(values: Values): number {
-  const last = NUMERIC.findLastIndex((spec) => values[spec.key] !== undefined);
-  return last === NUMERIC.length - 1 ? 0 : last + 1;
+export function resumeStep(values: Values, fields: FieldSpec[] = FIELDS): number {
+  const numeric = numericOf(fields);
+  const last = numeric.findLastIndex((spec) => values[spec.key] !== undefined);
+  // Every figure answered, or none: the day opens at the first question.
+  if (last === -1 || last === numeric.length - 1) return 0;
+  // The step index is into the *rendered* list, which also carries the note,
+  // so the next question has to be found by key rather than by adding one.
+  return fields.findIndex((spec) => spec.key === numeric[last + 1].key);
 }
 
 /** The client's last reading for this field, to offer rather than assume. */

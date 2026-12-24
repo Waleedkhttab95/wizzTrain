@@ -12,6 +12,7 @@ import { useMemo, useState } from 'react';
 import { ErrorNote, Loading } from '@/components/ui/Feedback';
 import { Num } from '@/components/ui/Num';
 import { cn } from '@/components/ui/cn';
+import { QuestionInput } from '@/components/client/QuestionInput';
 import { useToast } from '@/components/ui/Toast';
 import { ApiError, api } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
@@ -103,12 +104,14 @@ export default function CheckInWizardPage() {
           وصلت مراجعتك
         </h1>
         <p className="text-[14px] leading-relaxed text-text-muted">
-          مدرّبك يراها مع أرقام الأسبوع. ويمكنك تعديلها ما دام الأسبوع لم ينتهِ.
+          {/* No mention of "the week": this same screen now serves a
+              fortnightly set of measurements and a monthly review. */}
+          مدرّبك يراها مع أرقامك. ويمكنك تعديلها ما دامت هذه الفترة مفتوحة.
         </p>
         <div className="flex gap-2 pt-2">
           <Link
             href="/client"
-            className="min-h-11 rounded-full bg-accent-pressed px-5 py-2.5 text-[14px] font-semibold text-white"
+            className="min-h-11 rounded-full bg-accent px-5 py-2.5 text-[14px] font-semibold text-accent-ink"
           >
             رجوع للرئيسية
           </Link>
@@ -165,7 +168,7 @@ export default function CheckInWizardPage() {
             </p>
             <div className="mt-2 h-2 overflow-hidden rounded-full bg-surface-alt">
               <div
-                className="h-full rounded-full bg-accent-pressed transition-[width] duration-200"
+                className="h-full rounded-full bg-accent transition-[width] duration-200"
                 style={{ width: `${((step + 1) / total) * 100}%` }}
               />
             </div>
@@ -216,110 +219,6 @@ export default function CheckInWizardPage() {
           )}
         </div>
       </div>
-    </div>
-  );
-}
-
-function QuestionInput({
-  question,
-  answer,
-  onChange,
-}: {
-  question: ClientQuestionView;
-  answer: CheckInAnswerInput | undefined;
-  onChange: (value: CheckInAnswerInput) => void;
-}) {
-  const base = { questionId: question.id };
-
-  if (question.type === 'TEXT') {
-    return (
-      <textarea
-        rows={4}
-        value={answer?.text ?? ''}
-        onChange={(event) => onChange({ ...base, text: event.target.value })}
-        placeholder="اكتب بحرّيتك — مدرّبك يقرأها."
-        className="resize-y rounded-[14px] border border-border bg-input-bg px-4.5 py-3.5 text-right text-[15.5px] leading-relaxed transition-colors placeholder:text-placeholder focus:border-accent-pressed focus:outline-none"
-      />
-    );
-  }
-
-  if (question.type === 'NUMBER') {
-    return (
-      <input
-        type="number"
-        inputMode="decimal"
-        value={answer?.number ?? ''}
-        onChange={(event) =>
-          onChange({ ...base, number: event.target.value === '' ? undefined : Number(event.target.value) })
-        }
-        className="rounded-[14px] border border-border bg-input-bg px-4.5 py-3.5 text-center text-[24px] font-bold transition-colors focus:border-accent-pressed focus:outline-none"
-      />
-    );
-  }
-
-  if (question.type === 'SCALE') {
-    const min = question.scaleMin ?? 1;
-    const max = question.scaleMax ?? 5;
-    const steps = Array.from({ length: max - min + 1 }, (_, index) => min + index);
-
-    return (
-      <div className="flex flex-wrap justify-center gap-2">
-        {steps.map((value) => (
-          <button
-            key={value}
-            onClick={() => onChange({ ...base, number: value })}
-            aria-pressed={answer?.number === value}
-            // The visible label is a bare digit; on its own it says nothing
-            // about what scale it sits on.
-            aria-label={`${value} من ${max}`}
-            className={cn(
-              'grid size-13 place-items-center rounded-full border text-[18px] font-bold transition-colors',
-              answer?.number === value
-                ? 'border-accent-pressed bg-accent-pressed text-white'
-                : 'border-border bg-surface text-text-2 hover:border-accent-tint-3',
-            )}
-          >
-            <Num>{value}</Num>
-          </button>
-        ))}
-      </div>
-    );
-  }
-
-  // The two choice types differ only in whether picking replaces or toggles.
-  const picked = answer?.choices ?? [];
-  const single = question.type === 'SINGLE_CHOICE';
-
-  return (
-    <div className="flex flex-col gap-2">
-      {question.options.map((option) => {
-        const on = picked.includes(option);
-        return (
-          <button
-            key={option}
-            onClick={() =>
-              onChange({
-                ...base,
-                choices: single
-                  ? [option]
-                  : on
-                    ? picked.filter((value) => value !== option)
-                    : [...picked, option],
-              })
-            }
-            aria-pressed={on}
-            className={cn(
-              'min-h-13 rounded-[14px] border px-4 py-3 text-[15.5px] font-semibold transition-colors',
-              on
-                ? 'border-accent-pressed bg-accent-tint text-accent-pressed'
-                : 'border-border bg-surface text-text-2 hover:border-accent-tint-3',
-            )}
-          >
-            {option}
-          </button>
-        );
-      })}
-      {!single && <p className="text-[12.5px] text-text-faint">يمكنك اختيار أكثر من إجابة</p>}
     </div>
   );
 }

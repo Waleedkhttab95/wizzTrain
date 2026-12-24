@@ -81,6 +81,8 @@ export const ApiRoutes = {
     forClient: (clientId: string) => `/clients/${clientId}/checkin-assignments`,
     one: (clientId: string, formId: string) =>
       `/clients/${clientId}/checkin-assignments/${formId}`,
+    /** Everything the trainee's assigned check-ins have produced so far. */
+    history: (clientId: string) => `/clients/${clientId}/checkin-history`,
   },
   checkInForms: {
     list: '/checkin-forms',
@@ -89,7 +91,11 @@ export const ApiRoutes = {
     questions: (id: string) => `/checkin-forms/${id}/questions`,
     questionById: (formId: string, questionId: string) =>
       `/checkin-forms/${formId}/questions/${questionId}`,
+    /** Copy a form, optionally onto one trainee, so it can be tuned for them. */
+    duplicate: (id: string) => `/checkin-forms/${id}/duplicate`,
   },
+  /** Which built-in daily questions one trainee is asked. */
+  clientDailyFields: (clientId: string) => `/clients/${clientId}/daily-fields`,
   days: {
     byId: (id: string) => `/days/${id}`,
     exercises: (id: string) => `/days/${id}/exercises`,

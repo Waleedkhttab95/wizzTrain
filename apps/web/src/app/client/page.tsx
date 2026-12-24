@@ -13,7 +13,7 @@ import { Num } from '@/components/ui/Num';
 import { ApiError, api } from '@/lib/api';
 import { addDaysIso, counted, decimal, initials, longDate, num, todayIso } from '@/lib/format';
 import { isFinished } from '@/lib/finishedLogs';
-import { progressOf, resumeStep, seedValues } from '@/lib/logWizard';
+import { fieldsFor, progressOf, resumeStep, seedValues } from '@/lib/logWizard';
 import { computeStreak, logFor } from '@/lib/streak';
 import { useApi } from '@/lib/useApi';
 import { movedTowardGoal } from '@/lib/weightProgress';
@@ -55,9 +55,16 @@ export default function HomePage() {
   const day = useMemo(() => (program.data ? suggestedDay(program.data) : null), [program.data]);
   const doneCount = day ? doneToday(day) : 0;
 
+  // The trainee's own set of built-in questions, so "4 of 7 recorded" counts
+  // what they were actually asked rather than all ten.
+  const fields = useMemo(() => fieldsFor(me.data?.dailyFields), [me.data]);
+
   const todayLog = logFor(logs.data ?? [], today);
-  const unfinished = todayLog !== null && !isFinished(todayLog.id) && resumeStep(seedValues(todayLog)) > 0;
-  const progress = todayLog && progressOf(todayLog);
+  const unfinished =
+    todayLog !== null &&
+    !isFinished(todayLog.id) &&
+    resumeStep(seedValues(todayLog, fields), fields) > 0;
+  const progress = todayLog && progressOf(todayLog, fields);
 
   const yesterday = addDaysIso(today, -1);
   const yesterdayLog = logFor(logs.data ?? [], yesterday);
@@ -129,18 +136,22 @@ export default function HomePage() {
       ) : (
         <Link
           href="/client/log"
-          className="flex items-center gap-3.5 rounded-[16px] bg-accent p-5 text-accent-ink shadow-[0_10px_24px_-12px_rgba(0,0,0,.45)] transition-colors hover:bg-accent-hover"
+          /* A whole card of solid accent was a lamp on an ink page. The
+             panel steps down to the accent's tint and the badge keeps the
+             full-strength colour, so the card is still the loudest thing on
+             the screen without being the brightest. */
+          className="flex items-center gap-3.5 rounded-[16px] border border-accent/35 bg-accent-tint p-5 transition-colors hover:border-accent/70 hover:bg-accent-tint-2"
         >
-          <span className="grid size-[46px] flex-none place-items-center rounded-full bg-brand-navy">
+          <span className="grid size-[46px] flex-none place-items-center rounded-full bg-accent">
             <PlusIcon />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block font-[family-name:var(--font-display)] text-[21px] font-bold">
+            <span className="block font-[family-name:var(--font-display)] text-[21px] font-bold text-text">
               لم تسجّل اليوم بعد
             </span>
-            <span className="block text-[13.5px] opacity-90">دقيقة واحدة · 10 أرقام فقط</span>
+            <span className="block text-[13.5px] text-text-muted">دقيقة واحدة · 10 أرقام فقط</span>
           </span>
-          <span className="text-[20px]">←</span>
+          <span className="text-[20px] text-accent">←</span>
         </Link>
       )}
 
@@ -178,7 +189,7 @@ export default function HomePage() {
           </div>
           <Link
             href="/client/workout"
-            className="grid h-[54px] place-items-center rounded-full bg-accent-pressed font-[family-name:var(--font-display)] text-[19px] font-bold text-white transition-colors hover:bg-brand-ink"
+            className="grid h-[54px] place-items-center rounded-full bg-accent font-[family-name:var(--font-display)] text-[19px] font-bold text-accent-ink transition-colors hover:bg-accent-hover"
           >
             {doneCount === 0
               ? 'ابدأ التمرين'

@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
 import { ClientCheckIns } from '@/components/trainer/ClientCheckIns';
+import { ClientCheckInResults } from '@/components/trainer/ClientCheckInResults';
+import { ClientDailyFields } from '@/components/trainer/ClientDailyFields';
 import { ProfileHero } from '@/components/trainer/ProfileHero';
 import { ProfileLogs } from '@/components/trainer/ProfileLogs';
 import { ProfileProgram } from '@/components/trainer/ProfileProgram';
@@ -16,6 +18,7 @@ import { useApi } from '@/lib/useApi';
 
 const TABS = [
   { id: 'program', label: 'البرنامج والتغذية' },
+  { id: 'checkins', label: 'المتابعة' },
   { id: 'workouts', label: 'نتائج التمارين' },
   { id: 'logs', label: 'السجل اليومي' },
 ] as const;
@@ -66,7 +69,7 @@ export default function ClientProfilePage() {
                     onClick={() => setTab(option.id)}
                     className={cn(
                       'min-h-11 rounded-full px-3 text-[13px] font-semibold whitespace-nowrap transition-colors duration-150 sm:px-5 sm:text-[14.5px]',
-                      on ? 'bg-accent-pressed text-white' : 'text-text-muted hover:text-text',
+                      on ? 'bg-accent text-accent-ink' : 'text-text-muted hover:text-text',
                     )}
                   >
                     {option.label}
@@ -84,9 +87,18 @@ export default function ClientProfilePage() {
 
           <div key={tab} className="rise">
             {tab === 'program' ? (
+              <ProfileProgram client={profile.data} />
+            ) : tab === 'checkins' ? (
+              /* Everything this trainee is asked, and everything they have
+                 answered, on one screen. The daily fields and the check-ins
+                 sit together because they are one decision — what this
+                 person reports — split only by how often it is reported. */
               <div className="flex flex-col gap-6">
-                <ProfileProgram client={profile.data} />
-                <ClientCheckIns clientId={profile.data.id} />
+                <ClientDailyFields clientId={profile.data.id} />
+                <div className="rounded-[16px] bg-surface p-5">
+                  <ClientCheckIns clientId={profile.data.id} />
+                </div>
+                <ClientCheckInResults clientId={profile.data.id} />
               </div>
             ) : tab === 'workouts' ? (
               <ProfileWorkouts clientId={profile.data.id} />

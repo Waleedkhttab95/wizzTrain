@@ -9,7 +9,11 @@ import {
   submissionSelect,
   weeklyAssignmentSelect,
   weeklySubmissionSelect,
+  historyAssignmentSelect,
+  historySubmissionSelect,
   type AssignmentRow,
+  type HistoryAssignmentRow,
+  type HistorySubmissionRow,
   type FormRow,
   type PendingRow,
   type QuestionRow,
@@ -18,16 +22,52 @@ import {
   type WeeklySubmissionRow,
 } from './checkins.select';
 
+/**
+ * The cadence columns as one write. Four nullable fields rather than a union,
+ * because this is the row: the service narrows the union into exactly this
+ * shape, and the three columns a cadence does not own are written null so a
+ * cadence change cannot leave a stale value behind to be misread later.
+ */
+export interface AssignmentWrite {
+  cadence: Prisma.CheckInAssignmentCreateInput['cadence'];
+  dueDayOfWeek: number | null;
+  intervalDays: number | null;
+  anchorDate: Date | null;
+  dueDayOfMonth: number | null;
+  isActive: boolean;
+}
+
 @Injectable()
 export class CheckInsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   /* ---------------------------------------------------------------- forms */
 
-  listForms(trainerId: string, includeArchived: boolean): Promise<FormRow[]> {
+  /**
+   * The trainer's forms.
+   *
+   * `forClientId` widens the list rather than narrowing it: the library shows
+   * templates alone, but the picker on a trainee's profile has to offer both
+   * the templates and the forms belonging to *that* trainee — and none of the
+   * forms belonging to anybody else, which is the whole point of a per-trainee
+   * form. Templates sort first so the shelf reads before the one-offs.
+   */
+  listForms(trainerId: string, includeArchived: boolean, forClientId?: string): Promise<FormRow[]> {
     return this.prisma.checkInForm.findMany({
-      where: { trainerId, ...(includeArchived ? {} : { isArchived: false }) },
-      orderBy: [{ isArchived: 'asc' }, { updatedAt: 'desc' }],
+      where: {
+        trainerId,
+        ...(includeArchived ? {} : { isArchived: false }),
+        // With a trainee named, the shared templates plus that trainee's own
+        // forms — what may be assigned to them. With none, everything the
+        // trainer owns, because the library is also where the questions of a
+        // per-trainee form get edited; filtering those out there would leave
+        // a form a trainer made with nowhere to open it.
+        //
+        // `OR` rather than `{ in: [null, id] }`: Prisma's `in` does not take a
+        // null alongside values, so the two cases are spelled out.
+        ...(forClientId ? { OR: [{ clientId: null }, { clientId: forClientId }] } : {}),
+      },
+      orderBy: [{ isArchived: 'asc' }, { clientId: 'asc' }, { updatedAt: 'desc' }],
       select: formSelect,
     });
   }
@@ -36,8 +76,61 @@ export class CheckInsRepository {
     return this.prisma.checkInForm.findFirst({ where: { id, trainerId }, select: formSelect });
   }
 
-  createForm(trainerId: string, data: { title: string; description: string | null }) {
+  createForm(
+    trainerId: string,
+    data: { title: string; description: string | null; clientId: string | null },
+  ) {
     return this.prisma.checkInForm.create({ data: { trainerId, ...data }, select: formSelect });
+  }
+
+  /**
+   * Copy a form and every live question on it, in one transaction.
+   *
+   * Archived questions are left behind: they exist only to keep old answers
+   * readable on the original, and a fresh copy has no old answers. Order
+   * indexes are renumbered from zero for the same reason — a copy that
+   * inherited gaps left by archived questions would sort correctly and read
+   * as corrupt the first time somebody looked at the numbers.
+   */
+  duplicateForm(
+    trainerId: string,
+    sourceId: string,
+    data: { title: string; clientId: string | null },
+  ): Promise<FormRow> {
+    return this.prisma.$transaction(async (tx) => {
+      const source = await tx.checkInForm.findUniqueOrThrow({
+        where: { id: sourceId },
+        select: {
+          description: true,
+          questions: {
+            where: { isArchived: false },
+            orderBy: { orderIndex: 'asc' },
+            select: {
+              prompt: true,
+              type: true,
+              isRequired: true,
+              options: true,
+              scaleMin: true,
+              scaleMax: true,
+              unit: true,
+            },
+          },
+        },
+      });
+
+      return tx.checkInForm.create({
+        data: {
+          trainerId,
+          title: data.title,
+          clientId: data.clientId,
+          description: source.description,
+          questions: {
+            create: source.questions.map((q, index) => ({ ...q, orderIndex: index })),
+          },
+        },
+        select: formSelect,
+      });
+    });
   }
 
   updateForm(id: string, data: Prisma.CheckInFormUpdateInput): Promise<FormRow> {
@@ -96,7 +189,11 @@ export class CheckInsRepository {
   listAssignments(clientId: string): Promise<AssignmentRow[]> {
     return this.prisma.checkInAssignment.findMany({
       where: { clientId },
-      orderBy: [{ isActive: 'desc' }, { dueDayOfWeek: 'asc' }],
+      // Cadence first, so the trainee's daily check-in heads the list and the
+      // monthly one tails it — that is the order a trainer reads them in, and
+      // `dueDayOfWeek` can no longer order the list because three of the four
+      // cadences leave it null.
+      orderBy: [{ isActive: 'desc' }, { cadence: 'asc' }, { createdAt: 'asc' }],
       select: assignmentSelect,
     });
   }
@@ -105,7 +202,7 @@ export class CheckInsRepository {
   upsertAssignment(
     clientId: string,
     formId: string,
-    data: { dueDayOfWeek: number; isActive: boolean },
+    data: AssignmentWrite,
   ): Promise<AssignmentRow> {
     return this.prisma.checkInAssignment.upsert({
       where: { clientId_formId: { clientId, formId } },
@@ -132,6 +229,72 @@ export class CheckInsRepository {
     return this.prisma.checkInSubmission.count({ where: { clientId, formId } });
   }
 
+  /* -------------------------------------------------------------- history */
+
+  /**
+   * Every assignment this trainee has, live or stopped, with its form's
+   * questions. Stopped ones are included: a check-in the trainer switched off
+   * last month still owns the answers given while it ran, and hiding the row
+   * would hide them.
+   */
+  listAssignmentsWithQuestions(clientId: string): Promise<HistoryAssignmentRow[]> {
+    return this.prisma.checkInAssignment.findMany({
+      where: { clientId },
+      orderBy: [{ isActive: 'desc' }, { cadence: 'asc' }, { createdAt: 'asc' }],
+      select: historyAssignmentSelect,
+    });
+  }
+
+  /**
+   * This trainee's submissions against one form, newest period first.
+   *
+   * Capped rather than unbounded: a daily check-in a year old is 365 rows,
+   * and a profile that loads them all to draw one trend line is a page that
+   * stops opening. The cap is generous enough that a fortnightly check-in
+   * shows four years and a daily one shows four months.
+   */
+  listSubmissionsFor(
+    clientId: string,
+    formId: string,
+    take: number,
+  ): Promise<HistorySubmissionRow[]> {
+    return this.prisma.checkInSubmission.findMany({
+      where: { clientId, formId },
+      orderBy: { periodStart: 'desc' },
+      take,
+      select: historySubmissionSelect,
+    });
+  }
+
+  /* --------------------------------------------------- a trainee's own set */
+
+  /** Is this trainee on this trainer's roster? */
+  async clientBelongsTo(clientId: string, trainerId: string): Promise<boolean> {
+    const found = await this.prisma.client.findFirst({
+      where: { id: clientId, trainerId },
+      select: { id: true },
+    });
+    return found !== null;
+  }
+
+  /** Which built-in daily questions this trainee is asked. */
+  async findDailyFields(clientId: string): Promise<string[] | null> {
+    const row = await this.prisma.client.findUnique({
+      where: { id: clientId },
+      select: { dailyFields: true },
+    });
+    return row?.dailyFields ?? null;
+  }
+
+  async setDailyFields(clientId: string, fields: string[]): Promise<string[]> {
+    const row = await this.prisma.client.update({
+      where: { id: clientId },
+      data: { dailyFields: fields },
+      select: { dailyFields: true },
+    });
+    return row.dailyFields;
+  }
+
   /* ------------------------------------------------------- the client side */
 
   /** Every live check-in this client owes, newest-assigned day first. */
@@ -150,9 +313,19 @@ export class CheckInsRepository {
     });
   }
 
-  submissionsIn(clientId: string, periodStart: Date): Promise<SubmissionRow[]> {
+  /**
+   * This trainee's submissions filed under any of these period starts.
+   *
+   * A list rather than one date, because the trainee's check-ins no longer
+   * share a period: a daily one is filed under today, a fortnightly one under
+   * the day its cycle opened. Asking for one date and matching every form
+   * against it — which is what this did when everything was weekly — would
+   * report a fortnightly check-in as unanswered on nine days out of ten.
+   */
+  submissionsIn(clientId: string, periodStarts: Date[]): Promise<SubmissionRow[]> {
+    if (periodStarts.length === 0) return Promise.resolve([]);
     return this.prisma.checkInSubmission.findMany({
-      where: { clientId, periodStart },
+      where: { clientId, periodStart: { in: periodStarts } },
       select: submissionSelect,
     });
   }

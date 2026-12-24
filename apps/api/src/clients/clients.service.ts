@@ -1,4 +1,5 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { DAILY_FIELD_KEYS } from '@wizzapp/shared';
 import type { ClientProfile, ClientSelfView, ClientSummary } from '@wizzapp/shared';
 import { InviteService } from '../auth/invite.service';
 import { PasswordService } from '../auth/password.service';
@@ -160,6 +161,7 @@ export class ClientsService {
       activeProgram: activeProgram ? toWorkoutProgramView(activeProgram, this.fileUrl) : null,
       activeNutritionPlan: activePlan ? toNutritionPlanView(activePlan) : null,
       latestDailyLog: latestLog ? toDailyLogView(latestLog) : null,
+      dailyFields: orderDailyFields(row.dailyFields),
     };
   }
 
@@ -181,6 +183,7 @@ export class ClientsService {
       goalWeightKg: row.goalWeightKg,
       goalNote: row.goalNote,
       trainerName: row.trainer.name,
+      dailyFields: orderDailyFields(row.dailyFields),
     };
   }
 
@@ -228,8 +231,19 @@ function emptyRelations(row: ClientProfileRow) {
     heightCm: row.heightCm,
     age: row.age,
     goalNote: row.goalNote,
+    dailyFields: orderDailyFields(row.dailyFields),
     activeProgram: null,
     activeNutritionPlan: null,
     latestDailyLog: null,
   };
+}
+
+/**
+ * The built-in daily questions in the order they are asked, never the order
+ * they happen to sit in the column. The wizard renders this list straight
+ * through, so two trainees asked the same questions must get the same log.
+ */
+function orderDailyFields(fields: string[]): string[] {
+  const chosen = new Set(fields);
+  return DAILY_FIELD_KEYS.filter((key) => chosen.has(key));
 }

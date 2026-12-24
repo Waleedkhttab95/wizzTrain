@@ -323,6 +323,28 @@ Every bar is the accent on a `surface-3` track. `Meter.tsx` maps `tone` →
 `bg-warn`; its quarter ticks are `bg-surface/70` drawn over the fill, so they
 read as gauge markings on both the filled and the empty part.
 
+### A trend line (`trainer/ClientCheckInResults.tsx`, `lib/checkinSeries.ts`)
+
+A check-in's numeric answers over time, drawn as a 2.5px accent polyline with
+hollow `surface-alt` dots. Three rules, each of which was a wrong version
+first:
+
+- **Scaled to the series' own range, never to zero.** A waist going 95 → 92
+  against a zero baseline is a flat line; against its own range it is the
+  three centimetres the trainee earned. A single point sits on the mid-line,
+  and a flat series on the mid-line too.
+- **The delta arrow is colour-neutral** — `text-text-muted`, not good/bad.
+  Neither direction is progress on its own: a waist going down and a lift
+  going up are both wins, and the app does not know which question it is
+  looking at.
+- **Only the endpoints are labelled**, and only when there are two of them.
+  One reading has no "from" and no "to"; printing the same number at both ends
+  reads as a trend that isn't there.
+
+Geometry lives in `lib/checkinSeries.ts` so it can be tested without a DOM;
+the component only draws it. Stroke and fill are presentation attributes, so
+they come from `lib/palette.ts` — see **SVG cannot read a variable**.
+
 ### Icons
 
 Lucide, stroke 2, round caps and joins, inlined as paths rather than installed
