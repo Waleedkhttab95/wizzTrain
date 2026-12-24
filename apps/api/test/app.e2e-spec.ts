@@ -1722,17 +1722,21 @@ describe('Personal Training Platform (e2e)', () => {
       const { body } = await http
         .put(`${API}/clients/${clientId}/checkin-assignments`)
         .set(asTrainer())
-        .send({ formId: assignableId, dueDayOfWeek: 7 })
+        .send({ formId: assignableId, cadence: 'WEEKLY', dueDayOfWeek: 7 })
         .expect(200);
 
-      expect(body).toMatchObject({ formId: assignableId, dueDayOfWeek: 7, isActive: true });
+      expect(body).toMatchObject({
+        formId: assignableId,
+        schedule: { cadence: 'WEEKLY', dueDayOfWeek: 7 },
+        isActive: true,
+      });
     });
 
     it('moves the day instead of filing a second check-in', async () => {
       await http
         .put(`${API}/clients/${clientId}/checkin-assignments`)
         .set(asTrainer())
-        .send({ formId: assignableId, dueDayOfWeek: 5 })
+        .send({ formId: assignableId, cadence: 'WEEKLY', dueDayOfWeek: 5 })
         .expect(200);
 
       const { body } = await http
@@ -1742,7 +1746,7 @@ describe('Personal Training Platform (e2e)', () => {
 
       const mine = body.filter((a: { formId: string }) => a.formId === assignableId);
       expect(mine).toHaveLength(1);
-      expect(mine[0].dueDayOfWeek).toBe(5);
+      expect(mine[0].schedule).toEqual({ cadence: 'WEEKLY', dueDayOfWeek: 5 });
     });
 
     it('refuses to assign a form with nothing on it to answer', async () => {
@@ -1755,7 +1759,7 @@ describe('Personal Training Platform (e2e)', () => {
       await http
         .put(`${API}/clients/${clientId}/checkin-assignments`)
         .set(asTrainer())
-        .send({ formId: empty.id, dueDayOfWeek: 7 })
+        .send({ formId: empty.id, cadence: 'WEEKLY', dueDayOfWeek: 7 })
         .expect(409);
     });
 
@@ -1830,7 +1834,7 @@ describe('Personal Training Platform (e2e)', () => {
       await http
         .put(`${API}/clients/${clientId}/checkin-assignments`)
         .set(asTrainer())
-        .send({ formId, dueDayOfWeek: 7 })
+        .send({ formId, cadence: 'WEEKLY', dueDayOfWeek: 7 })
         .expect(200);
     });
 
@@ -1855,6 +1859,9 @@ describe('Personal Training Platform (e2e)', () => {
         options: [],
         scaleMin: 1,
         scaleMax: 5,
+        // A scale carries no unit — the trainer sets one on NUMBER questions
+        // only — but the field is on every question the client is served.
+        unit: null,
       });
       expect(body.answers).toEqual([]);
     });
@@ -1949,7 +1956,7 @@ describe('Personal Training Platform (e2e)', () => {
       await http
         .put(`${API}/clients/${clientId}/checkin-assignments`)
         .set(asTrainer())
-        .send({ formId, dueDayOfWeek: 7 })
+        .send({ formId, cadence: 'WEEKLY', dueDayOfWeek: 7 })
         .expect(200);
 
       await http
@@ -2001,7 +2008,7 @@ describe('Personal Training Platform (e2e)', () => {
       await http
         .put(`${API}/clients/${clientId}/checkin-assignments`)
         .set(asTrainer())
-        .send({ formId: form.id, dueDayOfWeek: 3 })
+        .send({ formId: form.id, cadence: 'WEEKLY', dueDayOfWeek: 3 })
         .expect(200);
 
       const { body } = await http
