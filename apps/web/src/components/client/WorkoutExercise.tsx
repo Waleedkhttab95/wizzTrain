@@ -36,7 +36,7 @@ export function WorkoutExercise({
 }: {
   index: number;
   exercise: ExerciseItemView;
-  /** The next one to do. Only it wears the lime; the rest wait in navy. */
+  /** The next one to do. Only it wears the accent; the rest wait in tint. */
   primary: boolean;
   onLogged: (updated: ExerciseItemView) => void;
 }) {
@@ -150,7 +150,7 @@ export function WorkoutExercise({
         <span
           className={cn(
             'grid size-9 flex-none place-items-center rounded-full text-[15px] font-bold',
-            done ? 'bg-good text-white' : 'bg-accent-tint text-accent-pressed',
+            done ? 'bg-good text-accent-ink' : 'bg-accent-tint text-accent-pressed',
           )}
         >
           <Num>{index}</Num>
@@ -283,7 +283,7 @@ export function WorkoutExercise({
             ACTION,
             primary
               ? 'bg-accent text-accent-ink hover:bg-accent-hover'
-              : 'bg-accent-pressed text-white hover:bg-brand-ink',
+              : 'bg-accent text-accent-ink hover:bg-accent-hover',
           )}
         >
           {saving ? '…' : editing ? 'حفظ التعديل' : 'سجّل التمرين'}

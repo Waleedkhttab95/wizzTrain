@@ -113,7 +113,7 @@ function Roster() {
         </div>
         <Link
           href="/trainer/add"
-          className="flex h-[50px] items-center rounded-full bg-accent px-6 font-[family-name:var(--font-display)] text-[17px] font-bold text-accent-ink shadow-[0_10px_24px_-12px_rgba(11,16,51,.45)] transition-colors duration-150 hover:bg-accent-hover"
+          className="flex h-[50px] items-center rounded-full bg-accent px-6 font-[family-name:var(--font-display)] text-[17px] font-bold text-accent-ink shadow-[0_10px_24px_-12px_rgba(0,0,0,.45)] transition-colors duration-150 hover:bg-accent-hover"
         >
           + إضافة متدرب جديد
         </Link>
@@ -151,7 +151,7 @@ function Roster() {
                 <button
                   type="button"
                   onClick={() => setFilter(null)}
-                  className="flex h-[46px] items-center rounded-full bg-accent-pressed px-5 font-[family-name:var(--font-display)] text-[16px] font-bold text-white transition-colors hover:bg-brand-ink"
+                  className="flex h-[46px] items-center rounded-full bg-accent px-5 font-[family-name:var(--font-display)] text-[16px] font-bold text-accent-ink transition-colors hover:bg-accent-hover"
                 >
                   رجوع للمتدربين
                 </button>
@@ -164,7 +164,7 @@ function Roster() {
               action={
                 <Link
                   href="/trainer/add"
-                  className="flex h-[46px] items-center rounded-full bg-accent-pressed px-5 font-[family-name:var(--font-display)] text-[16px] font-bold text-white transition-colors hover:bg-brand-ink"
+                  className="flex h-[46px] items-center rounded-full bg-accent px-5 font-[family-name:var(--font-display)] text-[16px] font-bold text-accent-ink transition-colors hover:bg-accent-hover"
                 >
                   إضافة أول متدرب
                 </Link>
@@ -196,7 +196,7 @@ function Roster() {
                         aria-pressed={on}
                         className={cn(
                           'min-h-11 shrink-0 rounded-full px-4 text-[13.5px] font-semibold transition-colors duration-150',
-                          on ? 'bg-accent-pressed text-white' : 'text-text-muted hover:text-text',
+                          on ? 'bg-accent text-accent-ink' : 'text-text-muted hover:text-text',
                         )}
                       >
                         {option.label}

@@ -58,7 +58,9 @@ export function Modal({
       <button
         aria-label="إغلاق"
         onClick={onClose}
-        className="absolute inset-0 cursor-default bg-text/40 backdrop-blur-[2px]"
+        /* The ink, not `text`: that token is white now, and a scrim drawn
+           from it would wash the page out instead of dimming it. */
+        className="absolute inset-0 cursor-default bg-brand-ink/75 backdrop-blur-[2px]"
       />
       <div
         ref={panelRef}

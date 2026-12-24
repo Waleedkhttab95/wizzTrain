@@ -58,7 +58,7 @@ export function ClientShell({ children }: { children: ReactNode }) {
       <div
         className={cn(
           'relative flex min-h-dvh w-full flex-col overflow-hidden bg-bg',
-          'max-w-[430px] shadow-[0_22px_44px_-24px_rgba(11,16,51,.3)]',
+          'max-w-[430px] shadow-[0_22px_44px_-24px_rgba(0,0,0,.3)]',
           // Desktop: drop the phone frame and let the column breathe.
           'lg:max-w-[1100px] lg:shadow-none',
         )}
@@ -71,7 +71,7 @@ export function ClientShell({ children }: { children: ReactNode }) {
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-[130px] size-[320px] rounded-full bg-surface-alt opacity-70"
+          className="pointer-events-none absolute -top-[130px] size-[320px] rounded-full bg-accent/10 blur-[90px]"
           style={{ insetInlineEnd: '-110px' }}
         />
 
@@ -110,7 +110,7 @@ export function ClientShell({ children }: { children: ReactNode }) {
         {/* Phone bottom bar. The width cap matches the column above it. */}
         <nav
           aria-label="أقسام التطبيق"
-          className="fixed bottom-0 z-5 flex w-full max-w-[430px] gap-1.5 border-t border-line bg-surface px-3 pt-2.5 pb-3.5 shadow-[0_-6px_22px_-10px_rgba(11,16,51,.25)] lg:hidden"
+          className="fixed bottom-0 z-5 flex w-full max-w-[430px] gap-1.5 border-t border-line bg-surface px-3 pt-2.5 pb-3.5 shadow-[0_-6px_22px_-10px_rgba(0,0,0,.25)] lg:hidden"
         >
           {TABS.map((tab) => {
             const active = isActive(tab.href);

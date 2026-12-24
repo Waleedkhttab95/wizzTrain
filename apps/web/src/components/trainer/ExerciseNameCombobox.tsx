@@ -140,7 +140,7 @@ export function ExerciseNameCombobox({
           id={listId}
           role="listbox"
           aria-label="تمارين من مكتبتك"
-          className="absolute inset-x-0 top-full z-30 mt-1 max-h-[280px] overflow-y-auto rounded-[14px] border border-line bg-surface py-1 shadow-[0_24px_48px_-24px_rgba(11,16,51,.45)]"
+          className="absolute inset-x-0 top-full z-30 mt-1 max-h-[280px] overflow-y-auto rounded-[14px] border border-line bg-surface py-1 shadow-[0_24px_48px_-24px_rgba(0,0,0,.45)]"
         >
           {suggestions.map((item, index) => (
             <li

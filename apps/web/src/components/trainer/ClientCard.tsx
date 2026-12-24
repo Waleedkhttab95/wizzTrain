@@ -14,11 +14,11 @@ export function ClientCard({ client }: { client: ClientSummary }) {
   return (
     <Link
       href={`/trainer/clients/${client.id}`}
-      className="flex flex-col gap-4 rounded-[16px] bg-surface p-5 text-start border border-line-soft transition-shadow duration-150 hover:shadow-[0_22px_40px_-26px_rgba(11,16,51,.45)]"
+      className="flex flex-col gap-4 rounded-[16px] bg-surface p-5 text-start border border-line-soft transition-shadow duration-150 hover:shadow-[0_22px_40px_-26px_rgba(0,0,0,.45)]"
     >
       <div className="flex w-full items-center gap-3">
         <div
-          className="grid size-[54px] flex-none place-items-center rounded-full text-[17px] font-bold text-white"
+          className="grid size-[54px] flex-none place-items-center rounded-full text-[17px] font-bold text-accent-ink"
           style={{ background: avatarColor(client.id) }}
         >
           {initials(client.name)}

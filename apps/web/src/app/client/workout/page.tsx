@@ -103,7 +103,7 @@ export default function WorkoutPage() {
                   className={cn(
                     'min-h-11 shrink-0 rounded-full px-4 text-[13.5px] font-semibold transition-colors',
                     selected
-                      ? 'bg-accent-pressed text-white'
+                      ? 'bg-accent text-accent-ink'
                       : 'bg-surface text-text-muted hover:text-text',
                   )}
                 >
@@ -120,7 +120,7 @@ export default function WorkoutPage() {
           <p className="text-[13px] font-semibold text-text-muted">تقدّمك في التمرين</p>
           <div className="mt-2 h-3 overflow-hidden rounded-full bg-surface-alt">
             <div
-              className="h-full rounded-full bg-accent-pressed transition-[width] duration-300"
+              className="h-full rounded-full bg-accent transition-[width] duration-300"
               style={{ width: `${pct}%` }}
             />
           </div>

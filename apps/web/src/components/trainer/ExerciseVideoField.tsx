@@ -153,7 +153,7 @@ export function ExerciseVideoField({
               aria-pressed={mode === option}
               className={cn(
                 'min-h-11 rounded-full px-4 text-[12.5px] md:min-h-9 font-semibold transition-colors',
-                mode === option ? 'bg-accent-pressed text-white' : 'text-text-muted hover:text-text',
+                mode === option ? 'bg-accent text-accent-ink' : 'text-text-muted hover:text-text',
               )}
             >
               {option === 'link' ? 'رابط' : 'رفع'}
@@ -182,7 +182,7 @@ export function ExerciseVideoField({
           <button
             onClick={saveLink}
             disabled={busy}
-            className="h-11 shrink-0 rounded-full bg-accent-pressed px-5 text-[13.5px] font-bold text-white transition-colors hover:bg-brand-ink disabled:opacity-50"
+            className="h-11 shrink-0 rounded-full bg-accent px-5 text-[13.5px] font-bold text-accent-ink transition-colors hover:bg-accent-hover disabled:opacity-50"
           >
             {busy ? '…' : 'حفظ'}
           </button>
@@ -198,7 +198,7 @@ export function ExerciseVideoField({
               const file = e.target.files?.[0];
               if (file) void upload(file);
             }}
-            className="text-[12.5px] text-text-muted file:me-3 file:rounded-full file:border-0 file:h-11 file:bg-accent-pressed file:px-4 file:text-[13px] file:font-bold file:text-white hover:file:bg-brand-ink"
+            className="text-[12.5px] text-text-muted file:me-3 file:rounded-full file:border-0 file:h-11 file:bg-accent file:px-4 file:text-[13px] file:font-bold file:text-accent-ink hover:file:bg-accent-hover"
           />
           <p className="text-[11.5px] text-text-faint">
             MP4 أو MOV أو WebM · الحد الأقصى <Num>{MAX_MB}</Num> ميجابايت

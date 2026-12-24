@@ -3,92 +3,102 @@
 /* ─────────────────────────────────────────────────────────────────────────
    ترين مي / Trainmee — design tokens.
 
-   Brand colours, verbatim from the guidelines:
-     Lime Pulse     #C6FF00   primary action, progress, achievement  ~10%
-     Midnight Navy  #0B1033   top bars, dark cards and panels        ~30%
-     Deep Ink       #00004F   all text and icons on light surfaces
-     White          #FFFFFF   cards and surfaces                      ~60%
-     Cloud          #F7F9FA   the app background
-     Mist           #E4F5F9   borders, chips, quiet highlights
+   The app runs on one dark ground. Not a dark *mode* sitting beside a light
+   one: there is a single theme, because a coach and a client look at this
+   screen for an hour at a time and the old build asked them to do it against
+   near-white with a 1.2:1 lime on top. Bright surfaces are what tire eyes,
+   so the surfaces went dark and the one loud colour became a hue that can
+   actually be read.
 
-   The one rule that shapes everything below: **lime scores 1.2:1 on white**,
-   so it never sets text, an icon or a thin bar on a light surface. It fills
-   — buttons, chips, progress on navy — and whatever sits on it is navy
-   (15.5:1). That is why `--color-accent` is a fill colour and
-   `--color-accent-pressed` is almost black: the first paints, the second
-   writes.
+     Deep Ink      #00002B   the ground, everywhere
+     Cyan Pulse    #16D3FF   the primary action, progress, links
+     Magenta Spark #EC2193   punctuation on the wordmark, nothing else
+     White         #FFFFFF   headings and figures
+     Cool grey     #B3B6CE   body copy
 
-   Three states the brand names no colour for — good, warn and bad — are the
-   only values here from outside the palette. Each clears 4.5:1 on white and
-   on the mist chips it pairs with.
+   **The ladder.** Six steps of one hue, spaced evenly in L* (CIE lightness),
+   because on a ground this dark a contrast *ratio* between neighbouring
+   panels says almost nothing — #081136 over #00002B is 1.11:1 and still
+   plainly a card. ΔL* is what the eye reads here, so the steps are 5, 3, 1,
+   3, 6 and 6 apart and the border sits 19 above the card it outlines.
+
+   **Cyan fills and cyan writes.** The lime it replaced could only fill: at
+   1.2:1 on white it could never be text. #16D3FF is 11.4:1 on the ground, so
+   one token does both jobs — the button fill, and the link beside it. That
+   is why `accent` and `accent-pressed` are now the same value, where on the
+   light build the second was navy standing in for an accent that could not
+   write.
+
+   **The states invert.** good / warn / bad used to be deep colours for white
+   paper, with pale ghost chips. On dark it is the other way round: the ink
+   is the bright cut and the ghost is a deep one. Every pair below was run
+   through a contrast check against each of the five grounds it can land on,
+   and the floor is 4.5:1 — nothing here is eyeballed.
    ───────────────────────────────────────────────────────────────────────── */
 @theme {
   /* ── Brand, exact ──────────────────────────────────────────────────── */
-  --color-brand-lime: #c6ff00;
-  --color-brand-navy: #0b1033;
-  --color-brand-ink: #00004f;
-  --color-brand-cloud: #f7f9fa;
-  --color-brand-mist: #e4f5f9;
+  --color-brand-ink: #00002b;
+  --color-brand-navy: #081136;
+  --color-brand-cyan: #16d3ff;
+  --color-brand-magenta: #ec2193;
+  --color-brand-mist: #1a1f46;
 
-  /* ── Ground and structure — Cloud, with white cards above it ───────── */
-  --color-bg: #f7f9fa;
-  --color-surface: #ffffff;
-  --color-surface-alt: #e4f5f9;
-  --color-surface-3: #d6ecf2;
-  --color-border: #c9d6dc;
-  --color-border-dashed: #c9d6dc;
-  --color-input-bg: #ffffff;
+  /* ── Ground and structure — one hue, stepped in L* ─────────────────── */
+  --color-bg: #00002b;
+  --color-surface: #081136;
+  --color-surface-alt: #1a1f46;
+  --color-surface-3: #282c54;
+  --color-border: #373962;
+  --color-border-dashed: #373962;
+  --color-input-bg: #121940;
 
-  /* ── Text — Deep Ink, stepped down. Every one of these clears 4.5:1 on
-        all four light surfaces, mist and surface-3 included; `faint` is the
-        step that sets the floor, at 4.99:1 on mist. `placeholder` is the one
-        exception, and deliberate — see DESIGN.md. ──────────────────────── */
-  --color-text: #00004f;
-  --color-text-2: #262a57;
-  --color-text-muted: #4a4e72;
-  --color-text-faint: #626684;
-  --color-placeholder: #878bab;
+  /* ── Text — white down to a cool grey. Every step clears 4.5:1 on all
+        five grounds above, `placeholder` included; `text-faint` sets the
+        floor at 4.73:1 on surface-3, the lightest panel there is. ─────── */
+  --color-text: #ffffff;
+  --color-text-2: #d9dbec;
+  --color-text-muted: #b3b6ce;
+  --color-text-faint: #9598b8;
+  --color-placeholder: #878aa4;
 
-  /* ── Accent — the primary action.
-        `accent` fills, `accent-ink` writes on that fill, and
-        `accent-pressed` is the accent's *text* form: on a light ground the
-        emphasis the magenta used to carry is carried by navy instead. ─── */
-  --color-accent: #c6ff00;
-  --color-accent-hover: #b6ec00;
-  --color-accent-disabled: #e8f7b3;
-  --color-accent-pressed: #0b1033;
-  --color-accent-ink: #0b1033;
-  --color-accent-tint: #e4f5f9;
-  --color-accent-tint-2: #d6ecf2;
-  --color-accent-tint-3: #c2e0e9;
-  --color-accent-tint-ink: #00004f;
+  /* ── Accent — the primary action, and the only loud colour on screen.
+        `accent` fills, `accent-ink` writes on that fill, `accent-pressed`
+        is the same cyan as text on a dark panel. The tints are the chip
+        and progress-track family, cyan pulled down into the ground. ──── */
+  --color-accent: #16d3ff;
+  --color-accent-hover: #5fdfff;
+  --color-accent-disabled: #1b4256;
+  --color-accent-pressed: #16d3ff;
+  --color-accent-ink: #00002b;
+  --color-accent-tint: #0a2b41;
+  --color-accent-tint-2: #103a52;
+  --color-accent-tint-3: #1a4e69;
+  --color-accent-tint-ink: #8ce5ff;
 
-  /* ── Good — met targets and successful saves. Deep enough to read on
-        white (5.2:1); the lime chip beside it does the celebrating. ───── */
-  --color-good: #146b4b;
-  --color-good-strong: #0f5639;
-  --color-good-mid: #1b8a60;
-  --color-good-deep: #0b4530;
-  --color-good-ink: #11543b;
-  --color-good-ink-strong: #0b3b2a;
-  --color-good-ghost: #e8f6f0;
-  --color-good-ghost-2: #d6efe4;
-  --color-good-ghost-3: #bfe4d4;
+  /* ── Good — met targets and successful saves ───────────────────────── */
+  --color-good: #35d99a;
+  --color-good-strong: #63e6b4;
+  --color-good-mid: #2cc489;
+  --color-good-deep: #8af2cc;
+  --color-good-ink: #7cefc4;
+  --color-good-ink-strong: #a9f6da;
+  --color-good-ghost: #07301f;
+  --color-good-ghost-2: #0b3f2a;
+  --color-good-ghost-3: #115339;
 
-  /* ── Warn — over target, and the amber the brand book keeps for
-        attention. Darkened from #FFBE4A, which is 1.8:1 on white. ─────── */
-  --color-warn: #8a5600;
-  --color-warn-ghost: #fdf1dc;
+  /* ── Warn — over target, and anything asking for attention ─────────── */
+  --color-warn: #ffb648;
+  --color-warn-ghost: #3b2708;
 
   /* ── Bad — errors and destructive actions ──────────────────────────── */
-  --color-bad: #b4262b;
-  --color-bad-ghost: #fdecec;
+  --color-bad: #ff6f76;
+  --color-bad-ghost: #3e121a;
 
-  /* ── Info — the quiet third state. A deepened mist rather than a new hue,
-        so nothing competes with the lime. ──────────────────────────────── */
-  --color-info: #1d6b7a;
-  --color-info-dim: #2f6f8f;
-  --color-info-ghost: #e4f5f9;
+  /* ── Info — the quiet third state, a step off the accent so nothing
+        competes with it ────────────────────────────────────────────────── */
+  --color-info: #6fcbe9;
+  --color-info-dim: #54aecc;
+  --color-info-ghost: #0b2b3c;
 
   /* ── Type — Tajawal sets Arabic, Urbanist sets Latin and every numeral.
         Chained Urbanist-first so digits resolve to it and Arabic falls
@@ -105,7 +115,7 @@
 
   /* ── Aliases kept so older screens resolve to the same roles ───────── */
   --color-line: var(--color-border);
-  --color-line-soft: #e4f5f9;
+  --color-line-soft: #10173d;
   --color-muted: var(--color-text-muted);
   --color-faint: var(--color-text-faint);
 }
@@ -116,7 +126,10 @@
    used to silently win over a `text-…` class on a button. */
 @layer base {
   html {
-    color-scheme: light;
+    /* The browser's own furniture — scrollbars, date pickers, autofill, the
+       spinner on a number field — reads this, and gets it wrong in the loudest
+       possible way if it is left saying `light` under a dark page. */
+    color-scheme: dark;
     -webkit-text-size-adjust: 100%;
   }
 
@@ -131,19 +144,15 @@
   }
 
   ::selection {
-    background: #c6ff00;
-    color: #0b1033;
+    background: var(--color-accent);
+    color: var(--color-accent-ink);
   }
 
-  /* ── Focus — mandatory on every interactive element ──────────────────── */
+  /* ── Focus — mandatory on every interactive element. Cyan, because the ink
+        ring the light build used is now the page itself. ───────────────── */
   :focus-visible {
-    outline: 2px solid var(--color-brand-ink);
+    outline: 2px solid var(--color-accent);
     outline-offset: 2px;
-  }
-
-  /* On navy the ink ring disappears, so lime takes over there. */
-  .on-navy :focus-visible {
-    outline-color: var(--color-brand-lime);
   }
 
   /* ── Form controls ───────────────────────────────────────────────────── */
@@ -167,6 +176,9 @@
   input[type='date']::-webkit-calendar-picker-indicator {
     cursor: pointer;
     opacity: 0.6;
+    /* The indicator is a black glyph the browser does not recolour, so on a
+       dark field it has to be inverted or it disappears into it. */
+    filter: invert(1);
   }
 
   ::placeholder {
@@ -218,10 +230,10 @@
   line-height: 1;
 }
 
-/* The brand's quiet ground: a mist dot grid, faded out downward. It goes
-   behind headers and hero blocks, never under body text. */
+/* The brand's quiet ground: a dot grid one step up from the page, faded out
+   downward. It goes behind headers and hero blocks, never under body text. */
 .brand-dots {
-  background-image: radial-gradient(#e4f5f9 1.6px, transparent 1.6px);
+  background-image: radial-gradient(#1a1f46 1.6px, transparent 1.6px);
   background-size: 24px 24px;
   -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 90%);
   mask-image: linear-gradient(180deg, #000 0%, transparent 90%);

@@ -46,7 +46,7 @@ export default function TemplatesPage() {
         </div>
         <Link
           href="/trainer/templates/new"
-          className="flex h-[50px] items-center rounded-full bg-accent px-6 font-[family-name:var(--font-display)] text-[17px] font-bold text-accent-ink shadow-[0_10px_24px_-12px_rgba(11,16,51,.45)] transition-colors hover:bg-accent-hover"
+          className="flex h-[50px] items-center rounded-full bg-accent px-6 font-[family-name:var(--font-display)] text-[17px] font-bold text-accent-ink shadow-[0_10px_24px_-12px_rgba(0,0,0,.45)] transition-colors hover:bg-accent-hover"
         >
           + جدول جديد
         </Link>
@@ -68,7 +68,7 @@ export default function TemplatesPage() {
           action={
             <Link
               href="/trainer/templates/new"
-              className="flex h-[46px] items-center rounded-full bg-accent-pressed px-5 font-[family-name:var(--font-display)] text-[16px] font-bold text-white transition-colors hover:bg-brand-ink"
+              className="flex h-[46px] items-center rounded-full bg-accent px-5 font-[family-name:var(--font-display)] text-[16px] font-bold text-accent-ink transition-colors hover:bg-accent-hover"
             >
               إنشاء أول جدول
             </Link>
@@ -79,7 +79,7 @@ export default function TemplatesPage() {
           {templates.data!.map((template) => (
             <li
               key={template.id}
-              className="flex flex-col gap-3 rounded-[16px] bg-surface p-5 border border-line-soft transition-shadow hover:shadow-[0_22px_40px_-26px_rgba(11,16,51,.45)]"
+              className="flex flex-col gap-3 rounded-[16px] bg-surface p-5 border border-line-soft transition-shadow hover:shadow-[0_22px_40px_-26px_rgba(0,0,0,.45)]"
             >
               <div className="min-w-0">
                 <h2 className="truncate font-[family-name:var(--font-display)] text-[20px] leading-tight font-bold">
@@ -115,7 +115,7 @@ export default function TemplatesPage() {
               <div className="mt-auto flex flex-wrap gap-2 pt-1">
                 <button
                   onClick={() => setApplying(template)}
-                  className="h-11 rounded-full bg-accent-pressed px-4 text-[13.5px] font-bold text-white transition-colors hover:bg-brand-ink"
+                  className="h-11 rounded-full bg-accent px-4 text-[13.5px] font-bold text-accent-ink transition-colors hover:bg-accent-hover"
                 >
                   تطبيق على متدرب
                 </button>

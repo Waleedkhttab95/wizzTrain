@@ -174,7 +174,7 @@ export default function AddClientPage() {
         <div className="flex flex-wrap gap-2.5">
           <Link
             href={createdId ? `/trainer/clients/${createdId}` : '/trainer'}
-            className="flex h-12 items-center rounded-full bg-accent-pressed px-6 text-[15px] font-bold text-white transition-colors hover:bg-brand-ink"
+            className="flex h-12 items-center rounded-full bg-accent px-6 text-[15px] font-bold text-accent-ink transition-colors hover:bg-accent-hover"
           >
             افتح ملف المتدرب
           </Link>

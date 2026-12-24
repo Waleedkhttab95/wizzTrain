@@ -84,7 +84,7 @@ export function ProfileHero({
         </p>
       )}
       <div
-        className="grid size-21 flex-none place-items-center rounded-full text-[26px] font-bold text-white"
+        className="grid size-21 flex-none place-items-center rounded-full text-[26px] font-bold text-accent-ink"
         style={{ background: avatarColor(client.id) }}
       >
         {initials(client.name)}
@@ -163,7 +163,7 @@ export function ProfileHero({
               type="button"
               onClick={renewInvite}
               disabled={busy}
-              className="h-11 rounded-full bg-accent-pressed px-5 text-[14px] font-bold text-white transition-colors hover:bg-brand-ink disabled:opacity-50"
+              className="h-11 rounded-full bg-accent px-5 text-[14px] font-bold text-accent-ink transition-colors hover:bg-accent-hover disabled:opacity-50"
             >
               رابط دعوة جديد
             </button>

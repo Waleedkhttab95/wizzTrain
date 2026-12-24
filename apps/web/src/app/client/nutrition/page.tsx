@@ -78,13 +78,18 @@ export default function ClientNutritionPage() {
         </h1>
       </header>
 
-      <section className="flex items-center gap-4 rounded-[16px] bg-accent p-5.5 text-accent-ink shadow-[0_10px_24px_-12px_rgba(11,16,51,.45)]">
+      {/* The day's one headline figure. On the near-white build this was a
+          solid band of the accent, which worked there because the accent was
+          a light colour on a light page. At this size on ink it is a lamp —
+          so the panel is the accent pulled down into the ground, hairlined
+          in the accent itself, and the figure carries the emphasis. */}
+      <section className="flex items-center gap-4 rounded-[16px] border border-accent/35 bg-accent-tint p-5.5">
         <div className="min-w-0 flex-1">
-          <p className="text-[13.5px] font-semibold opacity-90">السعرات المستهدفة</p>
-          <p className="font-[family-name:var(--font-display)] text-[50px] leading-[1.05] font-bold">
+          <p className="text-[13.5px] font-semibold text-accent-tint-ink">السعرات المستهدفة</p>
+          <p className="font-[family-name:var(--font-display)] text-[50px] leading-[1.05] font-bold text-text">
             <Num>{num(p.dailyCalories)}</Num>
           </p>
-          <p className="text-[13.5px] opacity-90">
+          <p className="text-[13.5px] text-text-muted">
             {eaten === null ? (
               'لم تسجّل أكلك اليوم'
             ) : (
@@ -110,12 +115,12 @@ export default function ClientNutritionPage() {
           radius={35}
           stroke={10}
           percent={kcalPct}
-          // This ring sits on the lime band, so it is drawn in the navy the
-          // rest of the band's type uses; the track is that navy at 18%.
-          color={palette.accentInk}
-          trackColor="rgba(11,16,51,.18)"
+          // The ring sits on the tinted panel, so it is the accent itself,
+          // with the panel's own next step up as the track behind it.
+          color={palette.accent}
+          trackColor={palette.accentTint2}
           label={`${kcalPct}%`}
-          labelColor={palette.accentInk}
+          labelColor={palette.text}
           labelSize={19}
         />
       </section>
@@ -164,7 +169,7 @@ export default function ClientNutritionPage() {
                 </div>
                 <div className="h-2.5 overflow-hidden rounded-full bg-surface-alt">
                   <div
-                    className={`h-full rounded-full transition-[width] duration-300 ${pct >= 100 ? 'bg-good' : 'bg-accent-pressed'}`}
+                    className={`h-full rounded-full transition-[width] duration-300 ${pct >= 100 ? 'bg-good' : 'bg-accent'}`}
                     style={{ width: `${Math.min(100, pct)}%` }}
                   />
                 </div>

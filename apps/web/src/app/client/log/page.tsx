@@ -434,7 +434,7 @@ export default function LogWizardPage() {
           <button
             onClick={advance}
             disabled={saving || (!isNote && value === undefined && !raw)}
-            className="h-[60px] rounded-full bg-accent font-[family-name:var(--font-display)] text-[20px] font-bold text-accent-ink shadow-[0_10px_24px_-12px_rgba(11,16,51,.45)] transition-colors hover:bg-accent-hover active:translate-y-px disabled:cursor-not-allowed disabled:opacity-45"
+            className="h-[60px] rounded-full bg-accent font-[family-name:var(--font-display)] text-[20px] font-bold text-accent-ink shadow-[0_10px_24px_-12px_rgba(0,0,0,.45)] transition-colors hover:bg-accent-hover active:translate-y-px disabled:cursor-not-allowed disabled:opacity-45"
           >
             {saving ? 'جارٍ الإرسال…' : step === total - 1 ? 'انتهينا — أرسل إلى مدربي' : 'التالي'}
           </button>
@@ -490,7 +490,7 @@ function DoneScreen({
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4.5 px-6 pt-5 pb-7.5 text-center">
       <div className="grid size-23 place-items-center rounded-full bg-brand-navy">
-        <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke={palette.lime} strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke={palette.accent} strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M4 12.5 9 17.5 20 6.5" />
         </svg>
       </div>

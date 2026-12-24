@@ -7,7 +7,7 @@ import { cn } from '@/components/ui/cn';
  * Drawn as a chip rather than a word in a sentence because it answers a
  * question the trainer asks at a glance, in the middle of editing: "has he
  * got this yet?" It is a state, so it wears the state colours and leaves the
- * lime to the screen's main button.
+ * accent to the screen's main button.
  */
 export function ProgramStatusBadge({
   status,

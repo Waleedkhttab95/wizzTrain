@@ -9,8 +9,10 @@ import { cn } from '@/components/ui/cn';
  * anything that would put the wordmark under the floor gets the mark alone —
  * which is what the mobile header and other tight spots want anyway.
  *
- * Both files are the light-background cuts: the app's shell is white and
- * mist, and the dark-background version must never sit on a light surface.
+ * Both files are the dark-background cuts, which is what the whole app is
+ * now: ink and navy end to end. The light-background pair stays in
+ * `public/brand/` for anything printed or placed on white — a PDF, an
+ * email — and must never be put on one of these screens.
  */
 export function Brand({
   size = 40,
@@ -27,7 +29,7 @@ export function Brand({
   if (markOnly || logoWidth < 140) {
     return (
       <Image
-        src="/brand/icon-light.png"
+        src="/brand/icon-dark.png"
         alt="ترين مي"
         width={256}
         height={143}
@@ -40,7 +42,7 @@ export function Brand({
 
   return (
     <Image
-      src="/brand/logo-light.png"
+      src="/brand/logo-dark.png"
       alt="ترين مي"
       width={640}
       height={152}

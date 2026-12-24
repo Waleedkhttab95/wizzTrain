@@ -70,8 +70,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  /* The sticky bar is the page's own white; the browser chrome follows it. */
-  themeColor: '#FFFFFF',
+  /* The sticky bar is the page's own ink; the browser chrome follows it. */
+  themeColor: '#00002B',
   width: 'device-width',
   initialScale: 1,
 };

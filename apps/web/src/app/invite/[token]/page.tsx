@@ -86,7 +86,7 @@ export default function InvitePage() {
     <main className="relative grid min-h-dvh place-items-center overflow-hidden px-5 py-10">
       <div className="brand-dots pointer-events-none absolute inset-0" aria-hidden="true" />
       <div
-        className="pointer-events-none absolute -top-40 start-1/2 size-[520px] -translate-x-1/2 rounded-full bg-surface-alt opacity-70"
+        className="pointer-events-none absolute -top-40 start-1/2 size-[520px] -translate-x-1/2 rounded-full bg-accent/10 blur-[90px]"
         aria-hidden="true"
       />
 
@@ -104,7 +104,7 @@ export default function InvitePage() {
         </div>
 
         {lookupError ? (
-          <div className="flex flex-col gap-4 rounded-[24px] border border-line-soft bg-surface p-6 text-center shadow-[0_22px_40px_-26px_rgba(11,16,51,.45)]">
+          <div className="flex flex-col gap-4 rounded-[24px] border border-line-soft bg-surface p-6 text-center shadow-[0_22px_40px_-26px_rgba(0,0,0,.45)]">
             <ErrorNote message={lookupError} />
             <p className="text-[13.5px] leading-relaxed text-text-muted">
               فعّلت حسابك من قبل؟ سجّل دخولك مباشرة.
@@ -123,7 +123,7 @@ export default function InvitePage() {
         ) : (
           <form
             onSubmit={onSubmit}
-            className="flex flex-col gap-4 rounded-[24px] border border-line-soft bg-surface p-6 shadow-[0_22px_40px_-26px_rgba(11,16,51,.45)]"
+            className="flex flex-col gap-4 rounded-[24px] border border-line-soft bg-surface p-6 shadow-[0_22px_40px_-26px_rgba(0,0,0,.45)]"
             noValidate
           >
             {error && <ErrorNote message={error} />}

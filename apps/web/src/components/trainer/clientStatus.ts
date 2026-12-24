@@ -40,12 +40,15 @@ export const STATUS = {
 /**
  * Avatar fills, assigned deterministically so a client keeps their colour.
  *
- * Six deep steps along the navy–mist axis, carrying white initials. They are
- * identity, not meaning: the lime is reserved for the primary action and the
- * three state colours for state, so an avatar — which says nothing — wears
- * none of them. Every one of these clears 4.5:1 against white.
+ * Six light steps along the indigo–teal axis, carrying ink initials — the
+ * mirror of the light build, where they were six deep steps carrying white
+ * ones. They are identity, not meaning: the accent is reserved for the
+ * primary action and the three state colours for state, so an avatar — which
+ * says nothing — wears none of them, and none of these strays into the green,
+ * amber or red that would. Every one clears 4.5:1 against the ink on it
+ * (8.3:1 at the floor) and 3:1 against the card behind it.
  */
-const AVATAR_COLORS = ['#0b1033', '#00004f', '#143c57', '#1d6b7a', '#2f4470', '#2a5a63'];
+const AVATAR_COLORS = ['#8ea0ff', '#6fb6e8', '#5fd0e6', '#a9a6f0', '#c9a7ff', '#7fc4d8'];
 
 export function avatarColor(id: string): string {
   let hash = 0;

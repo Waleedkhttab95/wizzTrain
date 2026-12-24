@@ -8,7 +8,7 @@ import { ChangePasswordDialog } from "@/components/ui/ChangePasswordDialog";
 import { cn } from "@/components/ui/cn";
 import { useAuth } from "@/lib/auth";
 import { initials } from "@/lib/format";
-import { palette } from "@/lib/palette";
+import { sectionDot } from "@/lib/palette";
 import { Brand } from "./Brand";
 import { Glow } from "./Glow";
 
@@ -33,15 +33,15 @@ interface NavItem {
 }
 
 const NAV: NavItem[] = [
-  { href: "/admin", label: "لوحة المنصة", dot: palette.navy },
+  { href: "/admin", label: "لوحة المنصة", dot: sectionDot.indigo },
   {
     href: "/admin/coaches",
     label: "المدربون",
-    dot: palette.success,
+    dot: sectionDot.green,
     prefix: true,
   },
-  { href: "/admin/trainees", label: "المتدربون", dot: palette.warn },
-  { href: "/admin/audit", label: "سجل الإجراءات", dot: "#1d6b7a" },
+  { href: "/admin/trainees", label: "المتدربون", dot: sectionDot.amber },
+  { href: "/admin/audit", label: "سجل الإجراءات", dot: sectionDot.teal },
 ];
 
 export function AdminShell({ children }: { children: ReactNode }) {
@@ -79,7 +79,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                   "font-[family-name:var(--font-display)] text-[16px] font-bold",
                   "transition-colors duration-150",
                   active
-                    ? "bg-surface text-accent-pressed shadow-[0_1px_2px_rgba(11,16,51,.08)]"
+                    ? "bg-surface text-accent-pressed shadow-[0_1px_2px_rgba(0,0,0,.08)]"
                     : "text-text hover:bg-surface/60",
                 )}
               >
@@ -113,7 +113,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
         <div className="flex flex-col gap-2 px-1.5">
           <div className="flex items-center gap-2.5">
-            <div className="grid size-9 flex-none place-items-center rounded-full bg-brand-navy text-[14px] font-bold text-brand-lime">
+            <div className="grid size-9 flex-none place-items-center rounded-full bg-accent-tint text-[14px] font-bold text-accent-tint-ink">
               {initials(user?.name ?? "")}
             </div>
             <div className="min-w-0 flex-1">
