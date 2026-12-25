@@ -18,6 +18,7 @@ import { ApiErrorDto } from '../common/dto/api-error.dto';
 import { Roles } from '../common/decorators/roles.decorator';
 import { CheckInsService } from './checkins.service';
 import { ListFormsDto } from './dto/list-forms.dto';
+import { DuplicateFormDto } from './dto/duplicate-form.dto';
 import { SaveFormDto } from './dto/save-form.dto';
 import { SaveQuestionDto } from './dto/save-question.dto';
 import { UpdateFormDto } from './dto/update-form.dto';
@@ -35,13 +36,17 @@ import { UpdateQuestionDto } from './dto/update-question.dto';
 export class CheckInsController {
   constructor(private readonly checkIns: CheckInsService) {}
 
-  @ApiOperation({ summary: 'List the trainer’s check-in forms' })
+  @ApiOperation({
+    summary: 'List the trainer’s check-in forms',
+    description:
+      'Templates only by default. Pass `forClientId` to also get the forms belonging to that one trainee — which is what the picker on their profile needs, and nobody else’s one-offs.',
+  })
   @Get()
   list(
     @CurrentUser() user: AuthenticatedUser,
     @Query() query: ListFormsDto,
   ): Promise<CheckInFormView[]> {
-    return this.checkIns.list(user.id, query.includeArchived ?? false);
+    return this.checkIns.list(user.id, query.includeArchived ?? false, query.forClientId);
   }
 
   @ApiOperation({ summary: 'Read one form with its questions' })
@@ -60,6 +65,21 @@ export class CheckInsController {
     @Body() dto: SaveFormDto,
   ): Promise<CheckInFormView> {
     return this.checkIns.create(user.id, dto);
+  }
+
+  @ApiOperation({
+    summary: 'Copy a form, optionally onto one trainee',
+    description:
+      'How a check-in is customized for one trainee: the trainer starts from a template they trust and gets a form only that trainee uses. Nothing links the copy back, so the template may be edited or retired without touching it.',
+  })
+  @ApiConflictResponse({ description: 'The form has no questions to copy', type: ApiErrorDto })
+  @Post(':id/duplicate')
+  duplicate(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: DuplicateFormDto,
+  ): Promise<CheckInFormView> {
+    return this.checkIns.duplicate(user.id, id, dto);
   }
 
   @ApiOperation({

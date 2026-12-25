@@ -23,6 +23,22 @@ enum MuscleGroup {
   OTHER
 }
 
+/// How often a check-in comes round.
+///
+/// Four values rather than a bare number of days because three of them are
+/// *named* periods a person already thinks in — a week, a month — and a
+/// trainer setting "every 7 days" and a trainer setting "every Sunday" do not
+/// mean the same thing: the first drifts from whenever they started, the
+/// second lands on Sunday forever. `EVERY_N_DAYS` is the one that drifts, and
+/// it is here because a measurement cycle is genuinely "every ten days" and
+/// does not care what the calendar calls that day.
+enum CheckInCadence {
+  DAILY
+  WEEKLY
+  EVERY_N_DAYS
+  MONTHLY
+}
+
 /// v0.5 F9: what a check-in question asks for, and so how its answer is
 /// stored and validated. `TEXT`, `NUMBER` and `SINGLE_CHOICE` carry most
 /// weekly check-ins; `SCALE` and `MULTI_CHOICE` are here because adding a
@@ -36,7 +52,7 @@ enum QuestionType {
 }
 
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
   // Deployment runs on Alpine (node:20-alpine), whose musl + OpenSSL 3 engine
   // is a different binary from a developer's machine. Naming it here makes the
   // image reproducible instead of depending on what Prisma sniffs at build
@@ -50,9 +66,9 @@ datasource db {
 }
 
 model Trainer {
-  id    String @id @default(uuid())
-  name  String
-  email String @unique
+  id           String   @id @default(uuid())
+  name         String
+  email        String   @unique
   /// Null until the coach has set one.
   ///
   /// It was non-null while the only coach was the seeded pilot. An admin now
@@ -158,7 +174,7 @@ model AdminAuditLog {
   adminName  String
   adminEmail String
 
-  action AdminAction
+  action      AdminAction
   /// `coach` or `trainer`'s row, or `trainee` for a client's. Free text rather
   /// than a foreign key: the row has to outlive the account it describes.
   targetType  String
@@ -262,8 +278,20 @@ model Client {
   nutritionPlans  NutritionPlan[]
   dailyLogs       DailyLog[]
 
+  /// Which of the built-in daily-log questions this trainee is asked for,
+  /// by the web app's own field keys (`weight`, `sleep`, `water`, …). The
+  /// trainer picks them per trainee: somebody cutting needs the scale every
+  /// morning, somebody rehabbing a shoulder does not need it at all, and
+  /// asking everybody for all ten is how a daily log stops being filled in.
+  ///
+  /// An empty list means the built-ins are all off, which is a real choice —
+  /// a trainee can be asked only the trainer's own questions. The column is
+  /// backfilled with all ten so that no existing trainee loses a field.
+  dailyFields String[]
+
   checkInAssignments CheckInAssignment[]
   checkInSubmissions CheckInSubmission[]
+  checkInForms       CheckInForm[]
 
   @@index([trainerId])
   @@index([trainerId, archivedAt])
@@ -482,6 +510,20 @@ model CheckInForm {
   title       String
   description String?
 
+  /// Null for a **template** — a form on the trainer's library, assignable to
+  /// anyone. Set for a form that belongs to **one** trainee and is theirs to
+  /// edit freely.
+  ///
+  /// Both exist because a form serves two jobs that pull against each other.
+  /// A template is written once and used twenty times, so editing it has to
+  /// change twenty trainees at once or it is not a template. A trainee's own
+  /// form is tuned to that person's injury, their goal, the question their
+  /// coach keeps asking them, so editing it must change *nobody* else. There
+  /// is no setting that makes one form do both: the trainer duplicates a
+  /// template onto a trainee, and from then on the copy is the trainee's.
+  clientId String?
+  client   Client? @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
   /// Retired rather than deleted once it has submissions, so past weeks keep
   /// the form they were actually answered against.
   isArchived Boolean  @default(false)
@@ -493,6 +535,7 @@ model CheckInForm {
   submissions CheckInSubmission[]
 
   @@index([trainerId, isArchived])
+  @@index([clientId])
   @@map("checkin_forms")
 }
 
@@ -523,6 +566,12 @@ model CheckInQuestion {
   scaleMin Int?
   scaleMax Int?
 
+  /// `NUMBER` only: what the figure is measured in — «سم», «كجم», «ساعة».
+  /// A waist measurement that reads «82» and a waist measurement that reads
+  /// «82 سم» are the same answer, but only the second one can be charted
+  /// against last month's without the trainer having to remember the unit.
+  unit String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -532,7 +581,14 @@ model CheckInQuestion {
   @@map("checkin_questions")
 }
 
-/// Which form a client is expected to fill in, and on which day.
+/// Which form a client is expected to fill in, and how often.
+///
+/// The four cadence columns are a tagged union that Postgres cannot express:
+/// exactly one of them matters, and which one is named by `cadence`. The API
+/// validates the pairing on the way in (`assignmentSchedule`) and the read
+/// side never looks at a column its cadence does not own, so a stale
+/// `dueDayOfWeek` left over from a WEEKLY assignment that was switched to
+/// MONTHLY is inert rather than wrong.
 model CheckInAssignment {
   id       String      @id @default(uuid())
   clientId String
@@ -540,25 +596,44 @@ model CheckInAssignment {
   formId   String
   form     CheckInForm @relation(fields: [formId], references: [id], onDelete: Cascade)
 
-  /// ISO day number: 1 = Monday … 7 = Sunday. The day the trainer expects the
-  /// answers, which is what turns a pending check-in from UPCOMING to DUE.
-  dueDayOfWeek Int
+  cadence CheckInCadence @default(WEEKLY)
+
+  /// `WEEKLY` only. ISO day number: 1 = Monday … 7 = Sunday. The day the
+  /// trainer expects the answers, which is what turns a pending check-in
+  /// from UPCOMING to DUE.
+  dueDayOfWeek Int?
+
+  /// `EVERY_N_DAYS` only: the length of the cycle, and the day it counts
+  /// from. Without the anchor "every ten days" has no answer — ten days from
+  /// *when* — and two trainees assigned the same form on different days would
+  /// silently share one cycle.
+  intervalDays Int?
+  anchorDate   DateTime? @db.Date
+
+  /// `MONTHLY` only: the day of the month, 1–28. Capped at 28 rather than 31
+  /// so that every month actually contains it; a trainer who means "the end
+  /// of the month" is better served by a 14-day cycle than by a date that
+  /// skips February.
+  dueDayOfMonth Int?
+
   /// Cleared instead of deleted, so past submissions keep their context.
-  isActive     Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@unique([clientId, formId])
   @@index([clientId, isActive])
   @@map("checkin_assignments")
 }
 
-/// One client's answers to one form for one week.
+/// One client's answers to one form for one period.
 ///
-/// `periodStart` is the week's first day in `APP_TIMEZONE`, from the single
-/// `WEEK_START_DAY` constant the weekly summary also uses — storing the key
-/// rather than computing it on read is what keeps the two features agreeing
-/// after someone changes that constant.
+/// `periodStart` is the first day of whatever period the assignment's cadence
+/// defines — the day itself when DAILY, the week's first day in `APP_TIMEZONE`
+/// when WEEKLY, the cycle's first day when EVERY_N_DAYS, the month's when
+/// MONTHLY. Storing the key rather than computing it on read is what keeps
+/// the submission filed where it was made even after the trainer changes the
+/// cadence underneath it: last month's answers stay last month's.
 model CheckInSubmission {
   id       String      @id @default(uuid())
   clientId String
@@ -571,8 +646,8 @@ model CheckInSubmission {
 
   answers CheckInAnswer[]
 
-  /// One submission per client, per form, per week: re-submitting replaces
-  /// the answers rather than filing a second week.
+  /// One submission per client, per form, per period: re-submitting replaces
+  /// the answers rather than filing a second one.
   @@unique([clientId, formId, periodStart])
   @@index([clientId, periodStart])
   @@map("checkin_submissions")

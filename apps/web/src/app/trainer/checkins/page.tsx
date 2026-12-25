@@ -106,10 +106,11 @@ export default function CheckInsPage() {
     <div className="flex flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-[22px] font-bold text-text">المراجعة الأسبوعية</h1>
+          <h1 className="text-[22px] font-bold text-text">نماذج المتابعة</h1>
           <p className="pt-1 text-[14px] text-text-muted">
-            الأسئلة التي تسألها متدربيك كل أسبوع. النموذج ملكك — تسنده لمن تشاء، وتعديله
-            يغيّر ما يُسأل الجميع الأسبوع القادم.
+            قوالب الأسئلة التي تسندها إلى متدربيك. القالب مشترك — تسنده لمن تشاء بالتكرار
+            الذي يناسب كلًا منهم، وتعديله يغيّر ما يُسأل الجميع في الفترة القادمة. ولتخصيص
+            نموذج لمتدرب واحد، افتح ملفه ثم «المتابعة».
           </p>
         </div>
         <Button onClick={() => setFormDialog(true)}>+ نموذج جديد</Button>
@@ -163,6 +164,14 @@ export default function CheckInsPage() {
                 <span>
                   <span className="block text-[16px] font-semibold text-text">
                     {form.title}
+                    {/* A per-trainee copy sits in the same list as the shared
+                        templates, and editing one is not the same act as
+                        editing the other — so it says which it is. */}
+                    {form.clientId && (
+                      <span className="ms-2 rounded-full bg-accent-tint px-2 py-0.5 text-[11.5px] font-semibold text-accent-tint-ink">
+                        {form.clientName ? `خاص بـ${form.clientName}` : 'خاص بمتدرب'}
+                      </span>
+                    )}
                     {form.isArchived && (
                       <span className="pe-2 text-[12px] font-normal text-text-muted"> مؤرشف</span>
                     )}
@@ -238,6 +247,9 @@ function QuestionList({
         ? { options: draft.options.map((o) => o.trim()).filter(Boolean) }
         : {}),
       ...(draft.type === 'SCALE' ? { scaleMin: draft.scaleMin, scaleMax: draft.scaleMax } : {}),
+      // Only sent when there is one: the API validates `unit` against the
+      // question's type, and an empty string on a TEXT question is a 400.
+      ...(draft.type === 'NUMBER' && draft.unit.trim() ? { unit: draft.unit.trim() } : {}),
     };
 
     try {

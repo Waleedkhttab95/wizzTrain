@@ -38,7 +38,7 @@ const NAV: NavItem[] = [
   { href: '/trainer/library', label: 'مكتبة التمارين', dot: sectionDot.moss },
   { href: '/trainer/program', label: 'برنامج التمارين', dot: sectionDot.grey },
   { href: '/trainer/nutrition', label: 'خطة التغذية', dot: sectionDot.violet },
-  { href: '/trainer/checkins', label: 'المراجعة الأسبوعية', dot: sectionDot.tan },
+  { href: '/trainer/checkins', label: 'نماذج المتابعة', dot: sectionDot.tan },
   { href: '/trainer/weekly', label: 'الملخص الأسبوعي', dot: sectionDot.blue },
 ];
 

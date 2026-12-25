@@ -65,6 +65,8 @@ export interface ClientProfile extends ClientSummary {
   activeProgram: WorkoutProgramView | null;
   activeNutritionPlan: NutritionPlanView | null;
   latestDailyLog: DailyLogView | null;
+  /** Which built-in daily questions this trainee is asked. See `DAILY_FIELD_KEYS`. */
+  dailyFields: string[];
   /**
    * v0.5 F12 — present only in the response that creates a client without a
    * password, or that regenerates their invite. It is the single time the raw
@@ -90,6 +92,42 @@ export interface ClientSelfView {
   /** The trainer's note about this client's goal — shown as the coach's note. */
   goalNote: string | null;
   trainerName: string;
+  /**
+   * Which of the built-in daily questions this trainee's own log asks, in the
+   * canonical order of `DAILY_FIELD_KEYS`. The wizard renders these and then
+   * the trainer's own daily questions after them.
+   */
+  dailyFields: string[];
+}
+
+/**
+ * The built-in daily-log questions, in the order they are asked.
+ *
+ * They live in the shared package rather than in the web app because the API
+ * validates against them: a trainer may switch any of them off for a trainee,
+ * but may not invent an eleventh key here — anything the trainer adds beyond
+ * these is a question on a DAILY check-in form, which is a different thing
+ * with a different home. Each key maps to one column on `DailyLog`, which is
+ * what lets weight, sleep and the rest be charted; a free-text answer to a
+ * trainer's own question cannot be.
+ */
+export const DAILY_FIELD_KEYS = [
+  'weight',
+  'kcal',
+  'protein',
+  'carb',
+  'fat',
+  'fiber',
+  'water',
+  'sleep',
+  'steps',
+  'note',
+] as const;
+
+export type DailyFieldKey = (typeof DAILY_FIELD_KEYS)[number];
+
+export function isDailyFieldKey(value: string): value is DailyFieldKey {
+  return (DAILY_FIELD_KEYS as readonly string[]).includes(value);
 }
 
 /** The most sets one exercise can carry, so a typo cannot create thousands. */
@@ -477,6 +515,8 @@ export interface CheckInQuestionView {
   /** Inclusive bounds, `SCALE` only. */
   scaleMin: number | null;
   scaleMax: number | null;
+  /** What the figure is measured in, `NUMBER` only — «سم», «كجم». */
+  unit: string | null;
   /**
    * True once somebody has answered it. The editor uses this to grey out the
    * prompt, the type and the options — changing those would rewrite what past
@@ -493,6 +533,14 @@ export interface CheckInFormView {
   questions: CheckInQuestionView[];
   /** How many clients are currently assigned this form. */
   assignedCount: number;
+  /**
+   * Null for a template on the trainer's library; set for a form that belongs
+   * to one trainee and may be edited without touching anybody else. See the
+   * `clientId` note on `CheckInForm` in the schema for why both exist.
+   */
+  clientId: string | null;
+  /** The trainee's name when the form is theirs; null for a shared template. */
+  clientName: string | null;
   updatedAt: string;
 }
 
@@ -524,15 +572,50 @@ export interface TrainerSettingsView {
   weekStartDay: WeekStartDay;
 }
 
+/** How often a check-in comes round. */
+export type CheckInCadence = 'DAILY' | 'WEEKLY' | 'EVERY_N_DAYS' | 'MONTHLY';
+
+export const CHECKIN_CADENCES: readonly CheckInCadence[] = [
+  'DAILY',
+  'WEEKLY',
+  'EVERY_N_DAYS',
+  'MONTHLY',
+];
+
+/** Bounds on an `EVERY_N_DAYS` cycle. */
+export const CHECKIN_INTERVAL_LIMITS = { min: 2, max: 90 } as const;
+
+/**
+ * The highest day of the month a `MONTHLY` check-in may fall on.
+ *
+ * February is why. A check-in due on the 30th would simply not happen in
+ * February, and a rule that silently moves it to the 28th makes the period
+ * boundaries disagree with the trainer's own setting. 28 is the last day
+ * every month has.
+ */
+export const CHECKIN_MAX_DAY_OF_MONTH = 28;
+
+/**
+ * When a check-in is expected. A discriminated union rather than four
+ * nullable fields, so a WEEKLY schedule cannot be constructed without its
+ * day and an EVERY_N_DAYS one cannot be constructed without its anchor.
+ */
+export type CheckInSchedule =
+  | { cadence: 'DAILY' }
+  | { cadence: 'WEEKLY'; dueDayOfWeek: number }
+  | { cadence: 'EVERY_N_DAYS'; intervalDays: number; anchorDate: string }
+  | { cadence: 'MONTHLY'; dueDayOfMonth: number };
+
 /** A form a client is expected to fill in, and when. */
 export interface CheckInAssignmentView {
   formId: string;
   title: string;
-  /** ISO day: 1 = Monday … 7 = Sunday. */
-  dueDayOfWeek: number;
+  schedule: CheckInSchedule;
   isActive: boolean;
   /** True once the form itself has been retired. */
   isFormArchived: boolean;
+  /** Set when this form belongs to this trainee alone rather than the library. */
+  clientId: string | null;
 }
 
 /**
@@ -551,19 +634,21 @@ export interface ClientQuestionView {
   options: string[];
   scaleMin: number | null;
   scaleMax: number | null;
+  unit: string | null;
 }
 
-/** One check-in the client owes this week. */
+/** One check-in the client owes this period. */
 export interface PendingCheckInView {
   formId: string;
   title: string;
   description: string | null;
-  /** First day of the week this is filed under, `YYYY-MM-DD`. */
+  cadence: CheckInCadence;
+  /** First day of the period this is filed under, `YYYY-MM-DD`. */
   periodStart: string;
   /** The calendar date the answers are expected, `YYYY-MM-DD`. */
   dueDate: string;
   status: CheckInStatus;
-  /** Null until they answer it this week. */
+  /** Null until they answer it this period. */
   submittedAt: string | null;
   questionCount: number;
 }
@@ -571,7 +656,7 @@ export interface PendingCheckInView {
 /** A check-in opened for answering. */
 export interface ClientCheckInView extends PendingCheckInView {
   questions: ClientQuestionView[];
-  /** What they already sent this week, so re-opening it is an edit. */
+  /** What they already sent this period, so re-opening it is an edit. */
   answers: CheckInAnswerInput[];
 }
 
@@ -616,6 +701,51 @@ export interface WeeklyCheckInView {
   title: string;
   submittedAt: string | null;
   answers: CheckInAnswerView[];
+}
+
+/* ── A trainee's check-in history, on their profile ────────────────────── */
+
+/**
+ * One numeric question followed across every submission of its form.
+ *
+ * This is the reason a `NUMBER` question carries a unit. A waist measurement
+ * is only worth asking for repeatedly if the trainer can see it move, and a
+ * column of bare figures is not a trend — so every numeric question gets its
+ * own series, oldest first, and the profile draws it.
+ */
+export interface CheckInSeriesView {
+  questionId: string;
+  prompt: string;
+  unit: string | null;
+  /** Oldest first. A period the trainee skipped is simply absent. */
+  points: { periodStart: string; value: number }[];
+}
+
+/** One past submission, with everything that was answered. */
+export interface CheckInHistoryEntryView {
+  periodStart: string;
+  submittedAt: string;
+  answers: CheckInAnswerView[];
+}
+
+/**
+ * Everything one assigned check-in has produced for one trainee.
+ *
+ * Returned per form rather than as one flat list of submissions, because a
+ * trainee on two check-ins has two unrelated histories: a daily mood question
+ * and a fortnightly set of measurements share a trainee and nothing else, and
+ * interleaving them by date would make neither readable.
+ */
+export interface ClientCheckInHistoryView {
+  formId: string;
+  title: string;
+  description: string | null;
+  schedule: CheckInSchedule;
+  isActive: boolean;
+  /** Numeric questions, each with its own series. Empty when none are numeric. */
+  series: CheckInSeriesView[];
+  /** Most recent first — the trainer reads the latest check-in, not the first. */
+  entries: CheckInHistoryEntryView[];
 }
 
 /* ── Request access (public landing page) ──────────────────────────────── */

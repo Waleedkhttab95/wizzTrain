@@ -39,6 +39,7 @@ export const clientProfileSelect = {
   heightCm: true,
   age: true,
   goalNote: true,
+  dailyFields: true,
 } satisfies Prisma.ClientSelect;
 
 /**
@@ -124,6 +125,7 @@ export class ClientsRepository {
         startWeightKg: true,
         goalWeightKg: true,
         goalNote: true,
+        dailyFields: true,
         trainer: { select: { name: true } },
       },
     });

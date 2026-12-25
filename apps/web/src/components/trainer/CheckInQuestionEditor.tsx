@@ -22,6 +22,8 @@ export interface QuestionDraft {
   options: string[];
   scaleMin: number;
   scaleMax: number;
+  /** `NUMBER` only: «سم», «كجم». Empty means the figure stands alone. */
+  unit: string;
 }
 
 const BLANK: QuestionDraft = {
@@ -31,6 +33,7 @@ const BLANK: QuestionDraft = {
   options: ['', ''],
   scaleMin: 1,
   scaleMax: 5,
+  unit: '',
 };
 
 export function draftFrom(question: CheckInQuestionView | null): QuestionDraft {
@@ -42,6 +45,7 @@ export function draftFrom(question: CheckInQuestionView | null): QuestionDraft {
     options: question.options.length > 0 ? [...question.options] : ['', ''],
     scaleMin: question.scaleMin ?? 1,
     scaleMax: question.scaleMax ?? 5,
+    unit: question.unit ?? '',
   };
 }
 
@@ -167,6 +171,18 @@ export function CheckInQuestionEditor({
               )}
             </div>
           </fieldset>
+        )}
+
+        {draft.type === 'NUMBER' && (
+          <Field
+            label="وحدة القياس"
+            hint="اختيارية — «سم» أو «كجم» مثلًا. بدونها يبقى الرقم مجرّدًا، ولا يُقرأ بعد شهر."
+            placeholder="سم"
+            maxLength={12}
+            value={draft.unit}
+            disabled={frozen}
+            onChange={(event) => setDraft({ ...draft, unit: event.target.value })}
+          />
         )}
 
         {draft.type === 'SCALE' && (
