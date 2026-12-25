@@ -25,6 +25,20 @@ or indexed. Both are deliberate build-time choices — see
 
 ---
 
+## Where staging actually is
+
+The walkthrough below uses `staging.trainmee.example` throughout. That is a
+placeholder for the day a real domain is bought; **no such host exists.** What
+is deployed today:
+
+| | |
+|---|---|
+| Front end | <https://wizzapp-web-waleed-khattabs-projects.vercel.app> (Vercel project `wizzapp-web`, root dir `apps/web`, Node 22.x) |
+| API | <https://142-93-228-4.sslip.io/api/v1> (droplet `trainmee-staging-api`, ams3, `s-1vcpu-2gb`) |
+| Deploying | API: pull and `docker compose up -d --build` on the droplet. Front end: `./scripts/deploy-web.sh` — **not** a git push. See [Deploying an update](#deploying-an-update). |
+
+---
+
 ## The shape
 
 ```
@@ -446,7 +460,41 @@ restored is a hope, not a backup.
 The two halves deploy separately, and that is the main day-to-day change from
 a one-box setup.
 
-**Front end:** push to `main`. Vercel builds and deploys on its own.
+**Front end:**
+
+```bash
+./scripts/deploy-web.sh
+```
+
+Pushing to `main` does **not** deploy: the Vercel project has no Git
+connection, so every release is a CLI deploy.
+
+And a plain `vercel --prod` from this repo does not work either. The CLI reads
+git metadata from the working directory and attributes the deployment to the
+HEAD commit's author; GitHub's merge button authors merge commits as
+`42227481+Waleedkhttab95@users.noreply.github.com`, which is not an email on
+the Vercel account. Vercel then answers `TEAM_ACCESS_REQUIRED` and the
+deployment sits at status `UNKNOWN` **forever — never building, and never
+failing loudly**. `vercel ls` shows it with no duration. Every release merged
+through GitHub's UI hits this.
+
+`scripts/deploy-web.sh` uploads a `git archive` export instead, which carries
+no `.git` directory, so there is no commit author to check and the deployment
+is attributed to the logged-in user. It also exports only *tracked* files, so
+`.env` and `TEST-ACCOUNTS.local.md` cannot ride along.
+
+**To stop needing the script at all** — one of these, both needing a Vercel
+login:
+
+1. **Connect the project to the repository** (Vercel → `wizzapp-web` →
+   Settings → Git → Connect). Pushing to `main` then deploys on its own, and
+   the script becomes obsolete. `vercel git connect` from the CLI fails until
+   the Vercel GitHub App is authorised for `Waleedkhttab95/wizzTrain`, which
+   is a one-time grant only the repository owner can make.
+2. **Add the noreply address above** to the Vercel account's emails
+   (Vercel → Settings → Emails), which satisfies the author check.
+
+Option 1 also removes the manual step from every release, so prefer it.
 
 **API:**
 
